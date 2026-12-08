@@ -10,6 +10,18 @@ test("the queue lists every claim", async ({ page }) => {
   await expect(last.getByText("Waiting")).toBeVisible();
 });
 
+test("the queue follows the brand in dark mode", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Claims queue" }),
+  ).toBeVisible();
+  const background = await page.evaluate(
+    () => getComputedStyle(document.body).backgroundColor,
+  );
+  expect(background).toBe("rgb(4, 35, 46)");
+});
+
 test("a claim opens from the queue", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "CLM-1001" }).click();

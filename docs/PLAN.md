@@ -481,7 +481,7 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** `npm run e2e`.
 - **Expected evidence:** 7 Playwright tests pass.
 - **Exit criteria:**
-  - [ ] VC-45 and VC-46 pass.
+  - [x] VC-45 and VC-46 pass.
 - **Escalation:** keyboard sign-off doesn't work, which is a dashboard defect.
 
 **T5.2: Latency and binding**
@@ -497,9 +497,9 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** the command's output.
 - **Expected evidence:** p50 and p95 in `docs/STATUS.md`, and the listening addresses.
 - **Exit criteria:**
-  - [ ] p95 under 200 ms, or the measured figure reported as a shortfall.
-  - [ ] Loopback only.
-  - [ ] Phase 5 committed.
+  - [x] p95 under 200 ms: 1.7 ms in two runs of 1,000 reads.
+  - [x] Loopback only: `127.0.0.1:8000` and `::1:5173`.
+  - [x] Phase 5 committed.
 - **Escalation:** p95 over 200 ms, or a non-loopback listener.
 
 ### Phase 6: Live run, scoring and readiness

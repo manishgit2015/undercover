@@ -10,6 +10,13 @@ The claims pilot in `docs/PLAN.md` is built: all six phases are done.
 - `uv run -m scoring` scores the decisions in the running backend against the handlers' decisions in `data/evals/decisions.json`. It prints one line per claim, totals by difficulty, and the headline against the targets in `docs/SPEC.md` (NFR-QUAL-01), leaving out manual claims. It exits 1 when a target is missed. Only `scoring/` reads `data/evals/`.
 - `uv run -m scoring build-held-out` builds `scoring/held_out.db`, with the held-out claims waiting in place of the queue and none of their decisions. Start the backend on it with `UNDERCOVER_DB=scoring/held_out.db`, run the agent, then score it with `uv run -m scoring --held-out`. Serving held-out claims waits for the engineer's clarification of SEC-03 in `docs/SPEC.md` (plan decision D-03).
 
+- `uv run -m scoring.latency` times 1,000 reads across the read operations against the running backend, and prints the p50 and p95.
+
+## Non-functional checks
+
+- **Latency (NFR-PERF-02):** on December 8, 2026, against a freshly seeded backend on this Windows machine, two runs of 1,000 reads each gave a p50 of 1.3 to 1.4 ms and a p95 of 1.7 ms. The target is a p95 under 200 ms.
+- **Listening addresses (SEC-11):** the backend listens on `127.0.0.1:8000` and the dashboard on `::1:5173` (localhost), checked with `Get-NetTCPConnection`. Vite reports that it isn't exposed to the network.
+
 ## Built
 
 - `backend/`: SQLite database seeded from `data/` (never `data/evals/`), at `undercover.db` or the path in `UNDERCOVER_DB`, created on startup when missing. Read operations: `health`, `list_claims`, `get_claim`, `get_policy`, `get_claim_history`, `list_handlers`, `list_steps`, `get_instructions`. Workflow operations: `start_claim`, `record_step`, `record_decision`, `pay_claim`, `sign_off_claim`. A claim moves from waiting to in progress to decided, or to waiting for sign-off when an approval pays over the limit in `company.json`. `pay_claim` refuses such a payout with a 403 until a handler signs off, and signing off pays it. The agent's instructions are in `backend/instructions.md`, and `get_instructions` serves them followed by the policy wording. A test checks that every operation follows the API rules.

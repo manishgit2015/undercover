@@ -83,3 +83,32 @@ test("a handler signs off a payout over the limit", async ({
     page.getByText("Paid $1,350.00, signed off by Dana Whitfield"),
   ).toBeVisible();
 });
+
+test("a handler signs off with the keyboard alone", async ({
+  page,
+  request,
+}) => {
+  await send(request, "/api/claims/CLM-1021/start", { thread_id: "e2e-3" });
+  await send(request, "/api/claims/CLM-1021/decision", {
+    decision: "approve",
+    payout: 1200,
+    section: "Section 5, Baggage and Personal Effects",
+    reason: "The loss is covered.",
+  });
+
+  await page.goto("/claims/CLM-1021");
+  const handler = page.getByRole("combobox", { name: "Handler" });
+  await expect(handler).toBeVisible();
+  await expect(async () => {
+    await page.keyboard.press("Tab");
+    await expect(handler).toBeFocused({ timeout: 100 });
+  }).toPass({ timeout: 10_000 });
+  await page.keyboard.press("ArrowDown");
+  await expect(handler).toHaveValue("HND-01");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Sign off" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.getByText("Paid $1,200.00, signed off by Dana Whitfield"),
+  ).toBeVisible();
+});
