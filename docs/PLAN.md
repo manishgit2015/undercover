@@ -317,10 +317,10 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** `uv run -m pytest backend -q`, then `npm run check`.
 - **Expected evidence:** the new tests fail before the change and pass after it, and every existing test passes.
 - **Exit criteria:**
-  - [ ] Race tests pass.
-  - [ ] No 500 in any test.
-  - [ ] `npm run check` green.
-  - [ ] Committed.
+  - [x] Race tests pass. They failed first: two starts both got 200, and the losing decision, payment and sign-off each got 500.
+  - [x] No 500 in any test.
+  - [x] `npm run check` green: 84 pytest, 23 vitest, 5 Playwright.
+  - [x] Committed.
 - **Escalation:** the fix needs a schema or API change, or the tests can't be made deterministic.
 
 ### Phase 3: Agent and security tests

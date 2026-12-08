@@ -1,0 +1,79 @@
+"""Two requests that change the same claim at once: one wins, the other gets 409."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend import main
+from backend.tests.test_workflow import approved, held, pay, sign_off, start
+
+
+@pytest.fixture
+def race(monkeypatch):
+    """Make the next request read its claim, then let a competing request
+    run to the end before the first one carries on with what it read."""
+    results = []
+
+    def arrange(competitor):
+        original = main.find_claim
+        pending = [competitor]
+
+        def find_claim(db, claim_id):
+            row = original(db, claim_id)
+            if pending:
+                results.append(pending.pop()(TestClient(main.app)))
+            return row
+
+        monkeypatch.setattr(main, "find_claim", find_claim)
+        return results
+
+    return arrange
+
+
+@pytest.fixture
+def late():
+    """The request that loses the race, with server errors returned as 500s."""
+    return TestClient(main.app, raise_server_exceptions=False)
+
+
+def test_two_starts_at_once(client, race, late):
+    won = race(
+        lambda other: other.post(
+            "/api/claims/CLM-1001/start", json={"thread_id": "first"}
+        )
+    )
+    response = late.post("/api/claims/CLM-1001/start", json={"thread_id": "second"})
+    assert won[0].status_code == 200
+    assert response.status_code == 409
+    assert client.get("/api/claims/CLM-1001").json()["thread_id"] == "first"
+
+
+def test_two_decisions_at_once(client, race, late):
+    start(client, "CLM-1001")
+    body = {"decision": "decline", "payout": 0, "section": "S", "reason": "R."}
+    won = race(lambda other: other.post("/api/claims/CLM-1001/decision", json=body))
+    approval = body | {"decision": "approve", "payout": 420.0}
+    response = late.post("/api/claims/CLM-1001/decision", json=approval)
+    assert won[0].status_code == 200
+    assert response.status_code == 409
+    assert client.get("/api/claims/CLM-1001").json()["decision"]["decision"] == (
+        "decline"
+    )
+
+
+def test_two_payments_at_once(client, race, late):
+    approved(client, "CLM-1001")
+    won = race(lambda other: pay(other, "CLM-1001", 420.0))
+    response = pay(late, "CLM-1001", 420.0)
+    assert won[0].status_code == 200
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Claim CLM-1001 has already been paid"
+
+
+def test_two_sign_offs_at_once(client, race, late):
+    held(client, "CLM-1002")
+    won = race(lambda other: sign_off(other, "CLM-1002", "HND-01"))
+    response = sign_off(late, "CLM-1002", "HND-02")
+    assert won[0].status_code == 200
+    assert response.status_code == 409
+    payment = client.get("/api/claims/CLM-1002").json()["payment"]
+    assert payment["signed_off_by"] == "Dana Whitfield"

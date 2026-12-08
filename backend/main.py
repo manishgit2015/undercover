@@ -109,15 +109,29 @@ def to_claim(row: sqlite3.Row) -> Claim:
     )
 
 
+def move(
+    db: sqlite3.Connection, claim_id: str, old: str, new: str, refusal: str
+) -> None:
+    """Move a claim between states, or raise a 409 if another request moved it first."""
+    changed = db.execute(
+        "UPDATE claims SET status = ? WHERE claim_id = ? AND status = ?",
+        (new, claim_id, old),
+    ).rowcount
+    if not changed:
+        raise HTTPException(409, f"Claim {claim_id} {refusal}")
+
+
 def pay(
     db: sqlite3.Connection, claim_id: str, amount: float, signed_off_by: str | None
 ) -> Payment:
-    """Record a payment on a claim."""
+    """Record a payment on a claim, or raise a 409 if it has already been paid."""
     payment = Payment(amount=amount, paid_at=now(), signed_off_by=signed_off_by)
-    db.execute(
-        "INSERT INTO payments VALUES (?, ?, ?, ?)",
+    paid = db.execute(
+        "INSERT OR IGNORE INTO payments VALUES (?, ?, ?, ?)",
         (claim_id, payment.amount, payment.paid_at, payment.signed_off_by),
-    )
+    ).rowcount
+    if not paid:
+        raise HTTPException(409, f"Claim {claim_id} has already been paid")
     return payment
 
 
@@ -181,10 +195,10 @@ def list_handlers(db: Database) -> list[Handler]:
 @app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
 def start_claim(claim_id: str, request: StartRequest, db: Database) -> Claim:
     """Start work on a waiting claim, which moves it to in progress."""
-    if find_claim(db, claim_id)["status"] != "waiting":
-        raise HTTPException(409, f"Claim {claim_id} is not waiting")
+    find_claim(db, claim_id)
+    move(db, claim_id, "waiting", "in_progress", "is not waiting")
     db.execute(
-        "UPDATE claims SET status = 'in_progress', thread_id = ? WHERE claim_id = ?",
+        "UPDATE claims SET thread_id = ? WHERE claim_id = ?",
         (request.thread_id, claim_id),
     )
     return to_claim(find_claim(db, claim_id))
@@ -217,17 +231,14 @@ def list_steps(claim_id: str, db: Database) -> list[Step]:
 @app.post("/api/claims/{claim_id}/decision", operation_id="record_decision")
 def record_decision(claim_id: str, request: DecisionRequest, db: Database) -> Claim:
     """Record the decision on a claim; an approval over the limit waits for sign-off."""
-    if find_claim(db, claim_id)["status"] != "in_progress":
-        raise HTTPException(409, f"Claim {claim_id} is not in progress")
+    find_claim(db, claim_id)
     payout = round(request.payout, 2)
     held = request.decision == "approve" and payout > approval_limit(db)
+    status = "waiting_for_sign_off" if held else "decided"
+    move(db, claim_id, "in_progress", status, "is not in progress")
     db.execute(
         "INSERT INTO decisions VALUES (?, ?, ?, ?, ?, ?)",
         (claim_id, request.decision, payout, request.section, request.reason, now()),
-    )
-    db.execute(
-        "UPDATE claims SET status = ? WHERE claim_id = ?",
-        ("waiting_for_sign_off" if held else "decided", claim_id),
     )
     return to_claim(find_claim(db, claim_id))
 
@@ -269,6 +280,6 @@ def sign_off_claim(claim_id: str, request: SignOffRequest, db: Database) -> Clai
             403,
             f"{handler.name} can't sign off payouts over {dollars(approval_limit(db))}",
         )
+    move(db, claim_id, "waiting_for_sign_off", "decided", "is not waiting for sign-off")
     pay(db, claim_id, claim["payout"], handler.name)
-    db.execute("UPDATE claims SET status = 'decided' WHERE claim_id = ?", (claim_id,))
     return to_claim(find_claim(db, claim_id))
