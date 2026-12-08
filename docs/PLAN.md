@@ -1,6 +1,6 @@
 # Plan: closing the specification's gaps in the claims pilot
 
-**STATUS: APPROVED BY THE ENGINEER ON DECEMBER 8, 2026, with the recommended answers to D-01 to D-07. In progress.**
+**STATUS: APPROVED BY THE ENGINEER ON DECEMBER 8, 2026, with the recommended answers to D-01 to D-07. Built: every phase is done except the held-out run, which waits for the engineer's SEC-03 clarification (D-03).**
 
 | | |
 | --- | --- |
@@ -519,9 +519,9 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** the console outputs.
 - **Expected evidence:** decisions, counts, the run time and both score reports.
 - **Exit criteria:**
-  - [ ] No claim stuck in progress.
-  - [ ] Every approval over $1,000 waited for sign-off.
-  - [ ] Both reports produced.
+  - [x] No claim stuck in progress: on December 8, 2026, 25 worked in 18 minutes 29 seconds (44 seconds a claim on average), 16 approve, 5 decline and 4 refer, none failed or undecided.
+  - [x] Every approval over $1,000 waited for sign-off: CLM-1003, CLM-1008 and CLM-1011. The other 13 approvals were paid their payout, and no decline or referral was paid.
+  - [ ] Both reports produced. The queue's report met every target (decision 95%, payout 85%, no declined claim approved). The held-out report wasn't produced: serving the held-out claims waits for the engineer's SEC-03 clarification (D-03).
 - **Escalation:** a stuck claim (report it, and G-03 would help), or a provider error.
 
 **T6.2: Record the results (D-06)**
@@ -535,7 +535,7 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** read back.
 - **Expected evidence:** the commit.
 - **Exit criteria:**
-  - [ ] `docs/STATUS.md` complete.
+  - [x] `docs/STATUS.md` complete: the run, the scores against the targets, the latency, the runbook and every gap with its disposition.
 - **Escalation:** a missed target.
 
 **T6.3: Final review**
@@ -549,9 +549,9 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** `npm run check`.
 - **Expected evidence:** the final counts and coverage.
 - **Exit criteria:**
-  - [ ] Green.
-  - [ ] Every criterion ticked or explained.
-  - [ ] Committed.
+  - [x] Green: `npm run check` on December 8, 2026 passed 132 pytest (coverage 98.68%), 23 vitest (100% of lines) and 7 Playwright tests.
+  - [x] Every criterion ticked or explained. The two left unticked, the SEC-03 clarification and the held-out report, both wait on the engineer (D-03).
+  - [x] Committed.
 - **Escalation:** anything red.
 
 ### Phase 7: Gated proposals (each only if approved, in D-07)

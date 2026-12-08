@@ -21,7 +21,7 @@ IMPORTANT: before you plan, build or change anything in the product, or answer q
 5. `docs/PROCESS.md`: how to plan, build and check the work
 6. `docs/BRAND.md`: the look
 7. `docs/STATUS.md`: what's built so far and how to run it
-8. `docs/PLAN.md`: the plan for the pilot. Future plans go in their own documents, such as `docs/PLAN_HARNESS.md`, as we get there
+8. `docs/PLAN.md`: the current plan, which takes the pilot to the specification in `docs/SPEC.md`, with its approved decisions and the state of each phase. Future plans go in their own documents, such as `docs/PLAN_HARNESS.md`, as we get there
 
 ### Your role in the build
 

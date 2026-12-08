@@ -1,6 +1,6 @@
 # Status
 
-The claims pilot in `docs/PLAN.md` is built: all six phases are done.
+The pilot is built, and `docs/PLAN.md` takes it to the specification in `docs/SPEC.md`. Phases 0 to 7 of that plan are done. Only the held-out run waits, for the engineer's clarification of SEC-03 (plan decision D-03).
 
 ## Running it
 
@@ -44,4 +44,45 @@ Invoke-RestMethod -Method Post http://localhost:8000/api/claims/CLM-1001/return
 
 ## Last live run
 
-On September 27, 2026, `uv run -m agent` with `openai/gpt-6-luna` worked all 25 claims in 2 minutes 47 seconds: 17 approve, 5 decline and 3 refer. Three approvals were over $1,000 and waited for sign-off (CLM-1003, CLM-1008 and CLM-1011), and every other approval was paid its payout. These decisions have not yet been scored against the handlers' decisions in `data/evals/`.
+On December 8, 2026, after a reseed, `uv run -m agent` with `openai/gpt-6-luna` (the default, at low reasoning effort) worked all 25 claims in 18 minutes 29 seconds: 16 approve, 5 decline and 4 refer, with no failures and none undecided. Three approvals were over $1,000 and waited for sign-off (CLM-1003 at $3,750, CLM-1008 at $2,240 and CLM-1011 at $1,330). The other 13 approvals were each paid their payout, and no decline or referral was paid. No claim was left in progress.
+
+`uv run -m scoring` on that run met every target and exited 0:
+
+| Measure | Result | Target (NFR-QUAL-01) |
+|---|---|---|
+| Decision matches the handler, without manual claims | 95% (19 of 20) | At least 90% |
+| Payout matches the handler, without manual claims | 85% (17 of 20) | At least 85%, met with nothing to spare |
+| Handler-declined claims approved | 0 | 0 |
+| Routine claims (15) | Decision 100%, payout 93% | |
+| Hard claims (5) | Decision 80%, payout 60% | |
+| Manual claims (5) | Decision 40%, payout 40% | None, reported only (FR-EVAL-04) |
+| Reasons of two or three sentences | 25 of 25 | |
+| Sections that name the wording | 25 of 25 | |
+
+The misses outside the manual claims:
+- CLM-1023 (hard): approved $61 where the handler referred it.
+- CLM-1004 (routine): paid $74 where the handler paid $186.
+- CLM-1011 (hard): approved $1,330 where the handler approved $1,150. It's waiting for sign-off, so a handler sees it before anything is paid.
+
+The instructions weren't changed to chase these scores (D-06). Whether they're good enough is for the head of claims operations, who hasn't yet confirmed the targets.
+
+- **Time per claim (NFR-PERF-01):** 44 seconds on average, against a target of 95% within 60 seconds. That's an average and not the 95th percentile, which needs the per-claim run record (G-05, not approved). The run on September 27, 2026 took 2 minutes 47 seconds for the same 25 claims with the same model, so the provider's speed varies a lot from run to run.
+- **Spend (NFR-COST-01):** not recorded per claim, since token use needs G-05.
+- **Held-out run:** not run. Serving the held-out claims waits for the engineer's clarification of SEC-03 in `docs/SPEC.md` (D-03).
+
+## Known limits
+
+The gaps the specification marks, and what became of each:
+
+| Gap | Disposition |
+|---|---|
+| FR-EVAL, INTG-05 and the scoring run (sections 2.6, 3 and 7 of the spec) | Closed: `scoring/` scores a run against `data/evals/`, run by hand after a live run |
+| EC-09, F-07: two requests at once | Closed: each state change is one conditional update, and the loser gets a 409 |
+| FR-LC-08, F-03: a claim stuck in progress | Closed: `return_claim` (G-03), see the runbook |
+| FR-AGT-12, F-05: no turn limit | Closed: 25 model turns per run (G-01) |
+| FR-AGT-13, SEC-05: the tools took any claim id | Closed: the tools are bound to the run's claim (G-02) |
+| EC-07: a payout above the amount claimed or the plan's maximum isn't refused | Open: Q-07, not in this plan. The $1,000 hold and scoring are the only checks |
+| EC-08: a section that isn't in the wording isn't refused | Reported in scoring, as Q-08 (b) proposes: 25 of 25 named the wording in this run |
+| F-09: a seed that fails partway leaves an empty store | Open: G-04 not approved. Fix the data and reseed |
+| OBS-04: no run record of model, time and tokens per claim | Open: G-05 not approved. Hence the average time above and no spend figure |
+| OBS-06: the scoring report isn't saved | Open: G-06 not approved. Rerun `uv run -m scoring` against the backend to see it again |
