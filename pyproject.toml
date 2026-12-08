@@ -49,7 +49,7 @@ server = [
 ]
 
 [tool.ruff]
-include = ["backend/**/*.py", "agent/**/*.py"]
+include = ["backend/**/*.py", "agent/**/*.py", "scoring/**/*.py"]
 # Contributions carry their own pyproject.toml, which ruff would otherwise check by its own rules
 extend-exclude = ["community_contributions"]
 
@@ -65,19 +65,19 @@ max-complexity = 10
 "*/tests/*" = ["S101", "PLR2004"]
 
 [tool.pytest.ini_options]
-testpaths = ["backend", "agent"]
+testpaths = ["backend", "agent", "scoring"]
 pythonpath = ["."]
 addopts = "--import-mode=importlib --cov --cov-report=term-missing"
 
 [tool.coverage.run]
-source = ["backend", "agent"]
+source = ["backend", "agent", "scoring"]
 omit = ["*/tests/*"]
 
 [tool.coverage.report]
 fail_under = 80
 
 [tool.pyright]
-include = ["backend", "agent"]
+include = ["backend", "agent", "scoring"]
 venvPath = "."
 venv = ".venv"
 pythonVersion = "3.12"

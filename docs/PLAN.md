@@ -407,7 +407,7 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** `npm run check:python`.
 - **Expected evidence:** ruff, pyright and pytest cover `scoring`.
 - **Exit criteria:**
-  - [ ] Checks green, with `scoring` in the coverage report.
+  - [x] Checks green, with `scoring` in the coverage report.
 - **Escalation:** coverage drops below 80%.
 
 **T4.2: Compare decisions**
@@ -427,7 +427,7 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** `uv run -m pytest scoring -q`.
 - **Expected evidence:** the tests in section 1.2 pass.
 - **Exit criteria:**
-  - [ ] VC-30's logic passes on synthetic data.
+  - [x] VC-30's logic passes on synthetic data.
 - **Escalation:** the labels' shape differs from T0.3's note.
 
 **T4.3: Reason checks**
@@ -441,7 +441,7 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** `uv run -m pytest scoring -q`.
 - **Expected evidence:** the tests pass.
 - **Exit criteria:**
-  - [ ] VC-31 reported.
+  - [x] VC-31 reported.
 - **Escalation:** none expected.
 
 **T4.4: The command and held-out mode**
@@ -460,10 +460,10 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** `uv run -m pytest scoring -q`, plus a manual run against a stubbed store.
 - **Expected evidence:** the tests pass, and a sample report from a stubbed run.
 - **Exit criteria:**
-  - [ ] Commands work on a test store.
-  - [ ] `npm run check` green.
-  - [ ] `docs/STATUS.md` lists the commands.
-  - [ ] Phase 4 committed.
+  - [x] Commands work on a test store, shown by the command tests on the test backend. The real labels are first read in phase 6.
+  - [x] `npm run check` green.
+  - [x] `docs/STATUS.md` lists the commands.
+  - [x] Phase 4 committed.
 - **Escalation:** D-03 not resolved. Build the queue half only, and report it.
 
 ### Phase 5: Dashboard and non-functional checks

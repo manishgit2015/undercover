@@ -7,6 +7,8 @@ The claims pilot in `docs/PLAN.md` is built: all six phases are done.
 - `npm run dev` starts the backend on port 8000 and the dashboard on http://localhost:5173.
 - `uv run -m backend.seed` rebuilds the database from `data/`, putting every claim back in the queue.
 - `uv run -m agent` works every waiting claim in queue order and prints each decision, then a count. `uv run -m agent CLM-1001` works one claim. Both use the real model through OpenRouter.
+- `uv run -m scoring` scores the decisions in the running backend against the handlers' decisions in `data/evals/decisions.json`. It prints one line per claim, totals by difficulty, and the headline against the targets in `docs/SPEC.md` (NFR-QUAL-01), leaving out manual claims. It exits 1 when a target is missed. Only `scoring/` reads `data/evals/`.
+- `uv run -m scoring build-held-out` builds `scoring/held_out.db`, with the held-out claims waiting in place of the queue and none of their decisions. Start the backend on it with `UNDERCOVER_DB=scoring/held_out.db`, run the agent, then score it with `uv run -m scoring --held-out`. Serving held-out claims waits for the engineer's clarification of SEC-03 in `docs/SPEC.md` (plan decision D-03).
 
 ## Built
 
