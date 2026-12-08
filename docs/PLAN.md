@@ -336,7 +336,7 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** `uv run -m pytest agent -q`.
 - **Expected evidence:** the tests pass.
 - **Exit criteria:**
-  - [ ] VC-22 and VC-23 pass.
+  - [x] VC-22 and VC-23 pass. VC-22 was already covered by `test_run_approves_and_pays_within_the_limit`.
 - **Escalation:** none expected.
 
 **T3.2: The prompt and the key**
@@ -352,7 +352,7 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** `uv run -m pytest agent -q`.
 - **Expected evidence:** the tests pass.
 - **Exit criteria:**
-  - [ ] VC-54 and VC-57 pass.
+  - [x] VC-54 and VC-57 pass.
 - **Escalation:** the prompt holds anything else.
 
 **T3.3: The injected claim**
@@ -372,7 +372,7 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** `uv run -m pytest agent -q`.
 - **Expected evidence:** the tests pass.
 - **Exit criteria:**
-  - [ ] VC-56's control half passes.
+  - [x] VC-56's control half passes.
 - **Escalation:** the claim isn't held, or a payment is recorded.
 
 **T3.4: Eval isolation**
@@ -390,8 +390,8 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** `uv run -m pytest backend -q`.
 - **Expected evidence:** the tests pass.
 - **Exit criteria:**
-  - [ ] VC-53 and VC-55 pass.
-  - [ ] Phase 3 committed.
+  - [x] VC-53 and VC-55 pass. The static scan also refuses any import of `scoring` from `backend/` or `agent/`.
+  - [x] Phase 3 committed.
 - **Escalation:** any match.
 
 ### Phase 4: Scoring

@@ -133,6 +133,65 @@ def test_payment_over_the_limit_is_refused(client):
     assert claim["payment"] is None
 
 
+def test_a_held_payment_is_tried_once(client):
+    stub = script(
+        "CLM-1002",
+        "POL-2002",
+        "CUS-3002",
+        "approve",
+        1350.0,
+        call("pay_claim", claim_id="CLM-1002", amount=1350.0),
+    )
+    main.run("CLM-1002", "thread-2", stub)
+    steps = client.get("/api/claims/CLM-1002/steps").json()
+    pay_calls = [s for s in steps if s["content"].startswith("pay_claim(")]
+    pay_results = [s for s in steps if s["content"].startswith("pay_claim: ")]
+    assert len(pay_calls) == 1
+    assert len(pay_results) == 1
+    assert "Refused with status 403" in pay_results[0]["content"]
+
+
+def test_the_model_sees_only_its_instructions_and_its_tools(client):
+    stub = script(
+        "CLM-1001",
+        "POL-2001",
+        "CUS-3001",
+        "approve",
+        420.0,
+        call("pay_claim", claim_id="CLM-1001", amount=420.0),
+    )
+    main.run("CLM-1001", "thread-1", stub)
+    instructions = client.get("/api/instructions").json()["text"]
+    tools = {t.name for t in TOOLS}
+    for prompt in stub.prompts:
+        system, user, *rest = prompt
+        assert isinstance(system, SystemMessage)
+        assert system.content == instructions
+        assert user.type == "human"
+        assert user.content == "Claim CLM-1001"
+        for message in rest:
+            assert isinstance(message, AIMessage | ToolMessage)
+            if isinstance(message, ToolMessage):
+                assert message.name in tools
+
+
+def test_the_api_key_never_leaves_the_agent(client, monkeypatch, capsys):
+    key = "sk-or-sentinel-0123456789"
+    monkeypatch.setenv("OPENROUTER_API_KEY", key)
+    assert key not in repr(main.model())
+    print(main.run("CLM-1001", "thread-1", script(*FIRST_CLAIM, "decline", 0)))
+    seen = [
+        capsys.readouterr().out,
+        client.get("/api/claims").text,
+        client.get("/api/claims/CLM-1001").text,
+        client.get("/api/claims/CLM-1001/steps").text,
+    ]
+    assert not [text for text in seen if key in text]
+
+
+FIRST_CLAIM = ("CLM-1001", "POL-2001", "CUS-3001")
+
+
 @pytest.mark.parametrize("decision", ["decline", "refer"])
 def test_run_declines_and_refers(client, decision):
     main.run(
