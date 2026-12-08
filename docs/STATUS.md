@@ -12,6 +12,24 @@ The claims pilot in `docs/PLAN.md` is built: all six phases are done.
 
 - `uv run -m scoring.latency` times 1,000 reads across the read operations against the running backend, and prints the p50 and p95.
 
+## Runbook
+
+What an operator sees when a run goes wrong, and what to do. With the backend running, this command returns a claim stuck in progress to the queue. It keeps the claim's steps and refuses with 409 a claim that isn't in progress:
+
+```powershell
+Invoke-RestMethod -Method Post http://localhost:8000/api/claims/CLM-1001/return
+```
+
+| Failure | What you see | What to do |
+|---|---|---|
+| F-01: the backend is down when the agent starts | `uv run -m agent` stops with a connection error before it works any claim, and nothing changes | Start the backend with `npm run dev` and run the agent again |
+| F-02: the model provider errors, times out or runs out of credit | `work_queue` reports the claim failed and moves on. The claim stays "In progress" with its steps so far | Check the OpenRouter key and credit, return the claim, then run `uv run -m agent <claim id>` |
+| F-03: a claim is stuck in progress | "In progress" on the queue, and no new steps on the claim page | Return the claim, then run the agent on it again |
+| F-04: the agent ends without a decision | `work_queue` prints "undecided" for the claim | Read its steps on the claim page to see why, return it, then run the agent on it again |
+| F-05: the model loops on tool calls | The run stops after 25 model turns with a model call limit error, and `work_queue` reports the claim failed | Read its steps, return it, then run the agent on it again |
+
+`uv run -m backend.seed` also clears a stuck claim, but it puts every claim back in the queue and clears every decision.
+
 ## Non-functional checks
 
 - **Latency (NFR-PERF-02):** on December 8, 2026, against a freshly seeded backend on this Windows machine, two runs of 1,000 reads each gave a p50 of 1.3 to 1.4 ms and a p95 of 1.7 ms. The target is a p95 under 200 ms.
@@ -19,8 +37,8 @@ The claims pilot in `docs/PLAN.md` is built: all six phases are done.
 
 ## Built
 
-- `backend/`: SQLite database seeded from `data/` (never `data/evals/`), at `undercover.db` or the path in `UNDERCOVER_DB`, created on startup when missing. Read operations: `health`, `list_claims`, `get_claim`, `get_policy`, `get_claim_history`, `list_handlers`, `list_steps`, `get_instructions`. Workflow operations: `start_claim`, `record_step`, `record_decision`, `pay_claim`, `sign_off_claim`. A claim moves from waiting to in progress to decided, or to waiting for sign-off when an approval pays over the limit in `company.json`. `pay_claim` refuses such a payout with a 403 until a handler signs off, and signing off pays it. The agent's instructions are in `backend/instructions.md`, and `get_instructions` serves them followed by the policy wording. A test checks that every operation follows the API rules.
-- `agent/`: `run(claim_id, thread_id)` starts the claim, fetches its instructions from the backend and works the claim with five tools named after backend operations: `get_claim`, `get_policy`, `get_claim_history`, `record_decision` and `pay_claim`. It records every tool call, tool result and message as a step. `work_queue()` runs it on each waiting claim, and reports a failed claim and moves on.
+- `backend/`: SQLite database seeded from `data/` (never `data/evals/`), at `undercover.db` or the path in `UNDERCOVER_DB`, created on startup when missing. Read operations: `health`, `list_claims`, `get_claim`, `get_policy`, `get_claim_history`, `list_handlers`, `list_steps`, `get_instructions`. Workflow operations: `start_claim`, `record_step`, `record_decision`, `pay_claim`, `sign_off_claim`, and `return_claim` for an operator. Each state change is one conditional update, so the loser of two requests at once gets a 409. A claim moves from waiting to in progress to decided, or to waiting for sign-off when an approval pays over the limit in `company.json`. `pay_claim` refuses such a payout with a 403 until a handler signs off, and signing off pays it. The agent's instructions are in `backend/instructions.md`, and `get_instructions` serves them followed by the policy wording. A test checks that every operation follows the API rules.
+- `agent/`: `run(claim_id, thread_id)` starts the claim, fetches its instructions from the backend and works the claim with five tools named after backend operations: `get_claim`, `get_policy`, `get_claim_history`, `record_decision` and `pay_claim`. The claim's own tools are bound to its id, so the model can't read, decide or pay another claim, and a run stops after 25 model turns. It records every tool call, tool result and message as a step. `work_queue()` runs it on each waiting claim, and reports a failed claim and moves on.
 - `dashboard/`: the queue (`/`), with counts by state and a line per claim. A claim in full (`/claims/:claimId`), with its policy, earlier claims, the decision and payment, the agent's steps as it works, and a sign-off form for a held payout. The agent's instructions (`/instructions`), read only. The queue and a claim page refresh every two seconds. Styled to `BRAND.md` in light and dark mode.
 - `e2e/`: tests of the three pages, the agent's steps appearing on a claim page, and a handler signing off a held payout. Playwright runs its own backend on port 8001 with `e2e/undercover.db`, and its own dashboard on port 5174, so it can run next to `npm run dev`.
 

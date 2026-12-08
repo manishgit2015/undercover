@@ -8,18 +8,21 @@ from typing import Any
 
 from dotenv import load_dotenv
 from langchain.agents import create_agent
+from langchain.agents.middleware import ModelCallLimitMiddleware
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import SecretStr
 
-from agent.tools import TOOLS, request
+from agent.tools import request, tools_for
 
 load_dotenv(override=True)
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "openai/gpt-6-luna"
+# A run that calls the model more often than this is stopped (FR-AGT-12).
+MODEL_CALL_LIMIT = 25
 
 
 def model() -> ChatOpenAI:
@@ -65,8 +68,11 @@ def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
     instructions = call_backend("GET", "/api/instructions")["text"]
     agent = create_agent(
         llm or model(),
-        tools=TOOLS,
+        tools=tools_for(claim_id),
         system_prompt=instructions,
+        middleware=[
+            ModelCallLimitMiddleware(run_limit=MODEL_CALL_LIMIT, exit_behavior="error")
+        ],
         checkpointer=InMemorySaver(),
     )
     states = agent.stream(

@@ -21,10 +21,9 @@ def three_waiting(database):
 
 def decide(claim_id, decision, payout, *extra):
     return [
-        call("get_claim", claim_id=claim_id),
+        call("get_claim"),
         call(
             "record_decision",
-            claim_id=claim_id,
             decision=decision,
             payout=payout,
             section="Section 3, Trip Delay",
@@ -42,7 +41,7 @@ def test_work_queue_with_a_stub_model(monkeypatch, capsys, client, three_waiting
                 "CLM-1001",
                 "approve",
                 420.0,
-                call("pay_claim", claim_id="CLM-1001", amount=420.0),
+                call("pay_claim", amount=420.0),
             )
             + decide("CLM-1002", "approve", 1350.0)
             + decide("CLM-1003", "refer", 0)
@@ -98,6 +97,33 @@ def test_work_queue_reports_failures_and_moves_on(
         "CLM-1003  decline  $0.00",
         "Worked 3 claims: 1 decline, 1 failed, 1 undecided",
     ]
+
+
+def test_a_looping_claim_fails_and_can_be_returned(
+    monkeypatch, capsys, client, three_waiting
+):
+    looping = [
+        call("get_policy", policy_id="POL-2001") for _ in range(main.MODEL_CALL_LIMIT)
+    ]
+    stub = StubModel(
+        messages=iter(
+            looping + decide("CLM-1002", "refer", 0) + decide("CLM-1003", "refer", 0)
+        )
+    )
+    real_run = main.run
+    monkeypatch.setattr(main, "run", lambda c, t: real_run(c, t, stub))
+    main.work_queue()
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("CLM-1001  failed: ")
+    assert lines[1:] == [
+        "CLM-1002  refer  $0.00",
+        "CLM-1003  refer  $0.00",
+        "Worked 3 claims: 1 failed, 2 refer",
+    ]
+    assert client.get("/api/claims/CLM-1001").json()["status"] == "in_progress"
+    returned = client.post("/api/claims/CLM-1001/return").json()
+    assert returned["status"] == "waiting"
 
 
 def test_work_queue_with_nothing_waiting(capsys, database):

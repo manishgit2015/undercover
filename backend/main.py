@@ -204,6 +204,15 @@ def start_claim(claim_id: str, request: StartRequest, db: Database) -> Claim:
     return to_claim(find_claim(db, claim_id))
 
 
+@app.post("/api/claims/{claim_id}/return", operation_id="return_claim")
+def return_claim(claim_id: str, db: Database) -> Claim:
+    """Return a claim stuck in progress to the queue, keeping its steps."""
+    find_claim(db, claim_id)
+    move(db, claim_id, "in_progress", "waiting", "is not in progress")
+    db.execute("UPDATE claims SET thread_id = NULL WHERE claim_id = ?", (claim_id,))
+    return to_claim(find_claim(db, claim_id))
+
+
 @app.post("/api/claims/{claim_id}/steps", operation_id="record_step")
 def record_step(claim_id: str, request: StepRequest, db: Database) -> Step:
     """Record one step of the agent's work on a claim."""

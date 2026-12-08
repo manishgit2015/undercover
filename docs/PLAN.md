@@ -570,6 +570,12 @@ Each item is independent and can be built in any order after phase 2. Each follo
 | G-06 | The scoring report saved with the model, the commit and the date | OBS-06 | `scoring/*` | The file is written with those fields | Where to save it is unclear: ask |
 | G-07 | A runbook for F-01 to F-05 in `docs/STATUS.md` | OPS-06 | `docs/STATUS.md` | Read back | None |
 
+- **Done (December 8, 2026):**
+  - [x] G-01: `ModelCallLimitMiddleware(run_limit=25, exit_behavior="error")`, from LangChain itself, so no new dependency. `test_a_looping_model_is_stopped` sees 25 model calls and the claim left in progress. `test_a_looping_claim_fails_and_can_be_returned` sees `work_queue` report it failed and move on.
+  - [x] G-02: `tools_for(claim_id)` binds `get_claim`, `record_decision` and `pay_claim` to the run's claim. The tools' names and the API are unchanged. `test_the_agent_cant_decide_or_pay_another_claim` (VC-52) passes, and so does every earlier agent test.
+  - [x] G-03: `return_claim` (POST `/api/claims/{claim_id}/return`, no body). It clears the thread id, so a late step from the old run gets 409. The table test now refuses it from every state but in progress, and the API rules test passes. The dashboard doesn't show it.
+  - [x] G-07: the runbook is in `docs/STATUS.md`, read back against `work_queue`. F-01 corrected: with the backend down, the run stops before any claim, rather than reporting each claim failed as the spec's F-01 says.
+
 ### 2.8 Checkpoints
 
 - **After phase 2:** the API's behavior is final for this plan. Phases 3 to 5 depend on it.

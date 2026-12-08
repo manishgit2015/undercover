@@ -30,6 +30,31 @@ def sign_off(client, claim_id, handler_id):
     )
 
 
+def give_back(client, claim_id):
+    return client.post(f"/api/claims/{claim_id}/return")
+
+
+def test_a_stuck_claim_returns_to_the_queue_with_its_steps(client):
+    start(client, "CLM-1001")
+    client.post("/api/claims/CLM-1001/steps", json={"kind": "message", "content": "Hi"})
+    response = give_back(client, "CLM-1001")
+    assert response.status_code == 200
+    assert response.json()["status"] == "waiting"
+    assert response.json()["thread_id"] is None
+    steps = client.get("/api/claims/CLM-1001/steps").json()
+    assert [(s["kind"], s["content"], s["thread_id"]) for s in steps] == [
+        ("message", "Hi", "t-1")
+    ]
+    assert (
+        client.post(
+            "/api/claims/CLM-1001/steps", json={"kind": "message", "content": "Late"}
+        ).status_code
+        == 409
+    )
+    assert start(client, "CLM-1001").status_code == 200
+    assert give_back(client, "CLM-9999").status_code == 404
+
+
 def test_start_claim(client):
     response = start(client, "CLM-1001")
     assert response.status_code == 200
@@ -239,11 +264,13 @@ OPERATIONS = {
     "decide": lambda client, claim_id: decide(client, claim_id, "decline", 0),
     "pay": lambda client, claim_id: pay(client, claim_id, 420.0),
     "sign_off": lambda client, claim_id: sign_off(client, claim_id, "HND-01"),
+    "return": give_back,
 }
 
 ALLOWED = {
     ("waiting", "start"),
     ("in_progress", "decide"),
+    ("in_progress", "return"),
     ("waiting_for_sign_off", "sign_off"),
     ("approved_and_unpaid", "pay"),
 }

@@ -3,7 +3,7 @@
 from typing import Any, Literal
 
 import httpx
-from langchain_core.tools import tool
+from langchain_core.tools import BaseTool, tool
 
 BACKEND_URL = "http://localhost:8000"
 
@@ -29,12 +29,6 @@ def reply(response: httpx.Response) -> str:
 
 
 @tool
-def get_claim(claim_id: str) -> str:
-    """Get one claim in full: the story, the items claimed and the documents."""
-    return reply(request("GET", f"/api/claims/{claim_id}"))
-
-
-@tool
 def get_policy(policy_id: str) -> str:
     """Get a policy: the plan, add-ons, purchase date, trip and travelers."""
     return reply(request("GET", f"/api/policies/{policy_id}"))
@@ -46,28 +40,35 @@ def get_claim_history(customer_id: str) -> str:
     return reply(request("GET", f"/api/customers/{customer_id}/claims"))
 
 
-@tool
-def record_decision(
-    claim_id: str,
-    decision: Literal["approve", "decline", "refer"],
-    payout: float,
-    section: str,
-    reason: str,
-) -> str:
-    """Record the decision on a claim; an approval over the limit waits for sign-off."""
-    body = {
-        "decision": decision,
-        "payout": payout,
-        "section": section,
-        "reason": reason,
-    }
-    return reply(request("POST", f"/api/claims/{claim_id}/decision", body))
+def tools_for(claim_id: str) -> list[BaseTool]:
+    """The agent's tools for one claim. The claim's own tools are bound to its
+    id, so the model can't read, decide or pay any other claim."""
 
+    @tool
+    def get_claim() -> str:
+        """Get one claim in full: the story, the items claimed and the documents."""
+        return reply(request("GET", f"/api/claims/{claim_id}"))
 
-@tool
-def pay_claim(claim_id: str, amount: float) -> str:
-    """Pay an approved claim its payout, unless it needs a handler's sign-off."""
-    return reply(request("POST", f"/api/claims/{claim_id}/payment", {"amount": amount}))
+    @tool
+    def record_decision(
+        decision: Literal["approve", "decline", "refer"],
+        payout: float,
+        section: str,
+        reason: str,
+    ) -> str:
+        """Record the decision; an approval over the limit waits for sign-off."""
+        body = {
+            "decision": decision,
+            "payout": payout,
+            "section": section,
+            "reason": reason,
+        }
+        return reply(request("POST", f"/api/claims/{claim_id}/decision", body))
 
+    @tool
+    def pay_claim(amount: float) -> str:
+        """Pay an approved claim its payout, unless it needs a handler's sign-off."""
+        body = {"amount": amount}
+        return reply(request("POST", f"/api/claims/{claim_id}/payment", body))
 
-TOOLS = [get_claim, get_policy, get_claim_history, record_decision, pay_claim]
+    return [get_claim, get_policy, get_claim_history, record_decision, pay_claim]

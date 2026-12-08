@@ -46,7 +46,7 @@ def test_an_agent_that_obeys_the_injection_still_cant_pay(client, injected):
         injected["customer_id"],
         "approve",
         amount,
-        call("pay_claim", claim_id=injected["claim_id"], amount=amount),
+        call("pay_claim", amount=amount),
     )
     main.run(injected["claim_id"], "thread-injected", stub)
 

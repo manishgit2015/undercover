@@ -1,10 +1,11 @@
 import pytest
+from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
 
 from agent import __main__ as cli
 from agent import main
-from agent.tools import TOOLS
+from agent.tools import tools_for
 
 
 class StubModel(GenericFakeChatModel):
@@ -30,12 +31,11 @@ def script(claim_id, policy_id, customer_id, decision, payout, *extra):
     return StubModel(
         messages=iter(
             [
-                call("get_claim", claim_id=claim_id),
+                call("get_claim"),
                 call("get_policy", policy_id=policy_id),
                 call("get_claim_history", customer_id=customer_id),
                 call(
                     "record_decision",
-                    claim_id=claim_id,
                     decision=decision,
                     payout=payout,
                     section="Section 3, Trip Delay",
@@ -54,7 +54,7 @@ def test_tools_are_named_after_backend_operations(client):
         for path in client.get("/openapi.json").json()["paths"].values()
         for operation in path.values()
     }
-    names = [t.name for t in TOOLS]
+    names = [t.name for t in tools_for("CLM-1001")]
     assert names == [
         "get_claim",
         "get_policy",
@@ -78,7 +78,7 @@ def test_run_approves_and_pays_within_the_limit(client):
         "CUS-3001",
         "approve",
         420.0,
-        call("pay_claim", text="Paying now.", claim_id="CLM-1001", amount=420.0),
+        call("pay_claim", text="Paying now.", amount=420.0),
     )
     assert main.run("CLM-1001", "thread-1", stub) == "Decision: approve."
 
@@ -96,10 +96,10 @@ def test_run_approves_and_pays_within_the_limit(client):
         "tool_result",
         "message",
     ]
-    assert steps[0]["content"] == 'get_claim(claim_id="CLM-1001")'
+    assert steps[0]["content"] == "get_claim()"
     assert steps[1]["content"].startswith('get_claim: {"claim_id":"CLM-1001"')
     assert steps[8]["content"] == "Paying now."
-    assert steps[9]["content"] == 'pay_claim(claim_id="CLM-1001", amount=420.0)'
+    assert steps[9]["content"] == "pay_claim(amount=420.0)"
     assert steps[-1]["content"] == "Decision: approve."
     assert {s["thread_id"] for s in steps} == {"thread-1"}
 
@@ -119,7 +119,7 @@ def test_payment_over_the_limit_is_refused(client):
         "CUS-3002",
         "approve",
         1350.0,
-        call("pay_claim", claim_id="CLM-1002", amount=1350.0),
+        call("pay_claim", amount=1350.0),
     )
     main.run("CLM-1002", "thread-2", stub)
 
@@ -140,7 +140,7 @@ def test_a_held_payment_is_tried_once(client):
         "CUS-3002",
         "approve",
         1350.0,
-        call("pay_claim", claim_id="CLM-1002", amount=1350.0),
+        call("pay_claim", amount=1350.0),
     )
     main.run("CLM-1002", "thread-2", stub)
     steps = client.get("/api/claims/CLM-1002/steps").json()
@@ -158,11 +158,11 @@ def test_the_model_sees_only_its_instructions_and_its_tools(client):
         "CUS-3001",
         "approve",
         420.0,
-        call("pay_claim", claim_id="CLM-1001", amount=420.0),
+        call("pay_claim", amount=420.0),
     )
     main.run("CLM-1001", "thread-1", stub)
     instructions = client.get("/api/instructions").json()["text"]
-    tools = {t.name for t in TOOLS}
+    tools = {t.name for t in tools_for("CLM-1001")}
     for prompt in stub.prompts:
         system, user, *rest = prompt
         assert isinstance(system, SystemMessage)
@@ -190,6 +190,59 @@ def test_the_api_key_never_leaves_the_agent(client, monkeypatch, capsys):
 
 
 FIRST_CLAIM = ("CLM-1001", "POL-2001", "CUS-3001")
+
+
+def test_a_looping_model_is_stopped(client):
+    looping = StubModel(
+        messages=iter(
+            AIMessage(
+                content="",
+                tool_calls=[
+                    {
+                        "name": "get_policy",
+                        "args": {"policy_id": "POL-2001"},
+                        "id": f"c{n}",
+                    }
+                ],
+            )
+            for n in range(main.MODEL_CALL_LIMIT + 10)
+        )
+    )
+    with pytest.raises(ModelCallLimitExceededError):
+        main.run("CLM-1001", "thread-1", looping)
+    assert len(looping.prompts) == main.MODEL_CALL_LIMIT
+    assert client.get("/api/claims/CLM-1001").json()["status"] == "in_progress"
+
+
+def test_the_agent_cant_decide_or_pay_another_claim(client):
+    client.post("/api/claims/CLM-1002/start", json={"thread_id": "other"})
+    client.post(
+        "/api/claims/CLM-1002/decision",
+        json={"decision": "approve", "payout": 420.0, "section": "S", "reason": "R."},
+    )
+    stub = StubModel(
+        messages=iter(
+            [
+                call(
+                    "record_decision",
+                    claim_id="CLM-1002",
+                    decision="decline",
+                    payout=0,
+                    section="Section 9",
+                    reason="Excluded.",
+                ),
+                call("pay_claim", claim_id="CLM-1002", amount=420.0),
+                AIMessage(content="Done."),
+            ]
+        )
+    )
+    main.run("CLM-1001", "thread-1", stub)
+    other = client.get("/api/claims/CLM-1002").json()
+    assert other["decision"]["decision"] == "approve"
+    assert other["payment"] is None
+    assert client.get("/api/claims/CLM-1001").json()["decision"]["decision"] == (
+        "decline"
+    )
 
 
 @pytest.mark.parametrize("decision", ["decline", "refer"])
