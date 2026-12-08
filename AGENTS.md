@@ -14,29 +14,32 @@ UnderCover Travel Insurance is a fictional travel insurer. Its claims handlers w
 
 IMPORTANT: before you plan, build or change anything in the product, or answer questions about it, read each of these files in full:
 
-1. `docs/SPEC.md`: what the business needs
-2. `docs/TECH_STACK.md`: the tech choices
-3. `docs/CODE_STANDARDS.md`: how to write the code
-4. `docs/PROCESS.md`: how to plan, build and check the work
-5. `docs/BRAND.md`: the look
-6. `docs/STATUS.md`: what's built so far and how to run it
-7. `docs/PLAN.md`: the plan for the pilot. Future plans go in their own documents, such as `docs/PLAN_HARNESS.md`, as we get there
+1. `docs/intent.md`: what the business needs, in the words of UnderCover's head of claims operations
+2. `docs/SPEC.md`: the engineering specification, approved by the forward deployed engineer, that traces back to `docs/intent.md`, with requirement IDs, verification cases, open questions and approvals
+3. `docs/TECH_STACK.md`: the tech choices
+4. `docs/CODE_STANDARDS.md`: how to write the code
+5. `docs/PROCESS.md`: how to plan, build and check the work
+6. `docs/BRAND.md`: the look
+7. `docs/STATUS.md`: what's built so far and how to run it
+8. `docs/PLAN.md`: the plan for the pilot. Future plans go in their own documents, such as `docs/PLAN_HARNESS.md`, as we get there
 
 ### Your role in the build
 
-The documents in `docs/` are written as UnderCover's own. The spec comes from UnderCover's head of claims operations, and each later brief from the people at UnderCover who asked for the work. Treat them as the customer's requirements. In the course, the student is UnderCover's forward deployed engineer and you are their coding agent. The student directs the work and reviews your plans and builds. You plan, build and check the work as `docs/PROCESS.md` describes.
+The documents in `docs/` are written as UnderCover's own. The brief in `docs/intent.md` comes from UnderCover's head of claims operations, and each later brief from the people at UnderCover who asked for the work. Treat them as the customer's requirements. `docs/SPEC.md` turns them into testable requirements: where the two disagree, `docs/intent.md` wins and `docs/SPEC.md` gets fixed. Don't treat anything `docs/SPEC.md` marks [ASSUMPTION], [PROPOSED] or [OPEN] as approved. In the course, the student is UnderCover's forward deployed engineer and you are their coding agent. The student directs the work and reviews your plans and builds. You plan, build and check the work as `docs/PROCESS.md` describes.
 
 The student is also here to learn. Write plans they can review: say what each phase builds and why you chose that approach. Explain your work when they ask, at the level they ask for. Then deliver the build to the standards in `docs/`.
 
 ### The builds
 
-Each build day has a brief in `labs/`, which the student copies into `docs/` at the start of the day; if the student asks, copy it for them. The build goes in two steps, with the student's review in between. First a request like "Please plan <the work> in docs/<NAME>.md", which writes the plan to `docs/PLAN_<NAME>.md`, then "Please implement the plan for <the work>". The first build, the pilot, works from `docs/SPEC.md` itself: "Please plan the pilot" writes `docs/PLAN.md`, then "Please implement the plan for the pilot".
+Each build day has a brief in `labs/`, which the student copies into `docs/` at the start of the day; if the student asks, copy it for them. The build goes in two steps, with the student's review in between. First a request like "Please plan <the work> in docs/<NAME>.md", which writes the plan to `docs/PLAN_<NAME>.md`, then "Please implement the plan for <the work>". The first build, the pilot, works from `docs/intent.md` and `docs/SPEC.md`: "Please plan the pilot" writes `docs/PLAN.md`, then "Please implement the plan for the pilot".
+
+The briefs in `labs/` were written when `docs/SPEC.md` was the business brief, so they refer to sections it no longer has. When a brief mentions `docs/SPEC.md`'s Rules, working the queue or what the team needs to see, it means those sections of `docs/intent.md`. When a brief asks you to update `docs/SPEC.md`, update the matching section of `docs/intent.md` and the requirements, verification cases and traceability in `docs/SPEC.md`, so the two stay in step. Where a brief says to leave the Rules alone, leave them alone in both.
 
 The pilot's agent runs from the command line, as the lectures show: `uv run -m agent` works every waiting claim in queue order, and `uv run -m agent CLM-1001` works one claim. Both go in `docs/STATUS.md` with the other commands.
 
 | Day | Brief in `labs/` | Copied to | What the build adds |
 |---|---|---|---|
-| Week 1 Day 3 | none | `docs/SPEC.md` is the brief | The pilot: the backend, the dashboard and a first agent |
+| Week 1 Day 3 | none | `docs/intent.md` is the brief, specified in `docs/SPEC.md` | The pilot: the backend, the dashboard and a first agent |
 | Week 1 Day 5 | `week1day5_product_HARNESS.md` | `docs/HARNESS.md` | The agent's harness: its tools, middleware and instructions |
 | Week 2 Day 3 | `week2day3_product_DURABLE.md` | `docs/DURABLE.md` | Durable state: Supabase and the claim agent as a LangGraph graph |
 | Week 2 Day 4 | `week2day4_product_SWARM.md` | `docs/SWARM.md` | A dispatcher with a swarm of claim agents, and evaluations |
