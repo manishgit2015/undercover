@@ -1,0 +1,240 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1000" viewBox="0 0 1680 1000" role="img" aria-labelledby="title desc">
+  <title id="title">UnderCover claims pilot: container architecture</title>
+  <desc id="desc">C4 level 2 view of the claims pilot as built: the dashboard, backend API, SQLite store, seed command, UnderCover Agent, scoring and the OpenRouter model gateway, with the localhost trust boundary and the evaluation zone.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#073B4C"/>
+    </marker>
+    <style>
+      text { font-family: "Instrument Sans", "Segoe UI", Helvetica, Arial, sans-serif; fill: #073B4C; }
+      .h1 { font-size: 22px; font-weight: 700; }
+      .sub { font-size: 13px; fill: #3F5F69; }
+      .t { font-size: 15px; font-weight: 700; text-anchor: middle; }
+      .t13 { font-size: 13px; font-weight: 700; text-anchor: middle; }
+      .d { font-size: 11.5px; text-anchor: middle; fill: #3F5F69; }
+      .m { font-family: "JetBrains Mono", Consolas, monospace; font-size: 10.5px; text-anchor: middle; fill: #3F5F69; }
+      .w { fill: #FFFFFF; }
+      .wd { fill: #DCEFF5; }
+      .zone { font-size: 13px; font-weight: 700; }
+      .lbl { font-size: 11px; paint-order: stroke; stroke: #F0F4F5; stroke-width: 4px; stroke-linejoin: round; }
+      .lble { font-size: 11px; paint-order: stroke; stroke: #FFF6E0; stroke-width: 4px; stroke-linejoin: round; }
+      .mid { text-anchor: middle; }
+      .box { fill: #FFFFFF; stroke: #073B4C; stroke-width: 1.4; }
+      .store { fill: #E6FAF4; stroke: #073B4C; stroke-width: 1.4; }
+      .pending { fill: #FFFFFF; stroke: #073B4C; stroke-width: 1.4; stroke-dasharray: 5 4; }
+      .person { fill: #073B4C; }
+      .ext { fill: #118AB2; }
+      .flow { fill: none; stroke: #073B4C; stroke-width: 1.5; marker-end: url(#arrow); }
+      .leg { font-size: 12px; }
+    </style>
+  </defs>
+
+  <rect width="1680" height="1000" fill="#F0F4F5"/>
+
+  <text class="h1" x="40" y="42">UnderCover claims pilot: container architecture</text>
+  <text class="sub" x="40" y="66">C4 level 2, as built on December 8, 2026 at commit 7098c66. Every box exists in the code; the dashed store is built but not yet in use.</text>
+
+  <!-- Trust boundary: the developer machine -->
+  <rect x="230" y="90" width="1080" height="885" rx="14" fill="none" stroke="#EF476F" stroke-width="2" stroke-dasharray="7 5"/>
+  <text class="zone" x="246" y="113" fill="#B8284F" style="fill:#B8284F">Developer machine: localhost only (SEC-11), no sign-in (OOS-02)</text>
+
+  <!-- External zone -->
+  <rect x="1340" y="165" width="310" height="200" rx="14" fill="none" stroke="#118AB2" stroke-width="2" stroke-dasharray="7 5"/>
+  <text class="zone" x="1356" y="187" style="fill:#0E6E8E">External: internet</text>
+
+  <!-- Agent process zone -->
+  <rect x="1000" y="165" width="290" height="260" rx="12" fill="none" stroke="#073B4C" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <text class="zone" x="1014" y="186" style="font-size:12px">Agent process</text>
+
+  <!-- Evaluation zone -->
+  <rect x="560" y="700" width="560" height="248" rx="12" fill="#FFF6E0" stroke="#C98A00" stroke-width="1.6" stroke-dasharray="7 5"/>
+  <text class="zone" x="576" y="722" style="font-size:12.5px;fill:#8A5F00">Evaluation zone: only scoring reads data/evals/ (SEC-03)</text>
+
+  <!-- ===== Flows (drawn under the nodes) ===== -->
+  <!-- handler -> dashboard -->
+  <path class="flow" d="M190,252 L278,252"/>
+  <text class="lbl mid" x="236" y="244">uses</text>
+
+  <!-- dashboard -> backend -->
+  <path class="flow" d="M510,250 L618,250"/>
+  <text class="lbl mid" x="565" y="242">/api proxy</text>
+  <text class="lbl mid" x="565" y="266">poll every 2 s,</text>
+  <text class="lbl mid" x="565" y="280">sign-off</text>
+
+  <!-- backend -> instructions -->
+  <path class="flow" d="M750,215 L750,177"/>
+  <text class="lbl" x="760" y="200">reads</text>
+
+  <!-- backend -> db -->
+  <path class="flow" d="M750,355 L750,418"/>
+  <text class="lbl" x="760" y="378">SQL, one conditional</text>
+  <text class="lbl" x="760" y="392">update per state change</text>
+
+  <!-- agent -> backend -->
+  <path class="flow" d="M1025,245 L882,245"/>
+  <text class="lbl mid" x="952" y="237">HTTP JSON</text>
+  <text class="lbl mid" x="952" y="261">start, read, decide,</text>
+  <text class="lbl mid" x="952" y="275">pay, record steps</text>
+
+  <!-- agent -> openrouter -->
+  <path class="flow" d="M1265,250 L1378,250"/>
+  <text class="lbl mid" x="1322" y="242">HTTPS chat API</text>
+  <text class="lbl mid" x="1322" y="266">prompt with</text>
+  <text class="lbl mid" x="1322" y="280">claim content</text>
+
+  <!-- secrets -> agent -->
+  <path class="flow" d="M1105,350 L1105,312"/>
+  <text class="lbl" x="1115" y="335">API key, model</text>
+
+  <!-- seed -> db -->
+  <path class="flow" d="M510,472 L628,472"/>
+  <text class="lbl mid" x="569" y="464">rebuilds</text>
+
+  <!-- seed -> records -->
+  <path class="flow" d="M395,504 L395,558"/>
+  <text class="lbl" x="405" y="535">reads</text>
+
+  <!-- operator -> seed -->
+  <path class="flow" d="M110,660 L110,472 L278,472"/>
+  <text class="lbl mid" x="160" y="464">runs</text>
+
+  <!-- operator -> backend: return_claim -->
+  <path class="flow" d="M60,660 L60,335 L618,335"/>
+  <text class="lbl mid" x="420" y="327">POST return_claim (runbook)</text>
+
+  <!-- operator -> scoring -->
+  <path class="flow" d="M190,692 L450,692 L450,785 L588,785"/>
+  <text class="lbl mid" x="320" y="684">runs</text>
+
+  <!-- operator -> agent -->
+  <path class="flow" d="M110,724 L110,962 L1240,962 L1240,312"/>
+  <text class="lbl mid" x="395" y="954">runs, on one claim or the whole queue</text>
+
+  <!-- scoring -> backend -->
+  <path class="flow" d="M830,752 L940,752 L940,322 L882,322"/>
+  <text class="lbl" x="950" y="548">HTTP GET:</text>
+  <text class="lbl" x="950" y="562">recorded</text>
+  <text class="lbl" x="950" y="576">decisions</text>
+
+  <!-- scoring -> answer key -->
+  <path class="flow" d="M710,830 L710,853"/>
+  <text class="lble" x="720" y="847">reads labels</text>
+
+  <!-- scoring -> held-out store -->
+  <path class="flow" d="M830,800 L985,800 L985,818"/>
+  <text class="lble mid" x="905" y="792">builds</text>
+
+  <!-- ===== People ===== -->
+  <rect class="person" x="30" y="220" width="160" height="64" rx="32"/>
+  <text class="t w" x="110" y="248">Claims handler</text>
+  <text class="d wd" x="110" y="267">Person, web browser</text>
+
+  <rect class="person" x="30" y="660" width="160" height="64" rx="32"/>
+  <text class="t w" x="110" y="688">Operator</text>
+  <text class="d wd" x="110" y="707">Person, command line</text>
+
+  <!-- ===== Containers ===== -->
+  <rect class="box" x="280" y="200" width="230" height="110" rx="10"/>
+  <text class="t" x="395" y="226">Dashboard</text>
+  <text class="d" x="395" y="246">React, Vite, TypeScript</text>
+  <text class="m" x="395" y="263">localhost:5173</text>
+  <text class="d" x="395" y="283">Queue, claim and steps,</text>
+  <text class="d" x="395" y="299">instructions, sign-off</text>
+
+  <rect class="box" x="640" y="125" width="220" height="50" rx="8"/>
+  <text class="t13" x="750" y="146">Agent instructions</text>
+  <text class="m" x="750" y="164">backend/instructions.md</text>
+
+  <rect class="box" x="620" y="215" width="260" height="140" rx="10"/>
+  <text class="t" x="750" y="241">Backend API</text>
+  <text class="d" x="750" y="261">FastAPI on uvicorn</text>
+  <text class="m" x="750" y="279">127.0.0.1:8000, 14 operations</text>
+  <text class="d" x="750" y="303">Owns state and every rule:</text>
+  <text class="d" x="750" y="320">lifecycle, payment hold, sign-off</text>
+  <text class="d" x="750" y="337">(ADR-01)</text>
+
+  <rect class="box" x="280" y="440" width="230" height="64" rx="10"/>
+  <text class="t" x="395" y="466">Seed command</text>
+  <text class="m" x="395" y="487">uv run -m backend.seed</text>
+
+  <rect class="box" x="1025" y="200" width="240" height="110" rx="10"/>
+  <text class="t" x="1145" y="226">UnderCover Agent</text>
+  <text class="d" x="1145" y="246">LangChain create_agent</text>
+  <text class="m" x="1145" y="263">uv run -m agent [claim]</text>
+  <text class="d" x="1145" y="283">Tools bound to one claim,</text>
+  <text class="d" x="1145" y="299">25-turn limit</text>
+
+  <rect class="box" x="1025" y="350" width="160" height="56" rx="8"/>
+  <text class="t13" x="1105" y="373">Secrets: .env</text>
+  <text class="m" x="1105" y="392">OPENROUTER_API_KEY</text>
+
+  <rect class="box" x="590" y="740" width="240" height="90" rx="10"/>
+  <text class="t" x="710" y="766">Scoring</text>
+  <text class="m" x="710" y="785">uv run -m scoring</text>
+  <text class="d" x="710" y="806">Scores, held-out build, latency</text>
+
+  <!-- ===== Data stores (cylinders) ===== -->
+  <path class="store" d="M630,430 V520 A120,10 0 0 0 870,520 V430 A120,10 0 0 0 630,430 Z"/>
+  <ellipse class="store" cx="750" cy="430" rx="120" ry="10"/>
+  <text class="t" x="750" y="466">SQLite store</text>
+  <text class="m" x="750" y="485">undercover.db</text>
+  <text class="d" x="750" y="505">claims, decisions, payments, steps</text>
+
+  <path class="store" d="M280,570 V650 A115,10 0 0 0 510,650 V570 A115,10 0 0 0 280,570 Z"/>
+  <ellipse class="store" cx="395" cy="570" rx="115" ry="10"/>
+  <text class="t" x="395" y="606">Business records</text>
+  <text class="m" x="395" y="625">data/</text>
+  <text class="d" x="395" y="643">JSON and the policy wording</text>
+
+  <path class="store" d="M600,865 V925 A110,10 0 0 0 820,925 V865 A110,10 0 0 0 600,865 Z"/>
+  <ellipse class="store" cx="710" cy="865" rx="110" ry="10"/>
+  <text class="t13" x="710" y="896">Answer key</text>
+  <text class="m" x="710" y="915">data/evals/</text>
+
+  <path class="pending" d="M880,830 V920 A105,10 0 0 0 1090,920 V830 A105,10 0 0 0 880,830 Z"/>
+  <ellipse class="pending" cx="985" cy="830" rx="105" ry="10"/>
+  <text class="t13" x="985" y="864">Held-out store</text>
+  <text class="m" x="985" y="882">scoring/held_out.db</text>
+  <text class="d" x="985" y="902">built, not yet served (D-03)</text>
+
+  <!-- ===== External system ===== -->
+  <rect class="ext" x="1380" y="205" width="240" height="90" rx="10"/>
+  <text class="t w" x="1500" y="232">OpenRouter</text>
+  <text class="d wd" x="1500" y="252">External model gateway</text>
+  <text class="m wd" x="1500" y="270">openai/gpt-6-luna</text>
+
+  <!-- ===== Legend ===== -->
+  <rect x="1340" y="440" width="310" height="480" rx="12" fill="#FFFFFF"/>
+  <text x="1360" y="470" style="font-size:15px;font-weight:700">Legend</text>
+
+  <rect class="person" x="1360" y="486" width="60" height="26" rx="13"/>
+  <text class="leg" x="1435" y="504">Person</text>
+
+  <rect class="box" x="1360" y="528" width="60" height="28" rx="6"/>
+  <text class="leg" x="1435" y="547">Container: a process or a file</text>
+
+  <path class="store" d="M1365,580 V600 A25,6 0 0 0 1415,600 V580 A25,6 0 0 0 1365,580 Z"/>
+  <ellipse class="store" cx="1390" cy="580" rx="25" ry="6"/>
+  <text class="leg" x="1435" y="596">Data store</text>
+
+  <path class="pending" d="M1365,628 V648 A25,6 0 0 0 1415,648 V628 A25,6 0 0 0 1365,628 Z"/>
+  <ellipse class="pending" cx="1390" cy="628" rx="25" ry="6"/>
+  <text class="leg" x="1435" y="644">Built, not yet in use</text>
+
+  <rect class="ext" x="1360" y="670" width="60" height="28" rx="6"/>
+  <text class="leg" x="1435" y="689">External system</text>
+
+  <rect x="1360" y="714" width="60" height="28" rx="6" fill="none" stroke="#EF476F" stroke-width="2" stroke-dasharray="7 5"/>
+  <text class="leg" x="1435" y="733">Trust boundary</text>
+
+  <rect x="1360" y="758" width="60" height="28" rx="6" fill="#FFF6E0" stroke="#C98A00" stroke-width="1.6" stroke-dasharray="7 5"/>
+  <text class="leg" x="1435" y="777">Evaluation zone (SEC-03)</text>
+
+  <rect x="1360" y="802" width="60" height="28" rx="6" fill="none" stroke="#073B4C" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <text class="leg" x="1435" y="821">Process boundary</text>
+
+  <path class="flow" d="M1360,860 L1418,860"/>
+  <text class="leg" x="1435" y="864">Synchronous call or file read</text>
+
+  <text class="leg" x="1360" y="896" style="fill:#3F5F69">No asynchronous messaging exists in the pilot.</text>
+</svg>
