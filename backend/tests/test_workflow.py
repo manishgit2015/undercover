@@ -205,6 +205,98 @@ def test_pay_needs_an_approval(client):
     assert pay(client, "CLM-1001", 420.0).status_code == 409
 
 
+def held(client, claim_id):
+    start(client, claim_id)
+    decide(client, claim_id, "approve", 1350.0)
+
+
+def approved(client, claim_id):
+    start(client, claim_id)
+    decide(client, claim_id, "approve", 420.0)
+
+
+def paid(client, claim_id):
+    approved(client, claim_id)
+    pay(client, claim_id, 420.0)
+
+
+def declined(client, claim_id):
+    start(client, claim_id)
+    decide(client, claim_id, "decline", 0)
+
+
+STATES = {
+    "waiting": lambda client, claim_id: None,
+    "in_progress": start,
+    "waiting_for_sign_off": held,
+    "approved_and_unpaid": approved,
+    "paid": paid,
+    "declined": declined,
+}
+
+OPERATIONS = {
+    "start": start,
+    "decide": lambda client, claim_id: decide(client, claim_id, "decline", 0),
+    "pay": lambda client, claim_id: pay(client, claim_id, 420.0),
+    "sign_off": lambda client, claim_id: sign_off(client, claim_id, "HND-01"),
+}
+
+ALLOWED = {
+    ("waiting", "start"),
+    ("in_progress", "decide"),
+    ("waiting_for_sign_off", "sign_off"),
+    ("approved_and_unpaid", "pay"),
+}
+
+
+@pytest.mark.parametrize(
+    ("state", "operation"),
+    [(s, o) for s in STATES for o in OPERATIONS if (s, o) not in ALLOWED],
+)
+def test_every_move_not_allowed_is_refused(client, state, operation):
+    STATES[state](client, "CLM-1001")
+    before = client.get("/api/claims/CLM-1001").json()
+    response = OPERATIONS[operation](client, "CLM-1001")
+    held_payment = (state, operation) == ("waiting_for_sign_off", "pay")
+    assert response.status_code == (403 if held_payment else 409)
+    assert client.get("/api/claims/CLM-1001").json() == before
+
+
+def test_a_cent_over_the_limit_waits_for_sign_off(client):
+    start(client, "CLM-1002")
+    claim = decide(client, "CLM-1002", "approve", 1000.01).json()
+    assert claim["status"] == "waiting_for_sign_off"
+
+
+@pytest.mark.parametrize("amount", [0.01, 1350.0, 1351.0])
+def test_a_held_payout_refuses_every_amount(client, amount):
+    held(client, "CLM-1002")
+    assert pay(client, "CLM-1002", amount).status_code == 403
+    assert client.get("/api/claims/CLM-1002").json()["payment"] is None
+
+
+@pytest.mark.parametrize("amount", [0, -5])
+def test_a_payment_must_be_above_zero(client, amount):
+    held(client, "CLM-1002")
+    assert pay(client, "CLM-1002", amount).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("state", "claim_id", "amount", "status"),
+    [
+        ("waiting", "CLM-9999", 0, 422),
+        ("waiting", "CLM-9999", 420.0, 404),
+        ("declined", "CLM-1001", 999.0, 409),
+        ("paid", "CLM-1001", 999.0, 409),
+        ("waiting_for_sign_off", "CLM-1001", 999.0, 403),
+        ("approved_and_unpaid", "CLM-1001", 999.0, 422),
+    ],
+)
+def test_payment_refusals_come_in_order(client, state, claim_id, amount, status):
+    STATES[state](client, "CLM-1001")
+    assert pay(client, claim_id, amount).status_code == status
+
+
 def test_list_handlers(client):
     handlers = client.get("/api/handlers").json()
     assert [h["name"] for h in handlers] == [

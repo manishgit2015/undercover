@@ -16,3 +16,12 @@ def test_every_operation_follows_the_api_rules(client):
                 ref = body["content"]["application/json"]["schema"]["$ref"]
                 model = models[ref.split("/")[-1]]
                 assert set(model["properties"]) == set(model["required"]), name
+
+
+def test_nothing_writes_the_instructions_or_the_wording(client):
+    paths = client.get("/openapi.json").json()["paths"]
+    assert list(paths["/api/instructions"]) == ["get"]
+    assert not [path for path in paths if "wording" in path]
+    for method in ("post", "put", "patch", "delete"):
+        response = client.request(method, "/api/instructions", json={"text": "x"})
+        assert response.status_code == 405

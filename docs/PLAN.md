@@ -278,7 +278,7 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** `uv run -m pytest backend/tests/test_workflow.py -q`.
 - **Expected evidence:** the new tests pass with no change to application code.
 - **Exit criteria:**
-  - [ ] VC-10, VC-13, VC-14, VC-15, VC-17 and VC-50 pass.
+  - [x] VC-10, VC-13, VC-14, VC-15, VC-17 and VC-50 pass. VC-14 was already covered by `test_approve_and_pay_within_the_limit`.
 - **Escalation:** any test reveals behavior other than section 4.2's.
 
 **T1.2: Startup, instructions and contract tests**
@@ -295,8 +295,8 @@ These tests describe existing behavior, so they pass without code changes. If on
 - **Verification:** `uv run -m pytest backend/tests -q`.
 - **Expected evidence:** the tests pass.
 - **Exit criteria:**
-  - [ ] VC-02, VC-03 and VC-43 pass.
-  - [ ] Phase 1 committed.
+  - [x] VC-02, VC-03 and VC-43 pass.
+  - [x] Phase 1 committed.
 - **Escalation:** a mismatch between `models.py` and `api.ts`.
 
 ### Phase 2: Fix concurrent state changes

@@ -74,3 +74,10 @@ def test_startup_seeds_a_missing_database(database):
     database.unlink()
     with TestClient(app) as client:
         assert len(client.get("/api/claims").json()) == 25
+
+
+def test_startup_keeps_an_existing_database(client):
+    client.post("/api/claims/CLM-1001/start", json={"thread_id": "t-1"})
+    with TestClient(app) as restarted:
+        claim = restarted.get("/api/claims/CLM-1001").json()
+        assert claim["status"] == "in_progress"
