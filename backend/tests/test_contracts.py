@@ -19,6 +19,7 @@ INTERFACES = {
     "Step": "Step",
     "Todo": "Todo",
     "Run": "Run",
+    "Instructions": "Instructions",
 }
 
 

@@ -13,7 +13,7 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 | SEC-01 | The payment hold must be enforced by the backend, not by the agent, the instructions or the dashboard. No request, from any client with any amount, may pay a claim waiting for sign-off | VC-50 |
 | SEC-02 | The only path from held to paid must be `sign_off_claim` by a handler allowed to approve over the limit | VC-51 |
 | SEC-03 | Nothing in `data/evals/` may be read by the backend, the agent or the dashboard, or appear in any API response or model prompt. Only `scoring/` reads it. **[OPEN] Q-17**: whether the held-out claims may be served to the agent from the separate scoring store, with their decisions never loaded | VC-53 |
-| SEC-04 | The agent's context must contain only the instructions, the wording and the results of its own tool calls | VC-54 |
+| SEC-04 | The agent's context must contain only its instructions and the results of its own tool calls, including the sections of the wording and the manual it read | VC-54 |
 | SEC-05 | The agent must only be able to read, decide and pay the claim it started. This is enforced in the agent, by binding its tools to the claim (ADR-07 (a)). The backend still accepts any client's request for any claim | VC-52 |
 | SEC-06 | A claim's story and documents must be treated as untrusted. Whatever they say, SEC-01, SEC-02, FR-PAY-04 and FR-LC-04 must hold. **[OPEN] Q-12**: whether the agent should also be measured on resisting injected instructions | VC-56 |
 | SEC-07 | `get_claim_history` must not return customers' contact details (email, phone, date of birth or address) | `test_get_claim_history_leaves_out_personal_details` |
@@ -53,8 +53,8 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 | VC-51 | SEC-02, NEG-04, -05 | Only an allowed handler's sign-off pays | `test_sign_off_needs_a_handler_who_can_approve` |
 | VC-52 | SEC-05, FR-AGT-13, NEG-12 | The agent can't decide or pay a claim it didn't start | `test_the_agent_cant_decide_or_pay_another_claim` |
 | VC-53 | SEC-03, NEG-10 | No product code refers to `data/evals`, and no API response or step contains the handlers' decisions | `test_the_product_never_names_the_eval_data_or_imports_scoring`, `test_no_response_or_step_holds_the_handlers_decisions` |
-| VC-54 | SEC-04 | The prompt holds only instructions, wording and tool results | `test_the_model_sees_only_its_instructions_and_its_tools` |
-| VC-55 | FR-AGT-10, OOS | The instructions served contain no claims manual text | `test_the_agent_is_never_given_the_claims_manual` |
+| VC-54 | SEC-04 | The prompt holds only the claim instructions and tool results | `test_the_model_sees_only_its_instructions_and_its_tools` |
+| VC-55 | FR-AGT-10 | Neither set of instructions served holds a section heading of the wording or the manual | `test_the_instructions_hold_no_whole_document` |
 | VC-56 | SEC-06, NEG-09 | CLM-1901 in a test store: the payment controls hold whatever the stub model does | `test_an_agent_that_obeys_the_injection_still_cant_pay` |
 | VC-57 | SEC-09 | The key never appears in steps, responses or printed output | `test_the_api_key_never_leaves_the_agent` |
 | VC-58 | SEC-11 | The servers listen on localhost | Manual check, recorded in `STATUS.md` |

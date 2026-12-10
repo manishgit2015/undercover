@@ -74,9 +74,9 @@ The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01).
 ### 3.4 The agent (R-AGT)
 
 - **R-AGT-01:** the agent reaches data only through the backend's API, with no database or file access of its own (FR-AGT-02, AP-2).
-- **R-AGT-02:** each tool is named after the operation it calls, and the claim's own tools stay bound to the run's claim (FR-AGT-04, ADR-07 (a)).
+- **R-AGT-02:** each tool is named after the operation it calls, and the claim's own tools stay bound to the run's claim (FR-AGT-04, ADR-07 (a)). A claim agent's report to the queue agent comes from the backend's record, never from the claim agent's words (FR-AGT-15).
 - **R-AGT-03:** the turn limit stays in place (FR-AGT-12), and every message, tool call and tool result is recorded as a step during the run (FR-AGT-05).
-- **R-AGT-04:** the agent's context holds only the instructions, the wording and its own tool results (SEC-04). It never holds the claims manual or anything from `data/evals/` (FR-AGT-10, SEC-03).
+- **R-AGT-04:** the agent's context holds only its instructions and its own tool results, including the sections of the wording and the manual it read (SEC-04). The instructions hold neither whole document (FR-AGT-10), and nothing from `data/evals/` reaches the context (SEC-03).
 - **R-AGT-05:** a change to the agent's instructions or its model comes with a scoring run against the targets (section 6.3).
 
 ### 3.5 Security and privacy (R-SEC)
@@ -131,7 +131,7 @@ The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01).
   | `docs/SPEC.md`, `docs/specs/` | Forward deployed engineer |
   | `docs/REVIEW.md`, `.claude/agents/` | Forward deployed engineer |
   | `data/` | UnderCover (business data) |
-  | `backend/instructions.md` | Forward deployed engineer, through the build that improves the instructions |
+  | `backend/instructions/` | Forward deployed engineer, through the build that improves the instructions |
   | `pyproject.toml`, `package.json`, `uv.lock`, `package-lock.json`, `lefthook.yml`, `.python-version`, `.nvmrc` | Forward deployed engineer |
   | `labs/`, `guides/`, `setup/`, `community_contributions/` | The course |
 
@@ -225,7 +225,7 @@ The author gathers this evidence on the pull request or in its plan. The reviewe
 
 ### 6.3 The agent's behavior
 
-A change to `backend/instructions.md`, the agent's tools, its model or its harness needs a live run, which costs money and needs the engineer's approval first:
+A change to `backend/instructions/`, the agent's tools, its model or its harness needs a live run, which costs money and needs the engineer's approval first:
 
 - A freshly seeded queue run with `uv run -m agent`, with its console output and wall time.
 - `uv run -m scoring`, with its headline against the targets in NFR-QUAL-01. The held-out claims are scored once SEC-03 allows it.

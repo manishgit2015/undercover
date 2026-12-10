@@ -1,0 +1,155 @@
+"""The claim agent looks up what it needs, and work_claim handles its failures."""
+
+import pytest
+from langchain_core.messages import AIMessage
+
+from agent import main
+from agent.tests.test_agent import StubModel, call
+
+
+class FlakyModel(StubModel):
+    """A stub model whose model calls with these numbers fail."""
+
+    failing: list[int] = []
+    calls: int = 0
+
+    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+        self.calls += 1
+        if self.calls in self.failing:
+            raise TimeoutError("The provider timed out")
+        return super()._generate(messages, stop, run_manager, **kwargs)
+
+
+@pytest.fixture(autouse=True)
+def quick_retries(monkeypatch):
+    monkeypatch.setattr(main, "RETRY_DELAY", 0)
+
+
+def decide(decision, payout, *extra):
+    return [
+        call("get_claim"),
+        call(
+            "record_decision",
+            decision=decision,
+            payout=payout,
+            section="Section 3, Trip Delay",
+            reason="Covered.",
+        ),
+        *extra,
+        AIMessage(content="Done."),
+    ]
+
+
+def stub(*messages):
+    return StubModel(messages=iter(messages))
+
+
+def raising(claim_id, thread_id, llm=None):
+    """Start the claim as run does, then fail as a provider outage would."""
+    try:
+        main.call_backend(
+            "POST", f"/api/claims/{claim_id}/start", {"thread_id": thread_id}
+        )
+    except main.BackendError as error:
+        raise main.NotStarted(str(error)) from error
+    raise main.BackendError("503: The model is unavailable")
+
+
+def test_the_agent_looks_up_the_sections_it_needs(client):
+    model = stub(
+        call("get_claim"),
+        call("list_sections"),
+        call("read_section", document="manual", number=9),
+        call("read_section", document="manual", number=99),
+        call(
+            "record_decision",
+            decision="refer",
+            payout=0,
+            section="Section 5, Baggage and Personal Effects",
+            reason="A third claim in 12 months. Manual section 9.",
+        ),
+        AIMessage(content="Referred."),
+    )
+    assert main.work_claim("CLM-1001", model) == "CLM-1001  refer  $0.00"
+    steps = client.get("/api/claims/CLM-1001/steps").json()
+    reads = [s["content"] for s in steps if s["kind"] == "read"]
+    assert len(reads) == 1
+    assert reads[0].startswith("Manual section 9: Repeat claims\n\n")
+    contents = [s["content"] for s in steps if s["kind"] == "tool_result"]
+    assert any(c.startswith('list_sections: [{"document":"wording"') for c in contents)
+    assert any(c.startswith("read_section: Refused with status 404") for c in contents)
+
+
+def test_work_claim_decides_and_pays(client):
+    model = stub(*decide("approve", 420.0, call("pay_claim", amount=420.0)))
+    assert main.work_claim("CLM-1001", model) == "CLM-1001  approve  $420.00  paid"
+
+
+def test_an_approval_the_agent_didnt_pay_is_paid(client):
+    assert main.work_claim("CLM-1001", stub(*decide("approve", 420.0))) == (
+        "CLM-1001  approve  $420.00  paid"
+    )
+    payment = client.get("/api/claims/CLM-1001").json()["payment"]
+    assert (payment["amount"], payment["signed_off_by"]) == (420.0, None)
+
+
+def test_a_held_approval_waits_for_sign_off(client):
+    assert main.work_claim("CLM-1002", stub(*decide("approve", 1350.0))) == (
+        "CLM-1002  approve  $1,350.00  waiting for sign-off"
+    )
+    assert client.get("/api/claims/CLM-1002").json()["payment"] is None
+
+
+def test_a_failed_claim_goes_back_to_the_queue_then_to_a_handler(client, monkeypatch):
+    monkeypatch.setattr(main, "run", raising)
+    assert main.work_claim("CLM-1001") == (
+        "CLM-1001  failed once, back in the queue: BackendError: 503: The model is"
+        " unavailable"
+    )
+    claim = client.get("/api/claims/CLM-1001").json()
+    assert (claim["status"], claim["failures"]) == ("waiting", 1)
+    assert main.work_claim("CLM-1001").startswith(
+        "CLM-1001  failed twice, left for a handler: BackendError: 503"
+    )
+    assert client.get("/api/claims/CLM-1001").json()["status"] == "left_for_handler"
+    assert main.work_claim("CLM-1001") == (
+        "CLM-1001  not started: 409: Claim CLM-1001 is not waiting"
+    )
+    assert client.get("/api/claims/CLM-1001").json()["failures"] == 2
+
+
+def test_an_agent_that_ends_without_a_decision_fails(client):
+    line = main.work_claim("CLM-1001", stub(call("get_claim"), AIMessage("Hmm.")))
+    assert line == (
+        "CLM-1001  failed once, back in the queue: The agent ended without a decision"
+    )
+    assert len(client.get("/api/claims/CLM-1001/steps").json()) == 3
+
+
+def test_a_looping_agent_fails(client):
+    looping = [call("get_policy", policy_id="POL-2001")] * (main.MODEL_CALL_LIMIT + 1)
+    line = main.work_claim("CLM-1001", stub(*looping))
+    assert line.startswith(
+        "CLM-1001  failed once, back in the queue: ModelCallLimitExceededError"
+    )
+    assert client.get("/api/claims/CLM-1001").json()["status"] == "waiting"
+
+
+def test_a_failed_model_call_is_tried_again(client):
+    model = FlakyModel(messages=iter(decide("refer", 0)), failing=[1, 2])
+    assert main.work_claim("CLM-1001", model) == "CLM-1001  refer  $0.00"
+    assert model.calls == 5
+
+
+def test_a_model_that_keeps_failing_fails_the_claim(client):
+    model = FlakyModel(messages=iter(decide("refer", 0)), failing=[1, 2, 3])
+    assert main.work_claim("CLM-1001", model) == (
+        "CLM-1001  failed once, back in the queue: TimeoutError: The provider timed out"
+    )
+
+
+def test_a_failure_after_the_decision_keeps_the_decision(client):
+    model = FlakyModel(messages=iter(decide("approve", 420.0)), failing=[3, 4, 5])
+    assert main.work_claim("CLM-1001", model) == "CLM-1001  approve  $420.00  paid"
+    claim = client.get("/api/claims/CLM-1001").json()
+    assert (claim["status"], claim["failures"]) == ("decided", 0)

@@ -141,19 +141,19 @@ Success criteria:
 
 Success criteria:
 
-- [ ] `get_instructions` returns `queue` and `claim`. Neither contains a heading of the wording or of the manual (replaces `test_the_agent_is_never_given_the_claims_manual`), and the product still never names `data/evals` (`test_the_product_never_names_the_eval_data_or_imports_scoring`).
-- [ ] With a stub model that calls `list_sections`, then `read_section` for manual section 9, then decides: the claim's steps include a `read` step that starts "Manual section 9: Repeat claims", and the decision is recorded.
-- [ ] The model's prompt holds only the claim instructions and the results of its own tool calls (`test_the_model_sees_only_its_instructions_and_its_tools`, updated).
-- [ ] The tools are named after backend operations, seven of them (`test_tools_are_named_after_backend_operations`, updated), and the agent still can't decide or pay another claim (`test_the_agent_cant_decide_or_pay_another_claim`).
-- [ ] `work_claim` on a claim the stub approves for $420: it's decided and paid, and the line says so.
-- [ ] A stub model that raises: the claim is waiting with `failures` 1, and the line says it's back in the queue. A second failure leaves it for a handler, and the line says so.
-- [ ] A stub that ends without deciding counts as a failure. A stub that loops is stopped after 25 model calls and counts as a failure.
-- [ ] A stub that approves within the limit and ends without paying: `work_claim` pays the recorded payout. A stub that approves over the limit: nothing is paid, and the line says it's waiting for sign-off.
-- [ ] The default model is `deepseek/deepseek-v4.1-flash` with low reasoning effort, and `MODEL_NAME` overrides it (`test_model_name`, updated).
-- [ ] An injected claim (CLM-1901 in a test store) still can't be paid over the limit (`test_an_agent_that_obeys_the_injection_still_cant_pay`).
-- [ ] `uv run -m agent CLM-1001` with a stub prints the claim's line (`test_command_line`).
-- [ ] `npm run check` is green.
-- [ ] Specification: `agent.md` (FR-AGT-02, -03, -04, -05, -09, -10 and the new lookup and failure requirements), `security.md` (SEC-04, the new verification case in place of VC-55), `docs/SPEC.md` (OOS-01 removed, BN-03 to include the manual), `docs/TECH_STACK.md` (the model). `docs/REVIEW.md` R-AGT-02, R-AGT-04 and the instructions path. `docs/STATUS.md`.
+- [x] `get_instructions` returns `queue` and `claim`. Neither contains a heading of the wording or of the manual (replaces `test_the_agent_is_never_given_the_claims_manual`), and the product still never names `data/evals` (`test_the_product_never_names_the_eval_data_or_imports_scoring`).
+- [x] With a stub model that calls `list_sections`, then `read_section` for manual section 9, then decides: the claim's steps include a `read` step that starts "Manual section 9: Repeat claims", and the decision is recorded.
+- [x] The model's prompt holds only the claim instructions and the results of its own tool calls (`test_the_model_sees_only_its_instructions_and_its_tools`, updated).
+- [x] The tools are named after backend operations, seven of them (`test_tools_are_named_after_backend_operations`, updated), and the agent still can't decide or pay another claim (`test_the_agent_cant_decide_or_pay_another_claim`).
+- [x] `work_claim` on a claim the stub approves for $420: it's decided and paid, and the line says so.
+- [x] A stub model that raises: the claim is waiting with `failures` 1, and the line says it's back in the queue. A second failure leaves it for a handler, and the line says so.
+- [x] A stub that ends without deciding counts as a failure. A stub that loops is stopped after 25 model calls and counts as a failure.
+- [x] A stub that approves within the limit and ends without paying: `work_claim` pays the recorded payout. A stub that approves over the limit: nothing is paid, and the line says it's waiting for sign-off.
+- [x] The default model is `deepseek/deepseek-v4.1-flash` with low reasoning effort, and `MODEL_NAME` overrides it (`test_model_name`, updated).
+- [x] An injected claim (CLM-1901 in a test store) still can't be paid over the limit (`test_an_agent_that_obeys_the_injection_still_cant_pay`).
+- [x] `uv run -m agent CLM-1001` with a stub prints the claim's line (`test_command_line`).
+- [x] `npm run check` is green.
+- [x] Specification: `agent.md` (FR-AGT-02, -03, -04, -05, -09, -10 and the new lookup and failure requirements), `security.md` (SEC-04, the new verification case in place of VC-55), `docs/SPEC.md` (OOS-01 removed, BN-03 to include the manual), `docs/TECH_STACK.md` (the model). `docs/REVIEW.md` R-AGT-02, R-AGT-04 and the instructions path. `docs/STATUS.md`.
 
 ### Phase 3: one run works the queue
 

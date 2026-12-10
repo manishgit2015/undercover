@@ -6,6 +6,7 @@ import httpx
 from langchain_core.tools import BaseTool, tool
 
 BACKEND_URL = "http://localhost:8000"
+DOCUMENT_NAMES = {"wording": "Wording", "manual": "Manual"}
 
 
 def backend() -> httpx.Client:
@@ -40,6 +41,30 @@ def get_claim_history(customer_id: str) -> str:
     return reply(request("GET", f"/api/customers/{customer_id}/claims"))
 
 
+@tool
+def list_sections() -> str:
+    """List the sections of the policy wording and the claims manual."""
+    return reply(request("GET", "/api/sections"))
+
+
+@tool
+def read_section(document: Literal["wording", "manual"], number: int) -> str:
+    """Read one section of the policy wording or the claims manual."""
+    response = request("GET", f"/api/sections/{document}/{number}")
+    if response.is_error:
+        return reply(response)
+    section = response.json()
+    name = DOCUMENT_NAMES[document]
+    return f"{name} section {number}: {section['title']}\n\n{section['text']}"
+
+
+def read_heading(text: str) -> bool:
+    """Whether a tool result is a section the agent read."""
+    return text.startswith(
+        tuple(f"{name} section " for name in DOCUMENT_NAMES.values())
+    )
+
+
 def tools_for(claim_id: str) -> list[BaseTool]:
     """The agent's tools for one claim. The claim's own tools are bound to its
     id, so the model can't read, decide or pay any other claim."""
@@ -71,4 +96,12 @@ def tools_for(claim_id: str) -> list[BaseTool]:
         body = {"amount": amount}
         return reply(request("POST", f"/api/claims/{claim_id}/payment", body))
 
-    return [get_claim, get_policy, get_claim_history, record_decision, pay_claim]
+    return [
+        get_claim,
+        get_policy,
+        get_claim_history,
+        list_sections,
+        read_section,
+        record_decision,
+        pay_claim,
+    ]

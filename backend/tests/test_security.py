@@ -75,9 +75,14 @@ def test_no_response_or_step_holds_the_handlers_decisions(client):
     assert leaked == 0
 
 
-def test_the_agent_is_never_given_the_claims_manual(client):
-    instructions = client.get("/api/instructions").json()["text"]
-    manual = (DATA / "claims_manual.md").read_text(encoding="utf-8")
-    headings = [line for line in manual.splitlines() if line.startswith("#")]
-    assert headings
-    assert not [heading for heading in headings if heading in instructions]
+def test_the_instructions_hold_no_whole_document(client):
+    instructions = client.get("/api/instructions").json()
+    headings = [
+        line
+        for name in ("policy_wording.md", "claims_manual.md")
+        for line in (DATA / name).read_text(encoding="utf-8").splitlines()
+        if line.startswith("## ")
+    ]
+    assert len(headings) == 26
+    for text in instructions.values():
+        assert not [heading for heading in headings if heading in text]

@@ -5,7 +5,7 @@ export type Status =
   | "decided"
   | "left_for_handler";
 export type DecisionKind = "approve" | "decline" | "refer";
-export type StepKind = "tool_call" | "tool_result" | "message";
+export type StepKind = "tool_call" | "tool_result" | "message" | "read";
 export type TodoStatus = "to_do" | "in_progress" | "done" | "left_for_handler";
 export type RunStatus = "running" | "finished" | "stopped";
 
@@ -111,6 +111,11 @@ export interface Step {
   created_at: string;
 }
 
+export interface Instructions {
+  queue: string;
+  claim: string;
+}
+
 export interface Todo {
   content: string;
   status: TodoStatus;
@@ -169,7 +174,7 @@ export const api = {
     request<PreviousClaim[]>(
       `/api/customers/${encodeURIComponent(customerId)}/claims`,
     ),
-  getInstructions: () => request<{ text: string }>("/api/instructions"),
+  getInstructions: () => request<Instructions>("/api/instructions"),
   listHandlers: () => request<Handler[]>("/api/handlers"),
   signOff: (claimId: string, handlerId: string) =>
     post<Claim>(`${claimPath(claimId)}/sign-off`, { handler_id: handlerId }),

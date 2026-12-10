@@ -58,7 +58,7 @@ Handlers watch the agent's work in a dashboard and sign off every payout over $1
 | --- | --- |
 | BN-01 | Three plans: Economy, Premium and First |
 | BN-02 | The agent works the queue the way a handler does |
-| BN-03 | It reads the claim, the customer's policy and claim history, and the policy wording |
+| BN-03 | It reads the claim and the customer's policy and claim history, and looks up the sections of the policy wording and the claims manual it needs, the way a handler would |
 | BN-04 | It approves, declines or refers the claim |
 | BN-05 | It works out the payout when it approves |
 | BN-06 | It explains the decision in two or three sentences, with the relevant section of the policy |
@@ -68,7 +68,7 @@ Handlers watch the agent's work in a dashboard and sign off every payout over $1
 | BN-10 | The agent's work on a claim can be watched step by step while it works |
 | BN-11 | The agent's instructions can be read, but not changed |
 | BN-12 | A payout over $1,000 needs a handler's sign-off. The agent can approve such a claim, but the system blocks the payment until a handler signs off, even if the agent tries to pay |
-| BN-13 | Decisions follow the policy wording |
+| BN-13 | Decisions follow the claims manual as well as the policy wording |
 | BN-14 | The handlers' decisions in `data/evals/` check the agent's work, and the agent never sees them |
 | BN-15 | Amounts are in US dollars |
 | BN-16 | The records come from `data/`, and the held-out claims in `data/evals/` stay out of the queue |
@@ -97,7 +97,6 @@ Out of scope:
 
 | ID | Excluded |
 | --- | --- |
-| OOS-01 | The claims manual. The agent works from the policy wording alone |
 | OOS-02 | Sign-in. Everyone who uses the screens sees everything |
 | OOS-03 | Real payments |
 | OOS-04 | Messages to customers |
@@ -110,7 +109,7 @@ Out of scope:
 | --- | --- | --- |
 | BN-01, BN-15 | FR-DATA-01, FR-DATA-04, FR-AGT-11 | VC-01, VC-30 |
 | BN-02 | FR-AGT-01, FR-AGT-08, FR-AGT-12, FR-LC-01 to FR-LC-03, FR-LC-08 | VC-20 to VC-25, VC-27, VC-28 |
-| BN-03 | FR-AGT-02, FR-AGT-03, FR-AGT-04, FR-AGT-13 | VC-20, VC-21, VC-52 |
+| BN-03 | FR-AGT-02, FR-AGT-03, FR-AGT-04, FR-AGT-10, FR-AGT-13 | VC-20, VC-21, VC-33, VC-52, VC-55 |
 | BN-04, BN-05 | FR-LC-04 to FR-LC-06, FR-LC-09, FR-AGT-06 | VC-10 to VC-13, VC-19 |
 | BN-06 | FR-AGT-06, FR-AGT-07 | VC-12, VC-31 |
 | BN-07 | FR-EVAL-01 to FR-EVAL-06, NFR-QUAL-01 | VC-30 to VC-32 |
@@ -119,10 +118,10 @@ Out of scope:
 | BN-10 | FR-UI-03, FR-AGT-05 | VC-42, VC-22 |
 | BN-11 | FR-UI-05, SEC-08 | VC-43 |
 | BN-12 | FR-PAY-01 to FR-PAY-06, SEC-01, SEC-02 | VC-14 to VC-18, VC-50, VC-51 |
-| BN-13 | FR-AGT-10 | VC-30, VC-31 |
+| BN-13 | FR-AGT-10 | VC-30, VC-31, VC-33 |
 | BN-14 | SEC-03, SEC-04, FR-EVAL-02 | VC-53, VC-54 |
 | BN-16 | FR-DATA-01, FR-DATA-02, FR-EVAL-06 | VC-01, VC-02, VC-32, VC-53 |
-| OOS-01 to OOS-04 | FR-AGT-10, FR-PAY-06 | VC-55 |
+| OOS-02 to OOS-04 | FR-PAY-06 | VC-14 |
 
 The requirement and verification IDs are defined in the area files in section 2.
 
@@ -135,7 +134,7 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 | File | Area | What it covers | IDs |
 | --- | --- | --- | --- |
 | [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, deciding, paying, signing off, failing and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, EC-19, EC-20, VC-10 to VC-19, VC-28, VC-29, VC-62 |
-| [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The agent that reads, decides and pays claims, and its command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, VC-20 to VC-27 |
+| [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The agent that reads, decides and pays claims, looks up the wording and the manual, and handles failures, and its command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, VC-20 to VC-27, VC-33, VC-34 |
 | [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | The queue, a claim, sign-off and the instructions on screen | FR-UI, W-03 to W-05, VC-40 to VC-46 |
 | [`specs/scoring.md`](specs/scoring.md) | Scoring | Scoring against the handlers' decisions, and the held-out store | FR-EVAL, W-06, EC-16, VC-30 to VC-32 |
 | [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the SQLite store | FR-DATA, VC-01, VC-02 |

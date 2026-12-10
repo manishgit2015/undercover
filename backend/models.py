@@ -8,7 +8,7 @@ Status = Literal[
     "waiting", "in_progress", "waiting_for_sign_off", "decided", "left_for_handler"
 ]
 DecisionKind = Literal["approve", "decline", "refer"]
-StepKind = Literal["tool_call", "tool_result", "message"]
+StepKind = Literal["tool_call", "tool_result", "message", "read"]
 TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
 RunStatus = Literal["running", "finished", "stopped"]
 
@@ -118,7 +118,8 @@ class Step(BaseModel):
 
 
 class Instructions(BaseModel):
-    text: str
+    queue: str
+    claim: str
 
 
 class Todo(BaseModel):

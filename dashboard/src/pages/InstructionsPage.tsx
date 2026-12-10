@@ -9,16 +9,24 @@ export function InstructionsPage() {
     <>
       <h1>Agent instructions</h1>
       <p className="lead">
-        What the agent reads before it works a claim: its instructions, then the
-        policy wording. This page is read only.
+        What the agent is told: how to run the queue, and how to work each
+        claim. It looks up the policy wording and the claims manual a section at
+        a time. This page is read only.
       </p>
-      <section className="panel">
-        {data ? (
-          <pre className="instructions">{data.text}</pre>
-        ) : (
-          <Message error={error} />
-        )}
-      </section>
+      {data ? (
+        <>
+          <section className="panel" aria-labelledby="queue-instructions">
+            <h2 id="queue-instructions">Running the queue</h2>
+            <pre className="instructions">{data.queue}</pre>
+          </section>
+          <section className="panel" aria-labelledby="claim-instructions">
+            <h2 id="claim-instructions">Working a claim</h2>
+            <pre className="instructions">{data.claim}</pre>
+          </section>
+        </>
+      ) : (
+        <Message error={error} />
+      )}
     </>
   );
 }
