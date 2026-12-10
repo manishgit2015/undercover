@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Claim, ClaimSummary, Policy, PreviousClaim } from "./api";
+import type { Claim, ClaimSummary, Policy, PreviousClaim, Run } from "./api";
 
 // Stands in for the backend: answers "METHOD /path" with the JSON given, or
 // with the status and detail given as an error, and a 404 for anything else.
@@ -100,3 +100,19 @@ export const history: PreviousClaim[] = [
     amount_paid: 140,
   },
 ];
+
+export const run: Run = {
+  run_id: 3,
+  started_at: "2026-12-10T14:05:00+00:00",
+  cap: 5,
+  model: "deepseek/deepseek-v4.1-flash",
+  status: "running",
+  summary: null,
+  finished_at: null,
+  todos: [
+    { content: "Work CLM-1001", status: "done" },
+    { content: "Work CLM-1002", status: "in_progress" },
+    { content: "Work CLM-1009", status: "left_for_handler" },
+    { content: "Check for missed claims", status: "to_do" },
+  ],
+};

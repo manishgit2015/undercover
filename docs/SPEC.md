@@ -113,8 +113,8 @@ Out of scope:
 | BN-04, BN-05 | FR-LC-04 to FR-LC-06, FR-LC-09, FR-AGT-06 | VC-10 to VC-13, VC-19 |
 | BN-06 | FR-AGT-06, FR-AGT-07 | VC-12, VC-31 |
 | BN-07 | FR-EVAL-01 to FR-EVAL-06, NFR-QUAL-01 | VC-30 to VC-32 |
-| BN-08 | FR-UI-01, FR-UI-06 | VC-40, VC-44 |
-| BN-09 | FR-UI-02 | VC-41 |
+| BN-08 | FR-UI-01, FR-UI-06, FR-UI-09 | VC-40, VC-44, VC-49 |
+| BN-09 | FR-UI-02, FR-UI-10 | VC-41, VC-47, VC-48 |
 | BN-10 | FR-UI-03, FR-AGT-05 | VC-42, VC-22 |
 | BN-11 | FR-UI-05, SEC-08 | VC-43 |
 | BN-12 | FR-PAY-01 to FR-PAY-06, SEC-01, SEC-02 | VC-14 to VC-18, VC-50, VC-51 |
@@ -135,7 +135,7 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 | --- | --- | --- | --- |
 | [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, deciding, paying, signing off, failing and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, EC-19, EC-20, VC-10 to VC-19, VC-28, VC-29, VC-62 |
 | [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The queue agent that runs the queue and keeps its to-do list, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures, retries and the cap, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21 to EC-25, VC-20 to VC-27, VC-33 to VC-38 |
-| [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | The queue, a claim, sign-off and the instructions on screen | FR-UI, W-03 to W-05, VC-40 to VC-46 |
+| [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | The queue and the current run, a claim and what the agent read, sign-off and the instructions on screen | FR-UI, W-03 to W-06, VC-40 to VC-49 |
 | [`specs/scoring.md`](specs/scoring.md) | Scoring | Scoring against the handlers' decisions, and the held-out store | FR-EVAL, W-06, EC-16, VC-30 to VC-32 |
 | [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the SQLite store | FR-DATA, VC-01, VC-02 |
 | [`specs/api.md`](specs/api.md) | API and data contracts | The API's rules, operations, status codes and data shapes | API-R, EC-11, VC-03, VC-04, VC-61 |

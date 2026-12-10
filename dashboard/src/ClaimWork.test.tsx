@@ -76,6 +76,84 @@ function showClaim(shown: Claim, stepsShown: Step[] = []) {
   return { routes, fetchMock };
 }
 
+const reads: Step[] = [
+  {
+    step_id: 4,
+    thread_id: "t-1",
+    kind: "read",
+    content: "Manual section 9: Repeat claims\n\nCheck the customer's history.",
+    created_at: decidedAt,
+  },
+  {
+    step_id: 5,
+    thread_id: "t-1",
+    kind: "read",
+    content: "Wording section 5: Baggage\n\nWe pay for lost bags.",
+    created_at: decidedAt,
+  },
+  {
+    step_id: 6,
+    thread_id: "t-1",
+    kind: "read",
+    content: "Manual section 9: Repeat claims\n\nCheck the customer's history.",
+    created_at: decidedAt,
+  },
+];
+
+it("lists the sections the agent read, each once", async () => {
+  showClaim({ ...claim, status: "in_progress" }, reads);
+  const heading = await screen.findByRole("heading", {
+    name: "What the agent read",
+  });
+  const panel = heading.closest("section");
+  if (!panel) throw new Error("No read panel");
+  const items = await within(panel).findAllByRole("listitem");
+  expect(
+    items.map((item) => item.querySelector("summary")?.textContent),
+  ).toEqual(["Wording section 5: Baggage", "Manual section 9: Repeat claims"]);
+  expect(items[0].querySelector("p")?.textContent).toBe(
+    "We pay for lost bags.",
+  );
+  const labels = screen
+    .getAllByText("Read")
+    .map((label) => label.closest("summary")?.textContent);
+  expect(labels).toEqual([
+    "Read Manual section 9: Repeat claims",
+    "Read Wording section 5: Baggage",
+    "Read Manual section 9: Repeat claims",
+  ]);
+});
+
+it("says when the agent hasn't read anything", async () => {
+  showClaim(claim);
+  expect(await screen.findByText(/No sections yet/)).toBeDefined();
+});
+
+it("shows a claim's failures and the last reason", async () => {
+  showClaim({
+    ...claim,
+    status: "left_for_handler",
+    failures: 2,
+    failure: "TimeoutError: The provider timed out",
+  });
+  expect(
+    await screen.findByText(
+      "Failed twice. Last reason: TimeoutError: The provider timed out",
+    ),
+  ).toBeDefined();
+  expect(screen.getByText("Left for a handler")).toBeDefined();
+  expect(
+    screen.getByText(/The agent couldn't decide this claim/),
+  ).toBeDefined();
+});
+
+it("shows a claim that failed once", async () => {
+  showClaim({ ...claim, failures: 1, failure: "No decision" });
+  expect(
+    await screen.findByText("Failed once. Last reason: No decision"),
+  ).toBeDefined();
+});
+
 async function decisionPanel() {
   const heading = await screen.findByRole("heading", { name: "Decision" });
   const panel = heading.closest("section");

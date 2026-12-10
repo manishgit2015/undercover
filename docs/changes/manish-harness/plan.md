@@ -189,14 +189,14 @@ Success criteria, each with a scripted stub for the queue agent and one for the 
 
 Success criteria:
 
-- [ ] Vitest: the run panel shows each to-do item with its status, the summary of a finished run, "No run yet" on a 404, and an error message when the run can't load.
-- [ ] Vitest: the claim page lists the sections read, shows a failure count and reason, and shows the "Left for a handler" state. The instructions page shows both sets of instructions and no way to change them.
-- [ ] Playwright: a run started through the API on the test backend, with its to-do list written and then updated, shows on the queue page, and the page follows each update.
-- [ ] Playwright: `read` steps recorded through the API show in the claim page's "What the agent read" panel.
-- [ ] Playwright: the run panel follows the brand in dark mode. Sign-off still works with the keyboard alone.
-- [ ] In the browser: the queue page, a claim page and the instructions page look right with a stubbed run, in light and dark mode.
-- [ ] `npm run check` is green, with the ESLint accessibility rules.
-- [ ] Specification: `dashboard.md` (FR-UI-01, -02, -05 and the new panel requirements, W-03 to W-05, the verification cases). `docs/STATUS.md`.
+- [x] Vitest: the run panel shows each to-do item with its status, the summary of a finished run, "No run yet" on a 404, and an error message when the run can't load.
+- [x] Vitest: the claim page lists the sections read, shows a failure count and reason, and shows the "Left for a handler" state. The instructions page shows both sets of instructions and no way to change them.
+- [x] Playwright: a run started through the API on the test backend, with its to-do list written and then updated, shows on the queue page, and the page follows each update.
+- [x] Playwright: `read` steps recorded through the API show in the claim page's "What the agent read" panel.
+- [x] Playwright: the run panel follows the brand in dark mode. Sign-off still works with the keyboard alone.
+- [x] In the browser: the queue page, a claim page and the instructions page look right with a stubbed run, in light and dark mode.
+- [x] `npm run check` is green, with the ESLint accessibility rules.
+- [x] Specification: `dashboard.md` (FR-UI-01, -02, -05 and the new panel requirements, W-03 to W-05, the verification cases). `docs/STATUS.md`.
 
 ### Phase 5: scoring counts every claim, and the documents describe the product
 

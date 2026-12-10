@@ -20,6 +20,15 @@ test("the queue follows the brand in dark mode", async ({ page }) => {
     () => getComputedStyle(document.body).backgroundColor,
   );
   expect(background).toBe("rgb(4, 35, 46)");
+  const run = page.locator("section", {
+    has: page.getByRole("heading", { name: "Current run" }),
+  });
+  await expect(run).toBeVisible();
+  const panel = await run.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return [style.backgroundColor, style.color, style.borderRadius];
+  });
+  expect(panel).toEqual(["rgb(0, 0, 0)", "rgb(205, 216, 219)", "16px"]);
 });
 
 test("a claim opens from the queue", async ({ page }) => {
