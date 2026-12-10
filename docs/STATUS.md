@@ -1,6 +1,6 @@
 # Status
 
-The pilot is built, and `docs/PLAN.md` takes it to the specification in `docs/SPEC.md`. Phases 0 to 7 of that plan are done. Only the held-out run waits, for the engineer's clarification of SEC-03 (plan decision D-03).
+The pilot is built and described in `docs/SPEC.md`. Its change, `manish-mvp`, is in `docs/changes/manish-mvp/`, and phases 0 to 7 of its plan are done. Only the held-out run waits, for the engineer's clarification of SEC-03 (plan decision D-03).
 
 ## Running it
 
@@ -29,6 +29,15 @@ Invoke-RestMethod -Method Post http://localhost:8000/api/claims/CLM-1001/return
 | F-05: the model loops on tool calls | The run stops after 25 model turns with a model call limit error, and `work_queue` reports the claim failed | Read its steps, return it, then run the agent on it again |
 
 `uv run -m backend.seed` also clears a stuck claim, but it puts every claim back in the queue and clears every decision.
+
+## Review
+
+Every change is reviewed against `docs/REVIEW.md`, the quality and governance contract. It covers what to inspect, how severe a finding is, the release blockers, and the evidence a change needs. There's no CI.
+
+- **The review agent:** `.claude/agents/pr-reviewer.md`, a read-only Claude Code subagent. Ask for "a review of this branch" or "a review of pull request 12", and it returns a report with a verdict: approve, changes requested or blocked. It reruns the checks in section 9 of `docs/REVIEW.md` itself.
+- **Protected paths:** a change to the spec, the brief, the data, the instructions, the build configuration or the course's folders needs its owner's recorded approval (R-PROC-03).
+
+On December 10, 2026, the section 9 checks passed on this branch: `npm run check`, the answer-key, secrets and threshold checks, `uv lock --check`, `npm ls --all` and `npm audit --audit-level=high`. The audit reports 3 moderate vulnerabilities in `vitest`, which `npm audit fix` would resolve.
 
 ## Non-functional checks
 

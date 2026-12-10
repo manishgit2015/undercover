@@ -12,51 +12,78 @@ UnderCover Travel Insurance is a fictional travel insurer. Its claims handlers w
 
 ### Start here
 
-IMPORTANT: before you plan, build or change anything in the product, or answer questions about it, read each of these files in full:
+IMPORTANT: before you plan, build or change anything in the product, or answer questions about it, read each of these files in full, in this order:
 
-1. `docs/intent.md`: what the business needs, in the words of UnderCover's head of claims operations
-2. `docs/SPEC.md`: the engineering specification, approved by the forward deployed engineer, that traces back to `docs/intent.md`, with requirement IDs, verification cases, open questions and approvals
-3. `docs/TECH_STACK.md`: the tech choices
-4. `docs/CODE_STANDARDS.md`: how to write the code
-5. `docs/PROCESS.md`: how to plan, build and check the work
-6. `docs/BRAND.md`: the look
-7. `docs/STATUS.md`: what's built so far and how to run it
-8. `docs/PLAN.md`: the current plan, which takes the pilot to the specification in `docs/SPEC.md`, with its approved decisions and the state of each phase. Future plans go in their own documents, such as `docs/PLAN_HARNESS.md`, as we get there
+1. `docs/SPEC.md`: the specification of the whole product as it stands today: the problem it solves, its requirements with IDs, its verification cases, decisions, open questions and approvals. It's the authority on what the product is and must do
+2. `docs/TECH_STACK.md`: the tech choices
+3. `docs/CODE_STANDARDS.md`: how to write the code
+4. `docs/PROCESS.md`: how to plan, build and check the work
+5. `docs/BRAND.md`: the look
+6. `docs/STATUS.md`: what's built so far and how to run it
+7. `docs/REVIEW.md`: the quality and governance contract every change is reviewed against: what to inspect, how findings are classified, the release blockers, and the evidence a change needs before approval
+8. The current change's folder, `docs/changes/<branch name>/`, where `<branch name>` is the branch you're on (`git branch --show-current`): its `intent.md` and its `plan.md`, if they exist yet
+
+### Changes
+
+Each change to the product has its own folder, `docs/changes/<branch name>/`, named after the git branch it's built on:
+
+- `intent.md`: what the change is for, in the words of whoever at UnderCover asked for it.
+- `plan.md`: how the change is built, with its decisions and the state of each phase. The student approves it before any code is written.
+
+Read only the current change's folder. The other folders are history: the specification already describes what they built, so don't read them, and don't treat their intents or plans as requirements. Read one only when the student asks about that change.
+
+A change ends with `docs/SPEC.md` describing the product with the change built, in the same branch, so the next change starts from an accurate specification. Where the current change's `intent.md` and `docs/SPEC.md` disagree, the intent says what the change asks for, and the change updates `docs/SPEC.md` to match once the student approves it. Changes to `docs/SPEC.md` are the student's to approve.
+
+| Change | Folder | What it built |
+|---|---|---|
+| `manish-mvp` | `docs/changes/manish-mvp/` | The pilot: the backend, the dashboard and the first agent, taken to the specification |
 
 ### Your role in the build
 
-The documents in `docs/` are written as UnderCover's own. The brief in `docs/intent.md` comes from UnderCover's head of claims operations, and each later brief from the people at UnderCover who asked for the work. Treat them as the customer's requirements. `docs/SPEC.md` turns them into testable requirements: where the two disagree, `docs/intent.md` wins and `docs/SPEC.md` gets fixed. Don't treat anything `docs/SPEC.md` marks [ASSUMPTION], [PROPOSED] or [OPEN] as approved. In the course, the student is UnderCover's forward deployed engineer and you are their coding agent. The student directs the work and reviews your plans and builds. You plan, build and check the work as `docs/PROCESS.md` describes.
+The documents in `docs/` are written as UnderCover's own. Each change's `intent.md` comes from the people at UnderCover who asked for the work. Treat it as the customer's requirements. `docs/SPEC.md` holds the product's requirements as testable statements. Don't treat anything it marks [ASSUMPTION], [PROPOSED], [OPEN] or [GAP] as approved or built. In the course, the student is UnderCover's forward deployed engineer and you are their coding agent. The student directs the work and reviews your plans and builds. You plan, build and check the work as `docs/PROCESS.md` describes.
 
 The student is also here to learn. Write plans they can review: say what each phase builds and why you chose that approach. Explain your work when they ask, at the level they ask for. Then deliver the build to the standards in `docs/`.
 
 ### The builds
 
-Each build day has a brief in `labs/`, which the student copies into `docs/` at the start of the day; if the student asks, copy it for them. The build goes in two steps, with the student's review in between. First a request like "Please plan <the work> in docs/<NAME>.md", which writes the plan to `docs/PLAN_<NAME>.md`, then "Please implement the plan for <the work>". The first build, the pilot, works from `docs/intent.md` and `docs/SPEC.md`: "Please plan the pilot" writes `docs/PLAN.md`, then "Please implement the plan for the pilot".
+Each build day has a brief in `labs/`. At the start of the day, the student makes a branch for the build, and the brief is copied to `docs/changes/<branch name>/intent.md`; if the student asks, copy it for them. The build goes in two steps, with the student's review in between. First a request like "Please plan <the work>", which writes the plan to `docs/changes/<branch name>/plan.md`, then "Please implement the plan for <the work>".
 
-The briefs in `labs/` were written when `docs/SPEC.md` was the business brief, so they refer to sections it no longer has. When a brief mentions `docs/SPEC.md`'s Rules, working the queue or what the team needs to see, it means those sections of `docs/intent.md`. When a brief asks you to update `docs/SPEC.md`, update the matching section of `docs/intent.md` and the requirements, verification cases and traceability in `docs/SPEC.md`, so the two stay in step. Where a brief says to leave the Rules alone, leave them alone in both.
+The briefs in `labs/` were written for an older layout, so they name files that have moved:
 
-The pilot's agent runs from the command line, as the lectures show: `uv run -m agent` works every waiting claim in queue order, and `uv run -m agent CLM-1001` works one claim. Both go in `docs/STATUS.md` with the other commands.
+- Where a brief names its own copy in `docs/`, such as `docs/HARNESS.md`, it means the current change's `intent.md`. Where it names `docs/PLAN_<NAME>.md` or `docs/PLAN.md`, it means the current change's `plan.md`.
+- Where a brief mentions `docs/SPEC.md`'s Rules, working the queue or what the team needs to see, it means the problem, business needs and requirements in `docs/SPEC.md`.
+- Where a brief asks you to update `docs/SPEC.md`, update its requirements, verification cases and traceability so they describe the product with the change built. Where a brief says to leave the Rules alone, leave the business needs and business rules in `docs/SPEC.md` alone.
+
+The agent runs from the command line, as the lectures show: `uv run -m agent` works every waiting claim in queue order, and `uv run -m agent CLM-1001` works one claim. Both go in `docs/STATUS.md` with the other commands.
 
 | Day | Brief in `labs/` | Copied to | What the build adds |
 |---|---|---|---|
-| Week 1 Day 3 | none | `docs/intent.md` is the brief, specified in `docs/SPEC.md` | The pilot: the backend, the dashboard and a first agent |
-| Week 1 Day 5 | `week1day5_product_HARNESS.md` | `docs/HARNESS.md` | The agent's harness: its tools, middleware and instructions |
-| Week 2 Day 3 | `week2day3_product_DURABLE.md` | `docs/DURABLE.md` | Durable state: Supabase and the claim agent as a LangGraph graph |
-| Week 2 Day 4 | `week2day4_product_SWARM.md` | `docs/SWARM.md` | A dispatcher with a swarm of claim agents, and evaluations |
-| Week 2 Day 5 | `week2day5_product_IMPROVE.md` | `docs/IMPROVE.md` | The agent's configuration in versions, an improver agent and sign-in |
-| Week 3 Day 2 | `week3day2_product_SECURE.md` | `docs/SECURE.md` | The agent's API key, a check for hidden instructions, and the app ready for AWS Lambda |
-| Week 3 Day 3 | `week3day3_product_CONTEXT.md` | `docs/CONTEXT.md` | The context layer, the agent's memory and the AgentCore Gateway |
-| Week 3 Day 4 | `week3day4_product_RUNTIME.md` | `docs/RUNTIME.md` | The agent as an AgentCore app on AgentCore Runtime, and sending decisions back |
-| Week 3 Day 5 | `week3day5_product_COPILOT.md` | `docs/COPILOT.md` | The UnderCover Copilot, a chat for handlers in the dashboard |
+| Week 1 Day 3 | none | The intent in `docs/changes/manish-mvp/intent.md` | The pilot: the backend, the dashboard and a first agent |
+| Week 1 Day 5 | `week1day5_product_HARNESS.md` | `docs/changes/<branch>/intent.md` | The agent's harness: its tools, middleware and instructions |
+| Week 2 Day 3 | `week2day3_product_DURABLE.md` | `docs/changes/<branch>/intent.md` | Durable state: Supabase and the claim agent as a LangGraph graph |
+| Week 2 Day 4 | `week2day4_product_SWARM.md` | `docs/changes/<branch>/intent.md` | A dispatcher with a swarm of claim agents, and evaluations |
+| Week 2 Day 5 | `week2day5_product_IMPROVE.md` | `docs/changes/<branch>/intent.md` | The agent's configuration in versions, an improver agent and sign-in |
+| Week 3 Day 2 | `week3day2_product_SECURE.md` | `docs/changes/<branch>/intent.md` | The agent's API key, a check for hidden instructions, and the app ready for AWS Lambda |
+| Week 3 Day 3 | `week3day3_product_CONTEXT.md` | `docs/changes/<branch>/intent.md` | The context layer, the agent's memory and the AgentCore Gateway |
+| Week 3 Day 4 | `week3day4_product_RUNTIME.md` | `docs/changes/<branch>/intent.md` | The agent as an AgentCore app on AgentCore Runtime, and sending decisions back |
+| Week 3 Day 5 | `week3day5_product_COPILOT.md` | `docs/changes/<branch>/intent.md` | The UnderCover Copilot, a chat for handlers in the dashboard |
 
-- Build only what the documents in `docs/` ask for. A brief in `labs/` is part of the build only once it's in `docs/`. Don't build ahead for a later day, even though you know what's coming.
+- Build only what `docs/SPEC.md` and the current change's folder ask for. A brief in `labs/` is part of the build only once it's in `docs/changes/`. Don't build ahead for a later day, even though you know what's coming.
 - Each brief builds on the product as it stands, which may be the student's own build or Ed's. Where a brief's notes on an earlier build don't match the code, follow their intent.
 - On Week 3 Day 4, Lab 1 moves `runtime/` and `agentcore/` from `setup/setup_week3day4/` to the root of the repo, where the brief expects them.
 - Never create or delete AWS resources unless the student asks you to.
 
+### Reviews
+
+Every change is reviewed against `docs/REVIEW.md` before the student merges it. Building and reviewing are kept apart:
+
+- **The agent that builds a change** gathers the evidence in section 6 of `docs/REVIEW.md` as it goes, but never reviews or approves its own work.
+- **The review agent** is `.claude/agents/pr-reviewer.md`. When the student asks for a review, as in "Please review this branch" or "Please review pull request 12", hand it to that subagent. It reads `docs/SPEC.md`, the change's `intent.md` and `plan.md` in `docs/changes/<branch name>/`, and `docs/REVIEW.md`, reviews the diff against them, and reruns the checks in section 9 of `docs/REVIEW.md` itself, since there's no CI. It's read-only and returns a report with a verdict: approve, changes requested or blocked. In a coding agent without subagents, review in a fresh session that didn't write the change, following `docs/REVIEW.md`.
+- **The student**, as the forward deployed engineer, decides on waivers, approves changes to protected paths, and alone merges.
+
 ### Folders
 
-- `docs/`: the main documentation for the product build
+- `docs/`: the main documentation for the product build, with one folder per change in `docs/changes/`
 - `backend/`, `agent/`, `dashboard/` and `e2e/`: the product
 - `context/`: data governance's files, which become UnderCover's context layer on Week 3 Day 3
 - `runtime/` and `agentcore/`: the platform team's files for AgentCore Runtime, from Week 3 Day 4
@@ -66,6 +93,7 @@ The pilot's agent runs from the command line, as the lectures show: `uv run -m a
 - `setup/`: the setup notebook, the installation steps, the course guide and the git guide
 - `assets/`: images used in the notebooks
 - `community_contributions/`: students' contributions
+- `.claude/agents/`: the review agent
 
 ## The course overall
 

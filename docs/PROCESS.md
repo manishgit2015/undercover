@@ -12,7 +12,7 @@ The pre-commit hook runs the format, lint, type and unit test checks on every co
 
 ## Planning
 
-When asked to plan, as in "Please plan the pilot", write the plan to `docs/PLAN.md` and write no code.
+When asked to plan, as in "Please plan the harness", write the plan to `docs/changes/<branch name>/plan.md`, next to the change's `intent.md`, and write no code. Plan from `docs/SPEC.md` and that change's `intent.md`. Don't read other changes' folders.
 
 - Split the work into phases, usually 5 or 6, each building on the last.
 - Give each phase detailed success criteria that you can verify yourself: tests that pass, commands and their output, API calls and their responses, and pages you check in the browser with the Playwright MCP server. Write each one as a checkbox.
@@ -24,7 +24,7 @@ When asked to implement the plan, as in "Please implement the plan for the pilot
 
 1. Build it, with tests.
 2. Check every success criterion and fix whatever fails.
-3. Tick off its criteria in `docs/PLAN.md` and update `docs/STATUS.md`.
+3. Tick off its criteria in the change's `plan.md`, and update `docs/STATUS.md` and `docs/SPEC.md` so they describe the product as it now is.
 4. Commit. The pre-commit hook runs the checks; if it fails, fix the problem and commit again.
 
 When the last phase is done, run `npm run check` and report the results.

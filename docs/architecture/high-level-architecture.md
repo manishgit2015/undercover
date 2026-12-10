@@ -4,7 +4,7 @@
 | --- | --- |
 | View | C4 level 2 (containers): the deployable processes, the stores and the external system, not classes or functions |
 | As of | December 8, 2026, branch `manish-agent-1` at commit `7098c66` |
-| Sources | `docs/intent.md` (the brief), `docs/SPEC.md` (approved by the forward deployed engineer, including its ADRs in section 14), `docs/PLAN.md` (approved, built), `docs/TECH_STACK.md`, `docs/STATUS.md`, `AGENTS.md`, and the code in `backend/`, `agent/`, `scoring/`, `dashboard/`, with `playwright.config.ts` and `dashboard/vite.config.ts` |
+| Sources | `docs/SPEC.md` (the product as built, including its ADRs in section 14), `docs/changes/manish-mvp/` (the pilot's intent and its approved, built plan), `docs/TECH_STACK.md`, `docs/STATUS.md`, `AGENTS.md`, and the code in `backend/`, `agent/`, `scoring/`, `dashboard/`, with `playwright.config.ts` and `dashboard/vite.config.ts` |
 | Scope | The Week 1 pilot as built, running on one developer machine. Nothing is deployed (OOS-06) |
 | Exports | [high-level-architecture.svg](high-level-architecture.svg) and [high-level-architecture.png](high-level-architecture.png), drawn from the Mermaid source below |
 
@@ -94,7 +94,7 @@ The pilot has no asynchronous messaging: no broker, queue or event. Every intera
 
 | Component | Status | Responsibility | Technology | Where |
 | --- | --- | --- | --- | --- |
-| Claims handler | Person | Watches the queue and the agent's work, reads the instructions, signs off payouts over $1,000 | Web browser | `docs/intent.md` |
+| Claims handler | Person | Watches the queue and the agent's work, reads the instructions, signs off payouts over $1,000 | Web browser | `docs/SPEC.md` section 1.4 |
 | Operator | Person | Seeds the store, runs the agent and scoring, returns a stuck claim. In the pilot, the forward deployed engineer | Command line | `docs/STATUS.md` |
 | Dashboard | Existing | Three pages: the queue (`/`), a claim in full with its live steps and the sign-off form (`/claims/:claimId`), and the instructions, read only (`/instructions`). No state of its own | React, Vite dev server, strict TypeScript | `dashboard/src/` |
 | Backend API | Existing | The only owner of state and rules (ADR-01, AP-1): the claim lifecycle, the payment hold, sign-off, and serving the instructions. 14 operations, each with an operation id and a one-line docstring and no optional inputs | FastAPI on uvicorn, Pydantic, `sqlite3` | `backend/main.py`, `backend/models.py` |
@@ -218,7 +218,7 @@ Proposed in the spec or the plan, and not approved, so not drawn: integer cents 
 | Performance | `uv run -m scoring.latency`, 1,000 reads with p50 and p95 | No per-claim timing or token count (OBS-04) |
 | Metrics and traces | None | No metrics or tracing system, and none is required for a local pilot |
 | Runbook | F-01 to F-05 in `docs/STATUS.md`, with the `return_claim` command | |
-| Quality gate | `npm run check` and the pre-commit hook: ruff, pyright, pytest at 80%, ESLint, Prettier, tsc, vitest at 80%, and Playwright on its own ports (8001 and 5174) and database | No CI pipeline |
+| Quality gate | `npm run check` and the pre-commit hook: ruff, pyright, pytest at 80%, ESLint, Prettier, tsc, vitest at 80%, and Playwright on its own ports (8001 and 5174) and database. The review agent reviews each change against `docs/REVIEW.md` and reruns its checks | No CI pipeline |
 
 ## 10. Where the implementation and the specification differ
 
