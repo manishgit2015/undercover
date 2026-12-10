@@ -7,8 +7,8 @@ The pilot is built and described in `docs/SPEC.md`. Its change, `manish-mvp`, is
 - `npm run dev` starts the backend on port 8000 and the dashboard on http://localhost:5173.
 - `uv run -m backend.seed` rebuilds the database from `data/`, putting every claim back in the queue.
 - `uv run -m agent` works every waiting claim in queue order and prints each decision, then a count. `uv run -m agent CLM-1001` works one claim. Both use the real model through OpenRouter.
-- `uv run -m scoring` scores the decisions in the running backend against the handlers' decisions in `data/evals/decisions.json`. It prints one line per claim, totals by difficulty, and the headline against the targets in `docs/SPEC.md` (NFR-QUAL-01), leaving out manual claims. It exits 1 when a target is missed. Only `scoring/` reads `data/evals/`.
-- `uv run -m scoring build-held-out` builds `scoring/held_out.db`, with the held-out claims waiting in place of the queue and none of their decisions. Start the backend on it with `UNDERCOVER_DB=scoring/held_out.db`, run the agent, then score it with `uv run -m scoring --held-out`. Serving held-out claims waits for the engineer's clarification of SEC-03 in `docs/SPEC.md` (plan decision D-03).
+- `uv run -m scoring` scores the decisions in the running backend against the handlers' decisions in `data/evals/decisions.json`. It prints one line per claim, totals by difficulty, and the headline against the targets in `docs/specs/quality.md` (NFR-QUAL-01), leaving out manual claims. It exits 1 when a target is missed. Only `scoring/` reads `data/evals/`.
+- `uv run -m scoring build-held-out` builds `scoring/held_out.db`, with the held-out claims waiting in place of the queue and none of their decisions. Start the backend on it with `UNDERCOVER_DB=scoring/held_out.db`, run the agent, then score it with `uv run -m scoring --held-out`. Serving held-out claims waits for the engineer's clarification of SEC-03 in `docs/specs/security.md` (plan decision D-03).
 
 - `uv run -m scoring.latency` times 1,000 reads across the read operations against the running backend, and prints the p50 and p95.
 
@@ -77,7 +77,7 @@ The instructions weren't changed to chase these scores (D-06). Whether they're g
 
 - **Time per claim (NFR-PERF-01):** 44 seconds on average, against a target of 95% within 60 seconds. That's an average and not the 95th percentile, which needs the per-claim run record (G-05, not approved). The run on September 27, 2026 took 2 minutes 47 seconds for the same 25 claims with the same model, so the provider's speed varies a lot from run to run.
 - **Spend (NFR-COST-01):** not recorded per claim, since token use needs G-05.
-- **Held-out run:** not run. Serving the held-out claims waits for the engineer's clarification of SEC-03 in `docs/SPEC.md` (D-03).
+- **Held-out run:** not run. Serving the held-out claims waits for the engineer's clarification of SEC-03 in `docs/specs/security.md` (D-03).
 
 ## Known limits
 
@@ -85,7 +85,7 @@ The gaps the specification marks, and what became of each:
 
 | Gap | Disposition |
 |---|---|
-| FR-EVAL, INTG-05 and the scoring run (sections 2.6, 3 and 7 of the spec) | Closed: `scoring/` scores a run against `data/evals/`, run by hand after a live run |
+| FR-EVAL, INTG-05 and the scoring run (`docs/specs/scoring.md` and `docs/specs/quality.md`) | Closed: `scoring/` scores a run against `data/evals/`, run by hand after a live run |
 | EC-09, F-07: two requests at once | Closed: each state change is one conditional update, and the loser gets a 409 |
 | FR-LC-08, F-03: a claim stuck in progress | Closed: `return_claim` (G-03), see the runbook |
 | FR-AGT-12, F-05: no turn limit | Closed: 25 model turns per run (G-01) |

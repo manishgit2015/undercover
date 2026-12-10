@@ -1,0 +1,76 @@
+# Claims: lifecycle, payment and sign-off
+
+Part of the product specification. `docs/SPEC.md` summarizes the product, explains the IDs and the labels, and indexes every area file. This file covers the claim's states and the backend's rules for deciding, paying, signing off and returning a claim.
+
+## Claim lifecycle (FR-LC)
+
+| ID | Requirement | Acceptance criterion |
+| --- | --- | --- |
+| FR-LC-01 | A claim must be in exactly one of four states: `waiting`, `in_progress`, `waiting_for_sign_off` or `decided` | The API never returns any other value |
+| FR-LC-02 | The only allowed moves are the ones in Claim states below. Any other request must be refused with 409 and leave the claim unchanged | VC-10 tries every disallowed move |
+| FR-LC-03 | Starting a claim must need a non-empty thread id, must work only on a `waiting` claim, and must record the thread id | A second start gets 409 |
+| FR-LC-04 | A claim must get exactly one decision, recorded only while it is `in_progress` | A second decision gets 409, and the first one stands |
+| FR-LC-05 | A decision must carry the kind (approve, decline or refer), the payout in US dollars rounded to cents, the section relied on, the reason and the time. An approval must pay more than zero, and a decline or referral must pay exactly zero | Breaking any of these gets 422 and records nothing |
+| FR-LC-06 | An approval whose payout is over the limit must move the claim to `waiting_for_sign_off`. Every other decision must move it to `decided` | $1,000.00 moves to `decided` and $1,000.01 is held, under the seeded limit |
+| FR-LC-07 | A referral must count as decided. **[OPEN] Q-06**: no handler workflow for a referred claim is defined | A referral shows as "Decided" with the decision "Refer" |
+| FR-LC-08 | An operator must be able to return a claim stuck `in_progress` to `waiting` with `return_claim`, without reseeding. The claim keeps its steps, and its thread id is cleared, so a late step from the old run is refused | Only an `in_progress` claim returns. Every other state gets 409 (VC-28) |
+| FR-LC-09 | Each state change must be a single conditional update of the claim's state. When two requests change the same claim at once, exactly one succeeds and the other gets 409, never a 500 or a second change | VC-19 forces each interleaving |
+
+## Payment and sign-off (FR-PAY)
+
+| ID | Requirement | Acceptance criterion |
+| --- | --- | --- |
+| FR-PAY-01 | Paying must be its own operation, which takes the amount | `pay_claim` is separate from `record_decision` |
+| FR-PAY-02 | A payment must be refused (409) unless the claim's decision is approve and the claim hasn't been paid | Paying a decline, a referral, an undecided claim or a paid claim gets 409 |
+| FR-PAY-03 | While a claim is `waiting_for_sign_off`, every payment request must be refused with 403, whoever sends it and whatever the amount | VC-15 and VC-50 |
+| FR-PAY-04 | The amount paid must equal the approved payout to the cent. Any other amount must be refused with 422 | Paying $0.01 more or less than the payout gets 422 |
+| FR-PAY-05 | A sign-off must work only on a claim `waiting_for_sign_off`, and only by a handler whose record allows approving over the limit. It must pay the approved payout, record who signed off, and move the claim to `decided` | Sign-off by an unknown handler gets 404, and by a handler without the right gets 403. On success, the payment shows the handler and the claim is decided |
+| FR-PAY-06 | A claim must be paid at most once. Payments are only recorded: no money moves (OOS-03) | The store holds at most one payment per claim, and a second payment gets 409 |
+
+## Claim states
+
+| From | Event | To | Who triggers it |
+| --- | --- | --- | --- |
+| (seed) | Seed or reseed | `waiting` | Operator |
+| `waiting` | `start_claim` | `in_progress` | Agent |
+| `in_progress` | `record_decision`: decline, refer, or approve at or under the limit | `decided` | Agent |
+| `in_progress` | `record_decision`: approve over the limit | `waiting_for_sign_off` | Agent |
+| `in_progress` | `return_claim` | `waiting`, keeping its steps | Operator |
+| `waiting_for_sign_off` | `sign_off_claim` by an allowed handler | `decided` (and paid) | Handler |
+| `decided` (approved, unpaid) | `pay_claim` with the payout | `decided` (and paid) | Agent |
+
+No other move exists. A `decided` claim stays decided until a reseed.
+
+## Workflows
+
+**W-07: Return a stuck claim.** A claim is left in progress by a run that failed. The operator calls `return_claim`, as the runbook in `STATUS.md` shows, and runs the agent on the claim again.
+
+## Edge cases
+
+| ID | Case | Required behavior |
+| --- | --- | --- |
+| EC-01 | Approval of exactly $1,000.00 | Not held. "Over $1,000" means strictly greater (ADR-04, Q-03) |
+| EC-02 | The agent records an approval over the limit and then calls `pay_claim` | 403 with the reason, the claim stays held, and the agent stops trying (FR-AGT-07) |
+| EC-03 | The agent calls `pay_claim` with an amount different from the payout | 422, nothing paid. The agent may try again with the payout |
+| EC-04 | The agent calls `pay_claim` twice | The second call gets 409 |
+| EC-05 | The agent calls `record_decision` twice | The second call gets 409, and the first decision stands |
+| EC-07 | The agent approves with a payout above the amount claimed or above the plan's maximum | **[GAP]** Recorded as is. The system doesn't check it (Q-07). Only the $1,000 hold and scoring catch it |
+| EC-08 | The agent cites a section that doesn't exist in the wording | Recorded as is, and reported by scoring (FR-EVAL-07). **[OPEN] Q-08**: whether to refuse it |
+| EC-09 | Two requests change the same claim at once: two starts, decisions, payments or sign-offs | Exactly one succeeds and the other gets 409 (FR-LC-09) |
+| EC-10 | Someone signs off a claim that isn't held | 409 |
+
+## Verification cases
+
+| ID | Verifies | Case | Covered by |
+| --- | --- | --- | --- |
+| VC-10 | FR-LC-02 | Every disallowed move gets 409 and changes nothing | `test_every_move_not_allowed_is_refused` |
+| VC-11 | FR-LC-03 | Start needs a thread id and a waiting claim | `test_start_claim`, `test_start_needs_a_thread_id` |
+| VC-12 | FR-LC-05 | Invalid decisions get 422 | `test_invalid_decisions` |
+| VC-13 | FR-LC-06, EC-01 | $1,000.00 decided, $1,000.01 held | `test_exactly_the_limit_needs_no_sign_off`, `test_a_cent_over_the_limit_waits_for_sign_off`, `test_over_the_limit_waits_for_sign_off` |
+| VC-14 | FR-PAY-02, FR-PAY-06 | Pay needs an unpaid approval | `test_pay_needs_an_approval`, `test_every_move_not_allowed_is_refused` |
+| VC-15 | FR-PAY-03 | A held claim refuses every payment with 403 | `test_a_held_payout_refuses_every_amount` |
+| VC-16 | FR-PAY-04 | A wrong amount gets 422 | `test_payment_must_match_the_payout`, `test_a_payment_must_be_above_zero` |
+| VC-17 | `specs/api.md`, Operations | The refusal order for `pay_claim` | `test_payment_refusals_come_in_order` |
+| VC-18 | FR-PAY-05 | Sign-off pays, records the handler and decides | `test_sign_off`, `test_sign_off_needs_a_claim_waiting_for_it`, `test_sign_off_needs_a_handler_who_can_approve` |
+| VC-19 | FR-LC-09, EC-09 | Two requests at once: one succeeds, one gets 409 | `test_two_starts_at_once`, `test_two_decisions_at_once`, `test_two_payments_at_once`, `test_two_sign_offs_at_once` |
+| VC-28 | FR-LC-08, F-03 | Only an in-progress claim returns, with its steps | `test_a_stuck_claim_returns_to_the_queue_with_its_steps`, `test_every_move_not_allowed_is_refused` |

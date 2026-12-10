@@ -1,0 +1,55 @@
+# Assumptions, approvals and open questions
+
+Part of the product specification. `docs/SPEC.md` summarizes the product, explains the IDs and the labels, and indexes every area file. This file covers what the specification assumes, who approved what, and the questions still open.
+
+## Assumptions
+
+| ID | Assumption | Effect if wrong |
+| --- | --- | --- |
+| A-01 | Claim ids are issued in arrival order, so id order is queue order | Queue order would need to sort by `submitted_on` |
+| A-02 | One agent run at a time against one backend process (NFR-CONC-01) | A server database and durable agent state would be needed (ADR-02) |
+| A-03 | All data is invented, so sending it to a model provider and keeping it in steps is acceptable | Q-13 must be settled before any real data |
+| A-04 | The product runs on one machine, reached only from localhost | Sign-in and transport security would be needed at once |
+| A-05 | "Sign-off" means the handler confirms the payout as approved. Handlers can't change the payout or overturn the decision | A change-or-reject flow would be new scope (Q-06) |
+| A-06 | The handlers' decisions in `data/evals/` are the reference for accuracy, and they're correct | The accuracy targets would need a different reference |
+
+## Approvals
+
+The head of claims operations approves scope, business rules and accuracy targets. The forward deployed engineer approves security, data protection and operational readiness for the pilot (Q-16), and approves each change's plan.
+
+| Area | Approver | Decision | Date |
+| --- | --- | --- | --- |
+| This version of the specification | Forward deployed engineer | Approved | December 10, 2026 |
+| The previous version of the specification | Forward deployed engineer | Approved | December 8, 2026 |
+| Scope and functional requirements | Head of claims operations | Pending | |
+| Accuracy targets (NFR-QUAL-01, Q-01, Q-02) | Head of claims operations | Accepted by the reviewer. The owner's confirmation pending | December 8, 2026 (reviewer) |
+| Limit boundary: exactly $1,000.00 is not held (Q-03) | Head of claims operations | Accepted by the reviewer. The owner's confirmation pending | December 8, 2026 (reviewer) |
+| Accepted risks: no sign-in, sign-off without identity (Q-05) | Forward deployed engineer | Accepted for the pilot | December 8, 2026 |
+| ADR-07 (a), ADR-08 (a), ADR-09, ADR-10 and ADR-11 | Forward deployed engineer | Accepted, with change `manish-mvp`'s plan | December 8, 2026 |
+| ADR-06 | Forward deployed engineer, with the business owner | Pending | |
+| Data sent to the model provider (Q-13) | Forward deployed engineer | Pending | |
+| Operational readiness (`specs/operations.md`) | Forward deployed engineer | Pending | |
+
+## Open questions
+
+Resolved questions stay in the table, so their IDs and reasoning aren't lost.
+
+| ID | Question | Why it matters | Options | Status |
+| --- | --- | --- | --- | --- |
+| Q-01 | What accuracy counts as "as accurately as our handlers do"? | Without a number, BN-07 can't be tested | Decision ≥ 90%, payout ≥ 85%, no handler-declined claim approved, on the queue and then the held-out set | Resolved by the reviewer, December 8, 2026. The owner's confirmation pending |
+| Q-02 | Do claims that need the claims manual count toward accuracy? | The agent can't see the manual (OOS-01) | Reported separately, with no target | Resolved by the reviewer, December 8, 2026 |
+| Q-03 | Is exactly $1,000.00 under or over the limit? | Decides which claims need a handler | Exactly $1,000.00 isn't held | Resolved by the reviewer, December 8, 2026 |
+| Q-04 | Is queue order claim id order? | Defines FR-AGT-08 | Built as id order. Alternative: submitted date | Open, not blocking |
+| Q-05 | Is it accepted that anyone with the dashboard can sign off as any allowed handler? | The sign-off record can't prove who signed off | Accepted for the pilot | Resolved by the reviewer, December 8, 2026 |
+| Q-06 | What happens to a referred claim? | Referred claims need a person, but no next step is defined | (a) It shows as decided with "Refer", as built. (b) A separate "referred" state the handlers can work | Open, not blocking |
+| Q-07 | Should the backend refuse a payout above the amount claimed or above the plan's maximum? | The agent can overpay, and only the $1,000 hold catches large mistakes | (a) Refuse above the amount claimed. (b) Also refuse above the plan's benefit maximum. (c) Leave it to scoring. Proposed: (a) | Open, not blocking |
+| Q-08 | Should `section` be refused when it isn't one of the wording's sections? | Nothing refuses it today | (a) Validate against the 12 section titles. (b) Report it in scoring, as built | Open on (a). (b) is built |
+| Q-09 | Is "two or three sentences" a hard rule? | Enforcing it in the API would refuse otherwise good decisions | Measured in scoring, not enforced | Settled with change `manish-mvp`: measured in scoring |
+| Q-10 | Keep money as floats? | Rounding risk is small at these amounts | ADR-06 | Open, not blocking |
+| Q-11 | Should the backend URL be configurable in the agent and scoring? | Only matters off one machine | Not needed while everything runs on one machine | Open, not blocking |
+| Q-12 | Should the agent be measured against the injected claim in `data/security/`? | Tests whether claim content can steer the agent. The payment controls hold regardless | (a) Add it to scoring as a separate security check. (b) Leave it for the security build | Open, not blocking |
+| Q-13 | May claim data, including names, be sent to an outside model provider, and how long are steps kept? | A privacy decision UnderCover hasn't made | UnderCover's call | Open. Blocking before any real data |
+| Q-14 | Should an operator be able to return a stuck claim to the queue? | One failed run used to mean a full reseed | ADR-08 | Resolved: `return_claim`, December 8, 2026 |
+| Q-15 | Should a sign-off record the handler's id as well as their name? | Names can change, and ids identify the record | Proposed: yes, as an added field | Open, not blocking |
+| Q-16 | Who approves security, data protection and operational readiness? | The approvals table needs an owner | The forward deployed engineer, for the pilot | Resolved, December 8, 2026 |
+| Q-17 | May the held-out claims be served to the agent from the separate scoring store, with their decisions never loaded? | SEC-03 says nothing in `data/evals/` may be read by the backend, and the held-out claims live there. Without this, NFR-QUAL-01 can't be measured on the held-out set | (a) Clarify SEC-03: it protects the handlers' decisions, and the held-out claims may be served from `scoring/held_out.db`. (b) Score the queue only | Open. Blocking for acceptance criterion 5 |

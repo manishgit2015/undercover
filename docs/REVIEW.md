@@ -8,12 +8,12 @@ This document tells a reviewing agent, or a person, what to inspect in a change 
 
 When documents disagree, the higher one wins, and the reviewer reports the conflict as a finding:
 
-1. `docs/SPEC.md`: the specification of the whole product, with its requirement IDs, ADRs and approvals. It's read at the change's head commit, where it must already describe the product with the change built.
+1. The specification of the whole product: `docs/SPEC.md`, which summarizes it and indexes the area files, and the area files in `docs/specs/`, which hold the requirement IDs, ADRs and approvals. Read `docs/SPEC.md` and the area files the change touches, at the change's head commit, where they must already describe the product with the change built.
 2. The change's folder, `docs/changes/<branch name>/`: its `intent.md`, which says what the change is for, and its approved `plan.md`, with its recorded decisions. Only the folder of the change under review is read. The other folders are history.
 3. This document.
 4. `docs/TECH_STACK.md`, `docs/CODE_STANDARDS.md`, `docs/PROCESS.md` and `docs/BRAND.md`.
 
-Anything `docs/SPEC.md` marks **[ASSUMPTION]**, **[PROPOSED]**, **[OPEN]** or **[GAP]** isn't approved or built. A change that builds it needs a recorded approval, in the spec or in the plan's decisions.
+Anything the specification marks **[ASSUMPTION]**, **[PROPOSED]**, **[OPEN]** or **[GAP]** isn't approved or built. A change that builds it needs a recorded approval, in the spec or in the plan's decisions.
 
 ### 1.2 Who does what
 
@@ -22,9 +22,9 @@ Reviewing is separated from building.
 | Role | Responsibility | Can't |
 | --- | --- | --- |
 | Author agent | Builds the change to the plan, with tests, and gathers the evidence in section 6 | Approve its own change |
-| Review agent (`.claude/agents/pr-reviewer.md`) | Reviews the change against `docs/SPEC.md`, the change's intent and plan, and this document, verifies the evidence, and gives a verdict | Edit, commit, push or comment. It reports only |
-| Forward deployed engineer | Reads the verdict, decides on waivers, and is the only one who merges (spec section 17, Q-16) | Waive a release blocker in an area they don't approve |
-| Head of claims operations | Approves scope, business rules and accuracy targets (spec section 17) | |
+| Review agent (`.claude/agents/pr-reviewer.md`) | Reviews the change against `docs/SPEC.md` and the area files it touches, the change's intent and plan, and this document, verifies the evidence, and gives a verdict | Edit, commit, push or comment. It reports only |
+| Forward deployed engineer | Reads the verdict, decides on waivers, and is the only one who merges (`docs/specs/governance.md`, Q-16) | Waive a release blocker in an area they don't approve |
+| Head of claims operations | Approves scope, business rules and accuracy targets (`docs/specs/governance.md`) | |
 
 There's no CI. The mechanical facts are whether the tests pass, coverage, lint, types, answer-key isolation, tracked secrets, dependency vulnerabilities and lockfile integrity. The reviewer never takes the author's word for any of them. It establishes each one by running the checks in section 9 itself, on the head commit.
 
@@ -44,30 +44,31 @@ Each check has an ID, so findings can cite it. Every check applies whenever the 
 
 ### 3.1 Scope and traceability (R-SCOPE)
 
-- **R-SCOPE-01:** every change traces to a requirement in `docs/SPEC.md` or a task in the approved plan. Nothing is built ahead for a later day (`AGENTS.md`).
+- **R-SCOPE-01:** every change traces to a requirement in the specification's area files or a task in the approved plan. Nothing is built ahead for a later day (`AGENTS.md`).
 - **R-SCOPE-02:** nothing marked [PROPOSED], [OPEN] or [ASSUMPTION], and nothing declined in the plan's decisions, is built without a recorded approval.
 - **R-SCOPE-03:** no change to a protected path without the approval its owner gives (section 3.10).
 - **R-SCOPE-04:** a material change to the architecture or the scope has an updated, approved plan before it's built.
 - **R-SCOPE-05:** the plan's criteria for the work are ticked, and each tick matches real evidence.
-- **R-SCOPE-06:** flag any code that `docs/SPEC.md` doesn't describe: a behavior, an operation, a command, a screen, a field or a rule that no requirement, workflow or decision in the spec covers. Either the change updates the spec to describe it, with the forward deployed engineer's approval, or the code goes.
+- **R-SCOPE-06:** flag any code that the specification doesn't describe: a behavior, an operation, a command, a screen, a field or a rule that no requirement, workflow or decision in `docs/SPEC.md` or its area files covers. Either the change updates the area file for it to describe it, with the forward deployed engineer's approval, or the code goes.
+- **R-SCOPE-07:** the change keeps the specification up to date in the same branch. Every area file the change affects describes the product with the change built: each requirement, workflow, edge case, verification case or decision it adds, changes or removes. `docs/SPEC.md`'s traceability matrix and index still match the area files, and a new area has its own file in the index. An area file the change leaves untrue is a finding.
 
 ### 3.2 Business rules (R-RULE)
 
-The backend enforces every rule (SPEC AP-1, ADR-01). A rule held only by the agent's instructions or the dashboard isn't held.
+The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01). A rule held only by the agent's instructions or the dashboard isn't held.
 
 - **R-RULE-01:** a payout over the limit in `company.json` waits for sign-off, and every payment of a held claim is refused with 403, from any client and for any amount (FR-PAY-03, SEC-01).
 - **R-RULE-02:** the only path from held to paid is `sign_off_claim`, by a handler allowed to approve over the limit (SEC-02).
 - **R-RULE-03:** the limit comes from `company.json` and never from code (FR-DATA-04).
-- **R-RULE-04:** one decision and one payment per claim, the payment equal to the payout to the cent, and only the moves in SPEC section 3.1 (FR-LC-02, FR-LC-04, FR-PAY-04, FR-PAY-06).
+- **R-RULE-04:** one decision and one payment per claim, the payment equal to the payout to the cent, and only the moves in `docs/specs/claims.md`'s claim states (FR-LC-02, FR-LC-04, FR-PAY-04, FR-PAY-06).
 - **R-RULE-05:** each state change is a single conditional update, and a lost race gets 409, never a 500 or a double change.
 - **R-RULE-06:** no real payment and no message to a customer (OOS-03, OOS-04).
 
 ### 3.3 API and contracts (R-API)
 
 - **R-API-01:** every operation has an `operation_id`, a one-line docstring and only required inputs, and the API rules test still covers it (API-R1).
-- **R-API-02:** errors are `{"detail": "..."}` with the status codes of SPEC section 4.3, in the refusal order of section 4.2.
+- **R-API-02:** errors are `{"detail": "..."}` with the status codes in `docs/specs/api.md`, in the refusal order of its operations table.
 - **R-API-03:** `backend/models.py` and `dashboard/src/api.ts` stay in step, and the contract test passes (VC-03).
-- **R-API-04:** a new or changed operation is reflected in SPEC section 4.2 or recorded as a difference to fix, and in `docs/STATUS.md`.
+- **R-API-04:** a new or changed operation is reflected in `docs/specs/api.md`'s operations, and in `docs/STATUS.md`.
 - **R-API-05:** no operation writes the instructions or the policy wording (SEC-08).
 
 ### 3.4 The agent (R-AGT)
@@ -94,7 +95,7 @@ The backend enforces every rule (SPEC AP-1, ADR-01). A rule held only by the age
 - **R-TEST-01:** every behavior the change adds or alters has a test that would fail without it. A fix comes with a test that reproduces the defect.
 - **R-TEST-02:** tests never call a model. They use a stub model (`docs/PROCESS.md`).
 - **R-TEST-03:** coverage stays at 80% or more in Python and TypeScript. No threshold is lowered, no rule is turned off and no file is excluded to get a green run.
-- **R-TEST-04:** each verification case the plan names for the work exists and passes (SPEC section 11).
+- **R-TEST-04:** each verification case the plan names for the work exists and passes (the area files' verification cases, and `docs/specs/quality.md`).
 - **R-TEST-05:** tests are deterministic. A race is tested by forcing the interleaving, never with sleeps or retries that hide a failure.
 - **R-TEST-06:** no test is skipped, marked to fail, or weakened to pass without a recorded reason.
 
@@ -114,7 +115,7 @@ The backend enforces every rule (SPEC AP-1, ADR-01). A rule held only by the age
 ### 3.9 Documents (R-DOC)
 
 - **R-DOC-01:** `docs/STATUS.md` says what's built and how to run it after the change (OPS-05).
-- **R-DOC-02:** where the change makes the spec untrue, the difference is recorded for the engineer, since only the engineer edits `docs/SPEC.md`.
+- **R-DOC-02:** where the change makes the specification untrue, the change itself updates `docs/SPEC.md` and the affected area files (R-SCOPE-07), with the engineer's approval, since they're protected paths.
 - **R-DOC-03:** a change to the containers, their integrations or a trust boundary updates `docs/architecture/high-level-architecture.md`.
 - **R-DOC-04:** a new command, failure mode or recovery step is in the runbook in `docs/STATUS.md`.
 
@@ -127,7 +128,7 @@ The backend enforces every rule (SPEC AP-1, ADR-01). A rule held only by the age
   | Path | Owner |
   | --- | --- |
   | `docs/changes/<branch name>/intent.md` | Whoever at UnderCover asked for the change. Once the change is merged, its folder isn't changed again |
-  | `docs/SPEC.md` | Forward deployed engineer |
+  | `docs/SPEC.md`, `docs/specs/` | Forward deployed engineer |
   | `docs/REVIEW.md`, `.claude/agents/` | Forward deployed engineer |
   | `data/` | UnderCover (business data) |
   | `backend/instructions.md` | Forward deployed engineer, through the build that improves the instructions |
@@ -181,7 +182,7 @@ A change can't be approved while any of these holds, whatever else is true:
 | ID | Release blocker |
 | --- | --- |
 | RB-01 | A check in section 9 fails on the change's head commit, or the reviewer couldn't run it there |
-| RB-02 | A business rule can be bypassed: a held payout paid, a claim paid twice or the wrong amount, a second decision, or a move outside SPEC section 3.1 |
+| RB-02 | A business rule can be bypassed: a held payout paid, a claim paid twice or the wrong amount, a second decision, or a move outside the claim states in `docs/specs/claims.md` |
 | RB-03 | Anything from `data/evals/` reaches the backend, the agent, an API response, a step or a prompt, or code outside `scoring/` refers to it |
 | RB-04 | A secret, key, token, `.env` file or private key is committed, logged, recorded or returned |
 | RB-05 | A coverage threshold lowered, a lint or type rule turned off, a test skipped or weakened, or a file excluded, to get a green run |
@@ -245,7 +246,7 @@ An approval is for one commit. Any new commit makes it stale, and the change is 
 ### 7.2 Waivers
 
 - An S1 finding can be waived by the forward deployed engineer, in writing on the pull request, with the reason and the follow-up.
-- An S0 finding can be waived only by the approver for its area in SPEC section 17, in writing, with the reason, the risk accepted and an expiry. RB-02, RB-03 and RB-04 can't be waived.
+- An S0 finding can be waived only by the approver for its area in `docs/specs/governance.md`, in writing, with the reason, the risk accepted and an expiry. RB-02, RB-03 and RB-04 can't be waived.
 - A reviewer never waives anything, and never lowers a severity because a waiver is likely.
 
 ## 8. The review report

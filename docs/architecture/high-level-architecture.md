@@ -4,7 +4,7 @@
 | --- | --- |
 | View | C4 level 2 (containers): the deployable processes, the stores and the external system, not classes or functions |
 | As of | December 8, 2026, branch `manish-agent-1` at commit `7098c66` |
-| Sources | `docs/SPEC.md` (the product as built, including its ADRs in section 14), `docs/changes/manish-mvp/` (the pilot's intent and its approved, built plan), `docs/TECH_STACK.md`, `docs/STATUS.md`, `AGENTS.md`, and the code in `backend/`, `agent/`, `scoring/`, `dashboard/`, with `playwright.config.ts` and `dashboard/vite.config.ts` |
+| Sources | `docs/SPEC.md` and its area files in `docs/specs/` (the product as built, including the ADRs in `docs/specs/architecture.md`), `docs/changes/manish-mvp/` (the pilot's intent and its approved, built plan), `docs/TECH_STACK.md`, `docs/STATUS.md`, `AGENTS.md`, and the code in `backend/`, `agent/`, `scoring/`, `dashboard/`, with `playwright.config.ts` and `dashboard/vite.config.ts` |
 | Scope | The Week 1 pilot as built, running on one developer machine. Nothing is deployed (OOS-06) |
 | Exports | [high-level-architecture.svg](high-level-architecture.svg) and [high-level-architecture.png](high-level-architecture.png), drawn from the Mermaid source below |
 
@@ -252,7 +252,7 @@ Unresolved, and owned by UnderCover or the engineer:
 - **Q-06:** what happens to a referred claim. Today it shows as decided.
 - **Q-07 and Q-10:** payout caps beyond the $1,000 hold, and money as floats.
 - **Q-11 and Q-12:** a configurable backend URL, and measuring the agent against injected instructions.
-- **Approvals:** the head of claims operations hasn't confirmed the scope, the accuracy targets or the limit boundary (spec section 17). Operational readiness and the data sent to the model provider are still pending with the engineer.
+- **Approvals:** the head of claims operations hasn't confirmed the scope, the accuracy targets or the limit boundary (`docs/specs/governance.md`). Operational readiness and the data sent to the model provider are still pending with the engineer.
 - **NFR-PERF-01 and NFR-COST-01** can't be measured without a run record (OBS-04, not approved).
 
 ## 12. Validation

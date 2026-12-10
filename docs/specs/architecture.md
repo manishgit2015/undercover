@@ -1,0 +1,64 @@
+# Architecture, integration and decisions
+
+Part of the product specification. `docs/SPEC.md` summarizes the product, explains the IDs and the labels, and indexes every area file. This file covers the components, their principles and integrations, the standards and the decisions.
+
+## Solution architecture
+
+The container diagram, the flows, the trust boundaries and the data ownership are in `architecture/high-level-architecture.md`.
+
+### Components
+
+| Component | Responsibility | Technology |
+| --- | --- | --- |
+| Backend | The only owner of state and of the rules: the lifecycle, the payment hold, sign-off and returning a claim. Serves the instructions | FastAPI on uvicorn, SQLite through `sqlite3`, Python 3.12, uv |
+| Agent | Reads, decides and pays one claim at a time through the backend's API, and records its steps | LangChain `create_agent` on OpenRouter, with a 25-turn limit and an in-memory checkpointer |
+| Dashboard | Shows state and steps, and sends a handler's sign-off | React, Vite, TypeScript (strict) |
+| Scoring | Scores recorded decisions against the handlers', builds the held-out store, and checks API latency | Python, `httpx`, in `scoring/` |
+| Seed data | The business records the backend starts from | JSON and Markdown in `data/` |
+| Evaluation data | The answer key, read only by scoring | `data/evals/` |
+
+### Architectural principles
+
+- **AP-1: The backend enforces every business rule.** The agent's instructions describe the rules, but the backend is what makes them hold. A model that ignores its instructions can't pay a held claim, decide twice or pay the wrong amount.
+- **AP-2: The agent has no privileged path.** It uses the same public API as everything else, with no direct database or file access.
+- **AP-3: Instructions are data.** They live in the backend and are served to the agent, so changing them is a reviewed file change, not a code change.
+- **AP-4: The answer key stays out of the system.** Nothing that serves the agent ever loads `data/evals/`.
+- **AP-5: Keep it simple** (`CODE_STANDARDS.md`). One process per component, no queue broker and no ORM.
+
+## Integration design
+
+| ID | Integration | Contract | Failure handling |
+| --- | --- | --- | --- |
+| INTG-01 | Agent to backend | HTTP JSON at `http://localhost:8000`, 30-second timeout per request. A refusal goes back to the model as text ("Refused with status 403: ..."), so the model can respond to it | A refused start, instructions fetch or step record ends the run (`BackendError`). A refused tool call goes back to the model |
+| INTG-02 | Agent to OpenRouter | OpenAI-compatible chat API at `https://openrouter.ai/api/v1`, key from `OPENROUTER_API_KEY` | A provider error ends the run for that claim. The queue moves on (F-02) |
+| INTG-03 | Dashboard to backend | Same-origin `/api` requests through Vite's proxy, to `UNDERCOVER_API` or `http://127.0.0.1:8000` | Errors are shown in the page. Refreshing keeps the last data shown |
+| INTG-04 | Backend to `data/` | Read at seed time only | A missing or unreadable file stops the seed before the old store is deleted, so the old store survives. A record missing a field leaves an empty store (F-09) |
+| INTG-05 | Scoring to `data/evals/` and the backend | Reads the labels and the held-out claims from `data/evals/`, and the recorded decisions through `get_claim` at `http://localhost:8000` | A backend that isn't running stops the scoring with a connection error |
+
+**[OPEN] Q-11**: the backend URL is fixed in `agent/tools.py` and `scoring/score.py`. Making it configurable is a small change, not needed while everything runs on one machine.
+
+## Engineering standards
+
+These come from the companion documents and apply as written:
+
+- **Code** (`CODE_STANDARDS.md`): keep it simple, comment only when necessary, a short README, no emojis, no overly defensive code, always `uv run`, and strict TypeScript with no `any`.
+- **Process** (`PROCESS.md`): tests with every change, tests never call a model, `npm run check` before handing over, never `--no-verify`, never lower a threshold or turn off a rule to get a green run, keep `STATUS.md` current, never push, and don't open `data/evals/` unless asked.
+- **API** (`TECH_STACK.md`): API-R1 and API-R2 in `specs/api.md`.
+- **Brand** (`BRAND.md`): fonts, colors, surfaces and tone, with money as $1,250.00.
+- **Review** (`REVIEW.md`): every change is reviewed against this specification, its change folder and `REVIEW.md` before it's merged.
+
+## Architecture decisions
+
+| ID | Decision | Status | Alternatives and trade-offs |
+| --- | --- | --- | --- |
+| ADR-01 | The backend is the only owner of state and rules. The agent and the dashboard are clients of the same API | Accepted | Letting the agent write to the database would be simpler, but the payment hold would then depend on the model behaving |
+| ADR-02 | SQLite in one file, no ORM | Accepted | Postgres would allow several agents at once, at the cost of a server to run |
+| ADR-03 | The dashboard polls every 2 seconds rather than receiving pushed updates | Accepted | Server-sent events would show steps sooner and cut requests, at the cost of more moving parts |
+| ADR-04 | "Over $1,000" means strictly greater than the limit | Accepted (Q-03) | Greater-or-equal would hold $1,000.00 exactly |
+| ADR-05 | The agent's instructions are a Markdown file in the backend, served with the policy wording | Accepted | Storing them in the database would allow editing in the dashboard, which BN-11 rules out |
+| ADR-06 | Money as a float rounded to cents | Accepted as built. Open to change (Q-10) | **Integer cents**: no rounding errors, but a breaking change to the schema, the API and the dashboard. **Decimal strings in JSON**: exact, but awkward for the model's tool calls. Recommendation: switch to integer cents before any real money |
+| ADR-07 | The agent acts only on the claim it started (SEC-05) | Accepted: (a), on December 8, 2026 (change `manish-mvp`, decision D-07) | **(a) Bind the tools to the run's claim id**, built. Agent change only, but the backend still trusts any client. **(b) Require the thread id** on `record_decision` and `pay_claim`, checked by the backend. Recommended once the agent runs remotely. **(c) Accept the risk** |
+| ADR-08 | A claim stuck in progress is recovered with `return_claim` (F-03) | Accepted: (a), on December 8, 2026 (change `manish-mvp`, decision D-07) | **(a) An operator operation** that keeps the steps, built. **(b) A reseed of one claim** from the command line, bypassing the API. **(c) The full reseed only** |
+| ADR-09 | Scoring runs as a separate package and command, outside the backend and agent, and reads `data/evals/` directly | Accepted on December 8, 2026 (change `manish-mvp`, decision D-01) | Loading the answer key into the backend would make scoring one API call, but would put it one bug away from the agent (SEC-03). Scoring imports the backend's seed code to build the held-out store. The backend never imports scoring |
+| ADR-10 | Each state change is one conditional update (`UPDATE ... WHERE status = ?`), and no row changed means 409 | Accepted on December 8, 2026 (change `manish-mvp`, decision D-04) | `BEGIN IMMEDIATE` transactions would also serialize writers, but hold a write lock across the read and change every request's connection handling |
+| ADR-11 | The held-out claims are scored from a separate store that holds them and none of their decisions | Accepted on December 8, 2026 (change `manish-mvp`, decision D-03). Not in use until Q-17 is settled | Scoring the queue only would leave the held-out targets unmeasured. Scoring in a notebook would put the evidence outside the repo's checks |
