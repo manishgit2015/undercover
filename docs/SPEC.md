@@ -108,7 +108,7 @@ Out of scope:
 | Need | Requirements | Verification |
 | --- | --- | --- |
 | BN-01, BN-15 | FR-DATA-01, FR-DATA-04, FR-AGT-11 | VC-01, VC-30 |
-| BN-02 | FR-AGT-01, FR-AGT-08, FR-AGT-12, FR-LC-01 to FR-LC-03, FR-LC-08 | VC-20 to VC-25, VC-27, VC-28 |
+| BN-02 | FR-AGT-01, FR-AGT-08, FR-AGT-12, FR-AGT-15 to FR-AGT-23, FR-LC-01 to FR-LC-03, FR-LC-08, FR-LC-10 to FR-LC-12 | VC-20 to VC-25, VC-27, VC-28, VC-34 to VC-38 |
 | BN-03 | FR-AGT-02, FR-AGT-03, FR-AGT-04, FR-AGT-10, FR-AGT-13 | VC-20, VC-21, VC-33, VC-52, VC-55 |
 | BN-04, BN-05 | FR-LC-04 to FR-LC-06, FR-LC-09, FR-AGT-06 | VC-10 to VC-13, VC-19 |
 | BN-06 | FR-AGT-06, FR-AGT-07 | VC-12, VC-31 |
@@ -134,7 +134,7 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 | File | Area | What it covers | IDs |
 | --- | --- | --- | --- |
 | [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, deciding, paying, signing off, failing and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, EC-19, EC-20, VC-10 to VC-19, VC-28, VC-29, VC-62 |
-| [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The agent that reads, decides and pays claims, looks up the wording and the manual, and handles failures, and its command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, VC-20 to VC-27, VC-33, VC-34 |
+| [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The queue agent that runs the queue and keeps its to-do list, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures, retries and the cap, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21 to EC-25, VC-20 to VC-27, VC-33 to VC-38 |
 | [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | The queue, a claim, sign-off and the instructions on screen | FR-UI, W-03 to W-05, VC-40 to VC-46 |
 | [`specs/scoring.md`](specs/scoring.md) | Scoring | Scoring against the handlers' decisions, and the held-out store | FR-EVAL, W-06, EC-16, VC-30 to VC-32 |
 | [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the SQLite store | FR-DATA, VC-01, VC-02 |

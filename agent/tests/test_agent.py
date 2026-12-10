@@ -274,9 +274,24 @@ def test_command_line(monkeypatch, capsys):
         "work_claim",
         lambda claim_id: worked.append(claim_id) or f"{claim_id}  refer  $0.00",
     )
+    caps = []
+    monkeypatch.setattr(cli, "work_queue", lambda cap=None: caps.append(cap))
     cli.main(["CLM-1001"])
     assert capsys.readouterr().out == "CLM-1001  refer  $0.00\n"
     assert worked == ["CLM-1001"]
+    cli.main([])
+    cli.main(["--cap", "5"])
+    assert caps == [None, 5]
+
+
+@pytest.mark.parametrize(
+    "args", [["--cap"], ["--cap", "0"], ["--cap", "x"], ["--cap", "-1"], ["a", "b"]]
+)
+def test_command_line_refuses_a_bad_cap(args, capsys):
+    with pytest.raises(SystemExit) as stopped:
+        cli.main(args)
+    assert stopped.value.code == 2
+    assert capsys.readouterr().err == f"{cli.USAGE}\n"
 
 
 def test_model_name(monkeypatch):

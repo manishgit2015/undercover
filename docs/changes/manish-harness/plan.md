@@ -165,18 +165,18 @@ Success criteria:
 
 Success criteria, each with a scripted stub for the queue agent and one for the claim agent:
 
-- [ ] **The to-do list is stored:** after the queue agent calls `write_todos`, `get_latest_run` shows the items and their statuses, and later calls replace them.
-- [ ] **The cap:** with 4 claims waiting and a cap of 2, a third new claim is refused by `work_claim` with "The run's cap of 2 claims is reached". 2 claims are decided and 2 stay waiting.
-- [ ] **A failed claim doesn't stop the run:** the claim agent raises on the first claim, and the run goes on to decide the next and finishes.
-- [ ] **A failed claim is retried:** a claim fails once, goes back to waiting, and the queue agent works it again in the same run, where it's decided. With a cap of 1, the retry is allowed, since it doesn't take a new place.
-- [ ] **A claim that fails twice is left for a handler:** its state is `left_for_handler`, and a further `work_claim` on it is refused.
-- [ ] **The check for missed claims:** a queue agent that finishes while a claim within its cap is still waiting is reminded with that claim's id and works it. One that ignores two reminders finishes, and the summary and the console name the missed claim.
-- [ ] **A run after one that stopped:** a claim left in progress is back in the queue with one failure before the new run starts.
-- [ ] The run finishes with status `finished`, the queue agent's final message as its summary, and the summary printed.
-- [ ] The queue agent's model-call limit is 20 plus 5 for each place, and hitting it ends the run with a summary that says so.
-- [ ] `uv run -m agent --cap 5` and `uv run -m agent` parse, and a cap that isn't a positive whole number prints the usage and exits 2 (`test_command_line`).
-- [ ] `npm run check` is green.
-- [ ] Specification: `agent.md` (FR-AGT-08 rewritten, the run, cap, retry and missed-claims requirements, W-01, W-02, the edge cases), `claims.md` (W-07), `operations.md` (F-02 to F-05 and the new failure modes, OPS-02 and OPS-07). `docs/STATUS.md`, with the runbook.
+- [x] **The to-do list is stored:** after the queue agent calls `write_todos`, `get_latest_run` shows the items and their statuses, and later calls replace them.
+- [x] **The cap:** with 4 claims waiting and a cap of 2, a third new claim is refused by `work_claim` with "The run's cap of 2 claims is reached". 2 claims are decided and 2 stay waiting.
+- [x] **A failed claim doesn't stop the run:** the claim agent raises on the first claim, and the run goes on to decide the next and finishes.
+- [x] **A failed claim is retried:** a claim fails once, goes back to waiting, and the queue agent works it again in the same run, where it's decided. With a cap of 1, the retry is allowed, since it doesn't take a new place.
+- [x] **A claim that fails twice is left for a handler:** its state is `left_for_handler`, and a further `work_claim` on it is refused.
+- [x] **The check for missed claims:** a queue agent that finishes while a claim within its cap is still waiting is reminded with that claim's id and works it. One that ignores two reminders finishes, and the summary and the console name the missed claim.
+- [x] **A run after one that stopped:** a claim left in progress is back in the queue with one failure before the new run starts.
+- [x] The run finishes with status `finished`, the queue agent's final message as its summary, and the summary printed.
+- [x] The queue agent's model-call limit is 20 plus 5 for each place, and hitting it ends the run with a summary that says so.
+- [x] `uv run -m agent --cap 5` and `uv run -m agent` parse, and a cap that isn't a positive whole number prints the usage and exits 2 (`test_command_line`).
+- [x] `npm run check` is green.
+- [x] Specification: `agent.md` (FR-AGT-08 rewritten, the run, cap, retry and missed-claims requirements, W-01, W-02, the edge cases), `claims.md` (W-07), `operations.md` (F-02 to F-05 and the new failure modes, OPS-02 and OPS-07). `docs/STATUS.md`, with the runbook.
 
 ### Phase 4: the dashboard shows the run and what the agent read
 

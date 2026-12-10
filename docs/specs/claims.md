@@ -48,7 +48,7 @@ No other move exists. A `decided` claim stays decided, and a `left_for_handler` 
 
 ## Workflows
 
-**W-07: Return a stuck claim.** A claim is left in progress by a run that failed. The operator calls `return_claim`, as the runbook in `STATUS.md` shows, and runs the agent on the claim again.
+**W-07: Return a stuck claim.** A claim is left in progress by a run that stopped partway. The next run puts it back in the queue with a failure counted (FR-LC-12), so usually nothing needs doing. To work it sooner, the operator calls `return_claim`, as the runbook in `STATUS.md` shows, which puts it back without counting a failure, and runs `uv run -m agent` on the claim. A claim left for a handler is dealt with outside the product.
 
 ## Edge cases
 

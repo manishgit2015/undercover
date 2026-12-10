@@ -1,25 +1,39 @@
+"""A run of the queue: the queue agent, its to-do list, the cap, retries and
+the check for missed claims. Each test scripts both agents with stub models."""
+
 import sqlite3
 from contextlib import closing
 
 import pytest
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from agent import __main__ as cli
 from agent import main
 from agent.tests.test_agent import StubModel, call
+from agent.tests.test_claim import FlakyModel
+
+
+@pytest.fixture(autouse=True)
+def quick_retries(monkeypatch):
+    monkeypatch.setattr(main, "RETRY_DELAY", 0)
 
 
 @pytest.fixture
-def three_waiting(database):
-    """Leave only CLM-1001, CLM-1002 and CLM-1003 waiting in the queue."""
-    with closing(sqlite3.connect(database)) as db, db:
-        db.execute(
-            "UPDATE claims SET status = 'decided'"
-            " WHERE claim_id NOT IN ('CLM-1001', 'CLM-1002', 'CLM-1003')"
-        )
+def waiting(database):
+    """Leave only the claims named waiting in the queue."""
+
+    def leave(*claim_ids):
+        with closing(sqlite3.connect(database)) as db, db:
+            db.execute("UPDATE claims SET status = 'decided'")
+            db.executemany(
+                "UPDATE claims SET status = 'waiting' WHERE claim_id = ?",
+                [(claim_id,) for claim_id in claim_ids],
+            )
+
+    return leave
 
 
-def decide(claim_id, decision, payout, *extra):
+def decide(decision: str = "refer", payout: float = 0, *extra):
+    """A claim agent's script that decides its claim."""
     return [
         call("get_claim"),
         call(
@@ -34,100 +48,218 @@ def decide(claim_id, decision, payout, *extra):
     ]
 
 
-def test_work_queue_with_a_stub_model(monkeypatch, capsys, client, three_waiting):
-    stub = StubModel(
-        messages=iter(
-            decide(
-                "CLM-1001",
-                "approve",
-                420.0,
-                call("pay_claim", amount=420.0),
-            )
-            + decide("CLM-1002", "approve", 1350.0)
-            + decide("CLM-1003", "refer", 0)
-        )
+def give_up():
+    """A claim agent's script that ends without a decision."""
+    return [call("get_claim"), AIMessage(content="Hmm.")]
+
+
+def todos(*items):
+    return call(
+        "write_todos",
+        todos=[{"content": content, "status": status} for content, status in items],
     )
-    real_run = main.run
-    worked = []
-
-    def run(claim_id, thread_id):
-        worked.append(claim_id)
-        return real_run(claim_id, thread_id, stub)
-
-    monkeypatch.setattr(main, "run", run)
-    cli.main([])
-
-    assert worked == ["CLM-1001", "CLM-1002", "CLM-1003"]
-    assert capsys.readouterr().out.splitlines() == [
-        "CLM-1001  approve  $420.00",
-        "CLM-1002  approve  $1,350.00",
-        "CLM-1003  refer  $0.00",
-        "Worked 3 claims: 2 approve, 1 refer",
-    ]
-    claims = {c["claim_id"]: c for c in client.get("/api/claims").json()}
-    assert claims["CLM-1001"]["status"] == "decided"
-    assert claims["CLM-1002"]["status"] == "waiting_for_sign_off"
 
 
-def test_work_queue_reports_failures_and_moves_on(
-    monkeypatch, capsys, client, three_waiting
-):
-    def run(claim_id, thread_id):
-        client.post(f"/api/claims/{claim_id}/start", json={"thread_id": thread_id})
-        if claim_id == "CLM-1001":
-            raise main.BackendError("503: The model is unavailable")
-        if claim_id == "CLM-1003":
-            client.post(
-                f"/api/claims/{claim_id}/decision",
-                json={
-                    "decision": "decline",
-                    "payout": 0,
-                    "section": "Section 9",
-                    "reason": "Excluded.",
-                },
-            )
-        return "Done."
-
-    monkeypatch.setattr(main, "run", run)
-    main.work_queue()
-
-    assert capsys.readouterr().out.splitlines() == [
-        "CLM-1001  failed: 503: The model is unavailable",
-        "CLM-1002  undecided",
-        "CLM-1003  decline  $0.00",
-        "Worked 3 claims: 1 decline, 1 failed, 1 undecided",
-    ]
+def work(claim_id):
+    return call("work_claim", claim_id=claim_id)
 
 
-def test_a_looping_claim_fails_and_can_be_returned(
-    monkeypatch, capsys, client, three_waiting
-):
-    looping = [
-        call("get_policy", policy_id="POL-2001") for _ in range(main.MODEL_CALL_LIMIT)
-    ]
-    stub = StubModel(
-        messages=iter(
-            looping + decide("CLM-1002", "refer", 0) + decide("CLM-1003", "refer", 0)
-        )
+def stub(*messages):
+    return StubModel(messages=iter(messages))
+
+
+def results(model, name="work_claim"):
+    """The tool results a queue agent was given, in order."""
+    seen = {}
+    for prompt in model.prompts:
+        for message in prompt:
+            if isinstance(message, ToolMessage) and message.name == name:
+                seen[id(message)] = message.text
+    return list(dict.fromkeys(seen.values()))
+
+
+def claim(client, claim_id):
+    return client.get(f"/api/claims/{claim_id}").json()
+
+
+def test_a_run_works_the_queue_and_keeps_its_list(client, waiting, capsys):
+    waiting("CLM-1001", "CLM-1003")
+    queue = stub(
+        call("list_claims"),
+        todos(
+            ("Work CLM-1001", "to_do"),
+            ("Work CLM-1003", "to_do"),
+            ("Check for missed claims", "to_do"),
+        ),
+        work("CLM-1001"),
+        work("CLM-1003"),
+        todos(
+            ("Work CLM-1001", "done"),
+            ("Work CLM-1003", "done"),
+            ("Check for missed claims", "done"),
+        ),
+        AIMessage(content="Worked 2 claims: 1 approved and paid, 1 referred."),
     )
-    real_run = main.run
-    monkeypatch.setattr(main, "run", lambda c, t: real_run(c, t, stub))
-    main.work_queue()
+    claims = stub(*decide("approve", 420.0, call("pay_claim", amount=420.0)), *decide())
+    summary = main.work_queue(llm=queue, claim_llm=claims)
 
-    lines = capsys.readouterr().out.splitlines()
-    assert lines[0].startswith("CLM-1001  failed: ")
-    assert lines[1:] == [
-        "CLM-1002  refer  $0.00",
+    assert summary == "Worked 2 claims: 1 approved and paid, 1 referred."
+    assert capsys.readouterr().out.splitlines() == [
+        "CLM-1001  approve  $420.00  paid",
         "CLM-1003  refer  $0.00",
-        "Worked 3 claims: 1 failed, 2 refer",
+        summary,
     ]
-    assert client.get("/api/claims/CLM-1001").json()["status"] == "in_progress"
-    returned = client.post("/api/claims/CLM-1001/return").json()
-    assert returned["status"] == "waiting"
+    run = client.get("/api/runs/latest").json()
+    assert (run["status"], run["cap"], run["summary"]) == ("finished", 2, summary)
+    assert run["model"] == main.model_name()
+    assert run["todos"] == [
+        {"content": "Work CLM-1001", "status": "done"},
+        {"content": "Work CLM-1003", "status": "done"},
+        {"content": "Check for missed claims", "status": "done"},
+    ]
+    assert results(queue, "write_todos") == ["The to-do list has 3 items."]
+    instructions = client.get("/api/instructions").json()["queue"]
+    system, user = queue.prompts[0][:2]
+    assert system.content == instructions
+    assert user.content == "Run 1. Work the waiting claims, at most 2 new claims."
+    listed = results(queue, "list_claims")[0]
+    assert '"claim_id":"CLM-1001"' in listed
 
 
-def test_work_queue_with_nothing_waiting(capsys, database):
-    with closing(sqlite3.connect(database)) as db, db:
-        db.execute("UPDATE claims SET status = 'decided'")
-    main.work_queue()
-    assert capsys.readouterr().out == "Worked 0 claims: none waiting\n"
+def test_the_cap(client, waiting):
+    waiting("CLM-1001", "CLM-1003", "CLM-1004", "CLM-1005")
+    queue = stub(
+        work("CLM-1001"), work("CLM-1003"), work("CLM-1004"), AIMessage("Done.")
+    )
+    main.work_queue(2, queue, stub(*decide(), *decide()))
+
+    assert results(queue)[-1] == (
+        "CLM-1004  not started: The run's cap of 2 claims is reached"
+    )
+    statuses = [
+        claim(client, c)["status"]
+        for c in ("CLM-1001", "CLM-1003", "CLM-1004", "CLM-1005")
+    ]
+    assert statuses == ["decided", "decided", "waiting", "waiting"]
+
+
+def test_a_failed_claim_doesnt_stop_the_run(client, waiting):
+    waiting("CLM-1001", "CLM-1003")
+    queue = stub(
+        work("CLM-1001"), work("CLM-1003"), work("CLM-1001"), AIMessage("Done.")
+    )
+    claims = FlakyModel(messages=iter(decide() + decide()), failing=[1, 2, 3])
+    main.work_queue(llm=queue, claim_llm=claims)
+
+    assert results(queue) == [
+        "CLM-1001  failed once, back in the queue: TimeoutError: The provider"
+        " timed out",
+        "CLM-1003  refer  $0.00",
+        "CLM-1001  refer  $0.00",
+    ]
+    first = claim(client, "CLM-1001")
+    assert (first["status"], first["failures"]) == ("decided", 1)
+    assert client.get("/api/runs/latest").json()["status"] == "finished"
+
+
+def test_a_retry_takes_no_new_place(client, waiting):
+    waiting("CLM-1001", "CLM-1003")
+    queue = stub(
+        work("CLM-1001"), work("CLM-1001"), work("CLM-1003"), AIMessage("Done.")
+    )
+    main.work_queue(1, queue, stub(*give_up(), *decide()))
+
+    assert results(queue) == [
+        "CLM-1001  failed once, back in the queue: The agent ended without a decision",
+        "CLM-1001  refer  $0.00",
+        "CLM-1003  not started: The run's cap of 1 claims is reached",
+    ]
+    assert claim(client, "CLM-1003")["status"] == "waiting"
+
+
+def test_a_claim_that_fails_twice_is_left_for_a_handler(client, waiting):
+    waiting("CLM-1001")
+    queue = stub(
+        work("CLM-1001"), work("CLM-1001"), work("CLM-1001"), AIMessage("Done.")
+    )
+    main.work_queue(llm=queue, claim_llm=stub(*give_up(), *give_up()))
+
+    assert results(queue)[1:] == [
+        "CLM-1001  failed twice, left for a handler: The agent ended without a"
+        " decision",
+        "CLM-1001  not started: 409: Claim CLM-1001 is not waiting",
+    ]
+    left = claim(client, "CLM-1001")
+    assert (left["status"], left["failures"]) == ("left_for_handler", 2)
+
+
+def test_a_missed_claim_is_pointed_out(client, waiting, capsys):
+    waiting("CLM-1001", "CLM-1003")
+    queue = stub(
+        work("CLM-1001"),
+        AIMessage("Done."),
+        work("CLM-1003"),
+        AIMessage("Worked both."),
+    )
+    summary = main.work_queue(llm=queue, claim_llm=stub(*decide(), *decide()))
+
+    assert summary == "Worked both."
+    reminder = queue.prompts[2][-1]
+    assert isinstance(reminder, HumanMessage)
+    assert reminder.content == (
+        "These claims are still waiting and this run should work them: CLM-1003."
+        " Work them before you finish."
+    )
+    assert claim(client, "CLM-1003")["status"] == "decided"
+
+
+def test_a_claim_still_missed_after_two_reminders_is_named(client, waiting, capsys):
+    waiting("CLM-1001", "CLM-1003")
+    queue = stub(
+        work("CLM-1001"), AIMessage("Done."), AIMessage("Done."), AIMessage("Done.")
+    )
+    summary = main.work_queue(llm=queue, claim_llm=stub(*decide()))
+
+    note = "Missed: CLM-1003 still waiting when the run finished."
+    assert summary == f"Done.\n\n{note}"
+    reminders = [m for m in queue.prompts[-1] if isinstance(m, HumanMessage)]
+    assert len(reminders) == 3
+    assert note in capsys.readouterr().out
+    assert client.get("/api/runs/latest").json()["summary"] == summary
+
+
+def test_a_run_after_one_that_stopped(client, waiting):
+    waiting("CLM-1001", "CLM-1003")
+    client.post("/api/claims/CLM-1001/start", json={"thread_id": "stopped"})
+    queue = stub(
+        call("list_claims"), work("CLM-1001"), work("CLM-1003"), AIMessage("Done.")
+    )
+    main.work_queue(llm=queue, claim_llm=stub(*decide(), *decide()))
+
+    listed = results(queue, "list_claims")[0]
+    assert '"claim_id":"CLM-1001"' in listed
+    assert '"status":"in_progress"' not in listed
+    recovered = claim(client, "CLM-1001")
+    assert (recovered["status"], recovered["failures"]) == ("decided", 1)
+    assert recovered["failure"] == "The run working it stopped partway"
+    assert client.get("/api/runs/latest").json()["cap"] == 2
+
+
+def test_a_looping_queue_agent_is_stopped(client, waiting, capsys):
+    waiting("CLM-1001")
+    limit = main.QUEUE_CALLS + main.CALLS_PER_PLACE
+    queue = stub(*(call("list_claims") for _ in range(limit + 5)))
+    summary = main.work_queue(1, queue, stub())
+
+    assert summary.startswith("The run stopped: ModelCallLimitExceededError")
+    assert len(queue.prompts) == limit == 25
+    run = client.get("/api/runs/latest").json()
+    assert (run["status"], run["summary"]) == ("finished", summary)
+    assert capsys.readouterr().out.strip() == summary
+
+
+def test_nothing_waiting_starts_no_run(client, waiting, capsys):
+    waiting()
+    assert main.work_queue(llm=stub(), claim_llm=stub()) == "No claims are waiting."
+    assert capsys.readouterr().out == "No claims are waiting.\n"
+    assert client.get("/api/runs/latest").status_code == 404
