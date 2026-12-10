@@ -21,7 +21,7 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 
 **W-03: Watch a claim.** A handler opens a claim while the agent works. Within one refresh (2 seconds), each new step appears, including each section the agent reads, which is added to "What the agent read", and then the decision and the payment.
 
-**W-06: Watch a run.** A handler opens the queue while a run works. The run panel shows the queue agent's to-do list, and within one refresh each item's status changes as the agent works through it. When the run finishes, its summary appears, with any claims left for a handler or missed.
+**W-08: Watch a run.** A handler opens the queue while a run works. The run panel shows the queue agent's to-do list, and within one refresh each item's status changes as the agent works through it. When the run finishes, its summary appears, with any claims left for a handler or missed.
 
 **W-04: Sign off a held payout.** A handler opens a claim that is waiting for sign-off, sees the payout and the reason, picks their name and signs off, with the mouse or the keyboard. The claim shows as paid, signed off by that handler, and decided.
 

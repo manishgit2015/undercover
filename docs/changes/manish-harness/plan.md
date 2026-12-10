@@ -207,12 +207,12 @@ Success criteria:
 
 Success criteria:
 
-- [ ] Scoring tests: a manual claim counts toward the headline (`test_manual_claims_dont_count_toward_the_targets` becomes a test that they do), and a claim left for a handler is scored as undecided.
-- [ ] The report's headline line no longer says "without manual claims".
-- [ ] Every requirement, workflow, edge case and verification case this change added or changed is in its area file, and the traceability matrix and the index in `docs/SPEC.md` match them (R-SCOPE-07).
-- [ ] Every new operation, command and failure mode is in `docs/STATUS.md`, with the runbook (R-DOC-04).
-- [ ] The architecture document and its diagram show the queue agent, the claim agent and the new operations.
-- [ ] `npm run check` is green.
+- [x] Scoring tests: a manual claim counts toward the headline (`test_manual_claims_dont_count_toward_the_targets` becomes a test that they do), and a claim left for a handler is scored as undecided.
+- [x] The report's headline line no longer says "without manual claims".
+- [x] Every requirement, workflow, edge case and verification case this change added or changed is in its area file, and the traceability matrix and the index in `docs/SPEC.md` match them (R-SCOPE-07).
+- [x] Every new operation, command and failure mode is in `docs/STATUS.md`, with the runbook (R-DOC-04).
+- [x] The architecture document and its diagram show the queue agent, the claim agent and the new operations.
+- [x] `npm run check` is green.
 
 ### Phase 6: the live trial and the scoring run
 

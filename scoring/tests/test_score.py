@@ -73,11 +73,14 @@ def test_an_undecided_claim_is_wrong():
     assert not result.section_ok
 
 
-def test_manual_claims_dont_count_toward_the_targets():
+def test_manual_claims_count_toward_the_targets():
     labels = {f"C-{n}": label("approve", 100.0) for n in range(9)}
+    labels["C-8"] = label("refer", 0, "manual")
     labels["C-9"] = label("refer", 0, "manual")
     decisions = {claim_id: recorded("approve", 100.0) for claim_id in labels}
-    assert meets_targets(score(decisions, labels, SECTIONS))
+    results = score(decisions, labels, SECTIONS)
+    assert not meets_targets(results)
+    assert "Headline (10 claims): decision 80%" in "\n".join(report(results))
 
 
 def test_targets_missed_below_the_decision_target():
@@ -152,8 +155,9 @@ def test_the_report_has_a_line_per_claim_and_totals():
     assert lines[0].startswith("C-1  routine  approve")
     assert "undecided" in lines[1]
     assert any(line.startswith("manual") for line in lines)
-    assert any("Headline, without manual claims (1 claims)" in line for line in lines)
-    assert lines[-1] == "Targets met"
+    assert any(line.startswith("Headline (2 claims): decision 50%") for line in lines)
+    assert not any("without manual claims" in line for line in lines)
+    assert lines[-1] == "Targets missed"
 
 
 def test_decisions_come_from_the_backend(client):
@@ -162,11 +166,18 @@ def test_decisions_come_from_the_backend(client):
         "/api/claims/CLM-1001/decision",
         json=recorded("decline", 0),
     )
-    found = fetch_decisions(client, ["CLM-1001", "CLM-1002"])
+    for _ in range(2):
+        client.post("/api/claims/CLM-1003/start", json={"thread_id": "t"})
+        client.post("/api/claims/CLM-1003/fail", json={"reason": "Timed out"})
+    found = fetch_decisions(client, ["CLM-1001", "CLM-1002", "CLM-1003"])
     decided = found["CLM-1001"]
     assert decided is not None
     assert decided["decision"] == "decline"
     assert found["CLM-1002"] is None
+    assert found["CLM-1003"] is None
+    labels = {c: label("refer", 0) for c in found}
+    left = score(found, labels, SECTIONS)[2]
+    assert (left.decision, left.decision_right) == (None, False)
 
 
 def held_out_claims(tmp_path):

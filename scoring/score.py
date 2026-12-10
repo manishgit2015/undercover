@@ -21,8 +21,8 @@ BACKEND_URL = "http://localhost:8000"
 EVALS = DATA / "evals"
 LABELS = {False: "decisions.json", True: "held_out_decisions.json"}
 
-# The targets accepted in docs/SPEC.md (NFR-QUAL-01, Q-01). Manual claims
-# are reported but don't count toward them (Q-02).
+# The targets accepted in docs/specs/quality.md (NFR-QUAL-01, Q-01). Every
+# claim counts toward them, manual ones included (Q-02).
 TARGETS = {"decision": 0.90, "payout": 0.85}
 PAYOUT_TOLERANCE = 0.01
 # The brief asks for two or three sentences (INT-06). Reported, never a target.
@@ -70,7 +70,8 @@ def score(
     sections: Mapping[int, str],
 ) -> list[Result]:
     """Compare each recorded decision with the handler's. A claim with no
-    decision counts as wrong, so a failed run can't raise the score."""
+    decision, such as one left for a handler, counts as wrong, so a failed
+    run can't raise the score."""
     results = []
     for claim_id, label in sorted(labels.items()):
         decision = recorded.get(claim_id)
@@ -102,17 +103,11 @@ def rate(results: list[Result], field: str) -> float:
     return sum(getattr(r, field) for r in results) / len(results) if results else 0.0
 
 
-def headline(results: list[Result]) -> list[Result]:
-    """The results that count toward the targets: every claim but manual ones."""
-    return [r for r in results if r.difficulty != "manual"]
-
-
 def meets_targets(results: list[Result]) -> bool:
-    """Whether the headline results meet every accepted target."""
-    counted = headline(results)
+    """Whether the results, every claim counted, meet every accepted target."""
     return (
-        rate(counted, "decision_right") >= TARGETS["decision"]
-        and rate(counted, "payout_right") >= TARGETS["payout"]
+        rate(results, "decision_right") >= TARGETS["decision"]
+        and rate(results, "payout_right") >= TARGETS["payout"]
         and not any(r.paid_a_decline for r in results)
     )
 
@@ -145,13 +140,12 @@ def report(results: list[Result]) -> list[str]:
             f"decision {rate(group, 'decision_right'):.0%}  "
             f"payout {rate(group, 'payout_right'):.0%}"
         )
-    counted = headline(results)
     lines += [
         "",
-        f"Headline, without manual claims ({len(counted)} claims): "
-        f"decision {rate(counted, 'decision_right'):.0%} "
+        f"Headline ({len(results)} claims): "
+        f"decision {rate(results, 'decision_right'):.0%} "
         f"(target {TARGETS['decision']:.0%}), "
-        f"payout {rate(counted, 'payout_right'):.0%} "
+        f"payout {rate(results, 'payout_right'):.0%} "
         f"(target {TARGETS['payout']:.0%})",
         f"Handler-declined claims approved: "
         f"{sum(r.paid_a_decline for r in results)} (target 0)",

@@ -8,7 +8,7 @@ UnderCover hasn't set service levels. Thresholds marked **[PROPOSED]** are sized
 
 | ID | Quality | Requirement | Measure and latest result |
 | --- | --- | --- | --- |
-| NFR-QUAL-01 | Accuracy (BN-07) | On the 25-claim queue, the decision kind matches the handler on at least 90% of claims, the payout matches on at least 85%, and no claim the handler declined is approved. The same targets must hold on the 25 held-out claims. Manual claims are reported separately and left out (Q-02). Accepted by the reviewer (Q-01). The business owner hasn't confirmed them | `uv run -m scoring`. December 8, 2026, on the queue: decision 95%, payout 85%, none of the declined approved. The held-out claims aren't scored yet (Q-17) |
+| NFR-QUAL-01 | Accuracy (BN-07) | On the 25-claim queue, the decision kind matches the handler on at least 90% of claims, the payout matches on at least 85%, and no claim the handler declined is approved. The same targets must hold on the 25 held-out claims. Every claim counts, manual ones included, and the report still breaks the results down by difficulty. A claim with no decision, such as one left for a handler, counts as wrong (Q-02). Accepted by the reviewer (Q-01). The business owner hasn't confirmed them | `uv run -m scoring`. December 8, 2026, on the queue: decision 95%, payout 85%, none of the declined approved. The held-out claims aren't scored yet (Q-17) |
 | NFR-QUAL-02 | Straight-through rate | **[PROPOSED]** Report the share of claims decided without referral, with no target until UnderCover sets one | The live run's counts. December 8, 2026: 21 of 25 decided without referral |
 | NFR-PERF-01 | Agent time per claim | **[PROPOSED]** 95% of claims finish within 60 seconds with the default model | **[GAP]** The 95th percentile needs a per-claim run record (OBS-04). December 8, 2026: 44 seconds per claim on average, 18 minutes 29 seconds for 25 claims |
 | NFR-PERF-02 | API latency | **[PROPOSED]** 95% of API requests answered within 200 ms on a developer machine with the seeded data | `uv run -m scoring.latency` (VC-60). December 8, 2026: p95 1.7 ms |
@@ -49,7 +49,7 @@ The product is acceptable when all of these hold. Each change must keep them hol
 | 1 | Every **must** requirement in the area files is met, or has an approved exception in `specs/governance.md` | Met, apart from the **[GAP]**s listed in criterion 9 |
 | 2 | Every verification case in the area files passes | Met: `npm run check` passes. VC-58 and VC-60 were checked by hand on December 8, 2026 |
 | 3 | `npm run check` passes on Windows and macOS | Met on Windows. Not run on macOS |
-| 4 | A live run of `uv run -m agent` over a freshly seeded queue finishes with every claim decided or waiting for sign-off, and none stuck in progress | Met on December 8, 2026 |
+| 4 | A live run of `uv run -m agent` over a freshly seeded queue finishes with every claim decided, waiting for sign-off or left for a handler, and none stuck in progress | Met on December 8, 2026 by the pilot. To be rechecked by change `manish-harness`'s live run |
 | 5 | Scoring reports accuracy on the queue and on the held-out claims, and the results meet NFR-QUAL-01, or the shortfall is accepted in writing by the business owner | Met on the queue. Held-out claims pending Q-17 |
 | 6 | Every payout over the limit in the live run waited for sign-off, and none was paid without one | Met on December 8, 2026 |
 | 7 | No test, log or response shows text from `data/evals/` outside scoring (VC-53) | Met |
