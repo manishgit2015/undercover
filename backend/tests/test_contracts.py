@@ -17,6 +17,8 @@ INTERFACES = {
     "PreviousClaim": "PreviousClaim",
     "Handler": "Handler",
     "Step": "Step",
+    "Todo": "Todo",
+    "Run": "Run",
 }
 
 

@@ -4,9 +4,13 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-Status = Literal["waiting", "in_progress", "waiting_for_sign_off", "decided"]
+Status = Literal[
+    "waiting", "in_progress", "waiting_for_sign_off", "decided", "left_for_handler"
+]
 DecisionKind = Literal["approve", "decline", "refer"]
 StepKind = Literal["tool_call", "tool_result", "message"]
+TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
+RunStatus = Literal["running", "finished", "stopped"]
 
 
 class Item(BaseModel):
@@ -63,6 +67,8 @@ class Claim(BaseModel):
     documents: list[Document]
     status: Status
     thread_id: str | None
+    failures: int
+    failure: str | None
     decision: Decision | None
     payment: Payment | None
 
@@ -115,6 +121,32 @@ class Instructions(BaseModel):
     text: str
 
 
+class Todo(BaseModel):
+    content: str = Field(min_length=1)
+    status: TodoStatus
+
+
+class Run(BaseModel):
+    run_id: int
+    started_at: str
+    cap: int
+    model: str
+    status: RunStatus
+    summary: str | None
+    finished_at: str | None
+    todos: list[Todo]
+
+
+class SectionRef(BaseModel):
+    document: str
+    number: int
+    title: str
+
+
+class Section(SectionRef):
+    text: str
+
+
 class StartRequest(BaseModel):
     thread_id: str = Field(min_length=1)
 
@@ -152,3 +184,20 @@ class PaymentRequest(BaseModel):
 
 class SignOffRequest(BaseModel):
     handler_id: str
+
+
+class FailRequest(BaseModel):
+    reason: str = Field(min_length=1, description="What went wrong")
+
+
+class StartRunRequest(BaseModel):
+    cap: int = Field(ge=1, description="The most claims the run may start")
+    model: str = Field(min_length=1)
+
+
+class TodosRequest(BaseModel):
+    todos: list[Todo]
+
+
+class FinishRunRequest(BaseModel):
+    summary: str = Field(min_length=1, description="A short summary for the handlers")

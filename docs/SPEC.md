@@ -134,12 +134,12 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 
 | File | Area | What it covers | IDs |
 | --- | --- | --- | --- |
-| [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, deciding, paying, signing off and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, VC-10 to VC-19, VC-28 |
+| [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, deciding, paying, signing off, failing and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, EC-19, EC-20, VC-10 to VC-19, VC-28, VC-29, VC-62 |
 | [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The agent that reads, decides and pays claims, and its command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, VC-20 to VC-27 |
 | [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | The queue, a claim, sign-off and the instructions on screen | FR-UI, W-03 to W-05, VC-40 to VC-46 |
 | [`specs/scoring.md`](specs/scoring.md) | Scoring | Scoring against the handlers' decisions, and the held-out store | FR-EVAL, W-06, EC-16, VC-30 to VC-32 |
 | [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the SQLite store | FR-DATA, VC-01, VC-02 |
-| [`specs/api.md`](specs/api.md) | API and data contracts | The API's rules, operations, status codes and data shapes | API-R, EC-11, VC-03, VC-04 |
+| [`specs/api.md`](specs/api.md) | API and data contracts | The API's rules, operations, status codes and data shapes | API-R, EC-11, VC-03, VC-04, VC-61 |
 | [`specs/security.md`](specs/security.md) | Security and privacy | Payment controls, the answer key's isolation, the agent's limits, privacy | SEC, NEG, VC-50 to VC-58 |
 | [`specs/quality.md`](specs/quality.md) | Quality | Non-functional requirements, verification levels and acceptance criteria | NFR, VC-60, acceptance criteria |
 | [`specs/operations.md`](specs/operations.md) | Operations | Failure handling, observability, deployment and running the product | F, OBS, OPS |

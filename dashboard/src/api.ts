@@ -1,7 +1,13 @@
 export type Status =
-  "waiting" | "in_progress" | "waiting_for_sign_off" | "decided";
+  | "waiting"
+  | "in_progress"
+  | "waiting_for_sign_off"
+  | "decided"
+  | "left_for_handler";
 export type DecisionKind = "approve" | "decline" | "refer";
 export type StepKind = "tool_call" | "tool_result" | "message";
+export type TodoStatus = "to_do" | "in_progress" | "done" | "left_for_handler";
+export type RunStatus = "running" | "finished" | "stopped";
 
 export interface ClaimSummary {
   claim_id: string;
@@ -57,6 +63,8 @@ export interface Claim {
   documents: ClaimDocument[];
   status: Status;
   thread_id: string | null;
+  failures: number;
+  failure: string | null;
   decision: Decision | null;
   payment: Payment | null;
 }
@@ -101,6 +109,22 @@ export interface Step {
   kind: StepKind;
   content: string;
   created_at: string;
+}
+
+export interface Todo {
+  content: string;
+  status: TodoStatus;
+}
+
+export interface Run {
+  run_id: number;
+  started_at: string;
+  cap: number;
+  model: string;
+  status: RunStatus;
+  summary: string | null;
+  finished_at: string | null;
+  todos: Todo[];
 }
 
 export class ApiError extends Error {

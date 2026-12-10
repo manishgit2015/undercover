@@ -190,7 +190,8 @@ def build_held_out(path: Path, claims_file: Path) -> int:
     with closing(sqlite3.connect(path)) as db, db:
         db.execute("DELETE FROM claims")
         db.executemany(
-            "INSERT INTO claims VALUES (?, ?, ?, 'waiting', NULL)",
+            "INSERT INTO claims (claim_id, customer_id, record, status)"
+            " VALUES (?, ?, ?, 'waiting')",
             [(c["claim_id"], c["customer_id"], json.dumps(c)) for c in claims],
         )
     return len(claims)

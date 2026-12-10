@@ -11,7 +11,7 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 
 ## Operations
 
-All paths start with `/api`. There are 14 operations.
+All paths start with `/api`. There are 21 operations.
 
 | Operation id | Method and path | Request | Success | Refusals |
 | --- | --- | --- | --- | --- |
@@ -29,6 +29,13 @@ All paths start with `/api`. There are 14 operations.
 | `record_decision` | POST `/claims/{claim_id}/decision` | `{"decision", "payout" ≥0, "section" ≥1 char, "reason" ≥1 char}` | 200 `Claim` | 404, 409 not in progress, 422 |
 | `pay_claim` | POST `/claims/{claim_id}/payment` | `{"amount" >0}` | 200 `Payment` | 404, 409 not approved or already paid, 403 held, 422 wrong amount |
 | `sign_off_claim` | POST `/claims/{claim_id}/sign-off` | `{"handler_id": str}` | 200 `Claim` | 404 claim or handler, 409 not held, 403 handler not allowed |
+| `fail_claim` | POST `/claims/{claim_id}/fail` | `{"reason": str ≥1 char}` | 200 `Claim`, now `waiting`, or `left_for_handler` on its second failure | 404, 409 not in progress, 422 |
+| `start_run` | POST `/runs` | `{"cap": int ≥1, "model": str ≥1 char}` | 200 `Run`, `running`. Any earlier run still running becomes `stopped`, and each claim in progress fails (FR-LC-12) | 422 |
+| `get_latest_run` | GET `/runs/latest` | none | 200 `Run`, the newest | 404 no run yet |
+| `write_todos` | POST `/runs/{run_id}/todos` | `{"todos": Todo[]}` | 200 `Run`, its list replaced in order | 404, 409 not running, 422 |
+| `finish_run` | POST `/runs/{run_id}/finish` | `{"summary": str ≥1 char}` | 200 `Run`, `finished` | 404, 409 not running, 422 |
+| `list_sections` | GET `/sections` | none | 200 `SectionRef[]`: the wording's sections, then the manual's | none |
+| `read_section` | GET `/sections/{document}/{number}` | none | 200 `Section` | 404 |
 
 Request validation (422 for a malformed body, such as a zero or negative amount) happens first. Then the refusals are checked in the order listed in the last column, which VC-17 fixes for `pay_claim`. A request that loses a race to change the same claim gets the same 409 as one that arrived after the change (FR-LC-09).
 
@@ -38,8 +45,8 @@ Request validation (422 for a malformed body, such as a zero or negative amount)
 | --- | --- |
 | 200 | Done |
 | 403 | Not allowed: a payment held for sign-off, or a handler without the right to sign off |
-| 404 | The claim, policy, customer or handler doesn't exist |
-| 409 | Not allowed in the claim's current state |
+| 404 | The claim, policy, customer, handler, run or section doesn't exist, or there's no run yet |
+| 409 | Not allowed in the claim's or the run's current state |
 | 422 | The request is malformed or breaks a rule about its values |
 | 500 | A fault in the backend. Never expected, and always a defect |
 
@@ -48,13 +55,17 @@ Request validation (422 for a malformed body, such as a zero or negative amount)
 These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in step (VC-03).
 
 - **ClaimSummary**: `claim_id`, `customer_name`, `claim_type`, `summary`, `amount_claimed`, `submitted_on`, `status`, `decision` (or null), `payout` (or null).
-- **Claim**: everything in ClaimSummary except `decision` and `payout`, plus `policy_id`, `customer_id`, `incident_date`, `incident_location`, `story`, `items[]` (`description`, `category`, `amount`), `documents[]` (`name`, `type`, `content`), `thread_id` (or null), `decision` (a Decision, or null) and `payment` (or null).
+- **Claim**: everything in ClaimSummary except `decision` and `payout`, plus `policy_id`, `customer_id`, `incident_date`, `incident_location`, `story`, `items[]` (`description`, `category`, `amount`), `documents[]` (`name`, `type`, `content`), `thread_id` (or null), `failures` (how many times it has failed), `failure` (the last reason, or null), `decision` (a Decision, or null) and `payment` (or null).
 - **Decision**: `decision`, `payout`, `section`, `reason`, `decided_at`.
 - **Payment**: `amount`, `paid_at`, `signed_off_by` (the handler's name, or null when the agent paid within the limit).
 - **Policy**: `policy_id`, `customer_id`, `plan`, `add_ons[]`, `purchased_on`, `sold_through`, `trip` (`destination`, `departs_on`, `returns_on`, `trip_cost`), `travelers[]`, `status`.
 - **PreviousClaim**: `claim_id`, `filed_on`, `incident_date`, `claim_type`, `summary`, `outcome`, `amount_paid`.
 - **Handler**: `handler_id`, `name`, `role`, `can_approve_over_limit`. The seeded handlers' email addresses are not stored or served.
 - **Step**: `step_id` (rising), `thread_id`, `kind`, `content`, `created_at`.
+- **Run**: `run_id`, `started_at`, `cap`, `model`, `status` (`running`, `finished` or `stopped`), `summary` (or null), `finished_at` (or null), `todos[]`.
+- **Todo**: `content`, `status` (`to_do`, `in_progress`, `done` or `left_for_handler`).
+- **SectionRef**: `document` (`wording` or `manual`), `number`, `title`.
+- **Section**: everything in SectionRef, plus `text`, the section without its heading.
 
 ## Edge cases
 
@@ -67,4 +78,5 @@ These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in s
 | ID | Verifies | Case | Covered by |
 | --- | --- | --- | --- |
 | VC-03 | Data shapes | Backend models and dashboard types have the same fields | `test_the_dashboards_types_match_the_backends_models` |
+| VC-61 | Operations | Runs: start, the latest, the to-do list replaced in order, finish, and their refusals. Sections: the 12 of the wording and the 14 of the manual, one at a time | `test_start_run`, `test_no_run_yet`, `test_a_run_needs_a_cap_of_at_least_one_and_a_model`, `test_write_todos_replaces_the_list_in_order`, `test_a_todo_needs_a_known_status_and_a_running_run`, `test_finish_run`, `test_list_sections`, `test_read_section` |
 | VC-04 | API-R1 | Every operation has an id, a one-line docstring and only required inputs | `test_every_operation_follows_the_api_rules` |

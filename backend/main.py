@@ -1,6 +1,7 @@
 """The UnderCover backend."""
 
 import json
+import re
 import sqlite3
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, closing
@@ -16,19 +17,32 @@ from backend.models import (
     ClaimSummary,
     Decision,
     DecisionRequest,
+    FailRequest,
+    FinishRunRequest,
     Handler,
     Instructions,
     Payment,
     PaymentRequest,
     Policy,
     PreviousClaim,
+    Run,
+    Section,
+    SectionRef,
     SignOffRequest,
     StartRequest,
+    StartRunRequest,
     Step,
     StepRequest,
+    Todo,
+    TodosRequest,
 )
 
 INSTRUCTIONS = Path(__file__).parent / "instructions.md"
+# A claim that fails this many times is left for a handler.
+MAX_FAILURES = 2
+STOPPED_PARTWAY = "The run working it stopped partway"
+# The documents the agent can look up, and the setting that holds each.
+DOCUMENTS = {"wording": "policy_wording", "manual": "claims_manual"}
 
 
 @asynccontextmanager
@@ -103,6 +117,8 @@ def to_claim(row: sqlite3.Row) -> Claim:
             "status": row["status"],
             "customer_name": row["customer_name"],
             "thread_id": row["thread_id"],
+            "failures": row["failures"],
+            "failure": row["failure"],
             "decision": decision,
             "payment": payment,
         }
@@ -133,6 +149,53 @@ def pay(
     if not paid:
         raise HTTPException(409, f"Claim {claim_id} has already been paid")
     return payment
+
+
+def fail(db: sqlite3.Connection, claim_id: str, reason: str) -> None:
+    """Count a failure on a claim in progress, returning it to the queue or, on
+    its last allowed failure, leaving it for a handler."""
+    changed = db.execute(
+        "UPDATE claims SET status = CASE WHEN failures + 1 >= ?"
+        " THEN 'left_for_handler' ELSE 'waiting' END,"
+        " failures = failures + 1, failure = ?, thread_id = NULL"
+        " WHERE claim_id = ? AND status = 'in_progress'",
+        (MAX_FAILURES, reason, claim_id),
+    ).rowcount
+    if not changed:
+        raise HTTPException(409, f"Claim {claim_id} is not in progress")
+
+
+def find_run(db: sqlite3.Connection, run_id: int) -> Run:
+    """Return one run with its to-do list, or raise a 404."""
+    row = db.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+    if row is None:
+        raise HTTPException(404, f"Run {run_id} not found")
+    todos = db.execute(
+        "SELECT content, status FROM todos WHERE run_id = ? ORDER BY position",
+        (run_id,),
+    ).fetchall()
+    return Run(**dict(row), todos=[Todo(**dict(todo)) for todo in todos])
+
+
+def sections(document: str, text: str) -> list[Section]:
+    """Split a document into its numbered sections, such as "## 9. Repeat claims"."""
+    parts = re.split(r"^## (\d+)\. (.+)$", text, flags=re.MULTILINE)
+    return [
+        Section(document=document, number=int(number), title=title, text=body.strip())
+        for number, title, body in zip(
+            parts[1::3], parts[2::3], parts[3::3], strict=True
+        )
+    ]
+
+
+def all_sections(db: sqlite3.Connection) -> list[Section]:
+    """Every section of the policy wording, then of the claims manual."""
+    settings = db.execute("SELECT * FROM settings").fetchone()
+    return [
+        section
+        for document, column in DOCUMENTS.items()
+        for section in sections(document, settings[column])
+    ]
 
 
 @app.get("/api/health", operation_id="health")
@@ -210,6 +273,14 @@ def return_claim(claim_id: str, db: Database) -> Claim:
     find_claim(db, claim_id)
     move(db, claim_id, "in_progress", "waiting", "is not in progress")
     db.execute("UPDATE claims SET thread_id = NULL WHERE claim_id = ?", (claim_id,))
+    return to_claim(find_claim(db, claim_id))
+
+
+@app.post("/api/claims/{claim_id}/fail", operation_id="fail_claim")
+def fail_claim(claim_id: str, request: FailRequest, db: Database) -> Claim:
+    """Count a failure on a claim in progress; a second leaves it for a handler."""
+    find_claim(db, claim_id)
+    fail(db, claim_id, request.reason)
     return to_claim(find_claim(db, claim_id))
 
 
@@ -292,3 +363,74 @@ def sign_off_claim(claim_id: str, request: SignOffRequest, db: Database) -> Clai
     move(db, claim_id, "waiting_for_sign_off", "decided", "is not waiting for sign-off")
     pay(db, claim_id, claim["payout"], handler.name)
     return to_claim(find_claim(db, claim_id))
+
+
+@app.post("/api/runs", operation_id="start_run")
+def start_run(request: StartRunRequest, db: Database) -> Run:
+    """Start a run, first recovering any run that stopped partway and its claims."""
+    db.execute("UPDATE runs SET status = 'stopped' WHERE status = 'running'")
+    stuck = db.execute(
+        "SELECT claim_id FROM claims WHERE status = 'in_progress' ORDER BY claim_id"
+    ).fetchall()
+    for row in stuck:
+        fail(db, row["claim_id"], STOPPED_PARTWAY)
+    row = db.execute(
+        "INSERT INTO runs (started_at, cap, model, status)"
+        " VALUES (?, ?, ?, 'running') RETURNING run_id",
+        (now(), request.cap, request.model),
+    ).fetchone()
+    return find_run(db, row["run_id"])
+
+
+@app.get("/api/runs/latest", operation_id="get_latest_run")
+def get_latest_run(db: Database) -> Run:
+    """Get the latest run, with its to-do list."""
+    row = db.execute("SELECT MAX(run_id) FROM runs").fetchone()
+    if row[0] is None:
+        raise HTTPException(404, "No run yet")
+    return find_run(db, row[0])
+
+
+@app.post("/api/runs/{run_id}/todos", operation_id="write_todos")
+def write_todos(run_id: int, request: TodosRequest, db: Database) -> Run:
+    """Replace a running run's to-do list with a new one, in order."""
+    if find_run(db, run_id).status != "running":
+        raise HTTPException(409, f"Run {run_id} is not running")
+    db.execute("DELETE FROM todos WHERE run_id = ?", (run_id,))
+    db.executemany(
+        "INSERT INTO todos VALUES (?, ?, ?, ?)",
+        [
+            (run_id, position, todo.content, todo.status)
+            for position, todo in enumerate(request.todos)
+        ],
+    )
+    return find_run(db, run_id)
+
+
+@app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
+def finish_run(run_id: int, request: FinishRunRequest, db: Database) -> Run:
+    """Finish a running run with a short summary for the handlers."""
+    find_run(db, run_id)
+    changed = db.execute(
+        "UPDATE runs SET status = 'finished', summary = ?, finished_at = ?"
+        " WHERE run_id = ? AND status = 'running'",
+        (request.summary, now(), run_id),
+    ).rowcount
+    if not changed:
+        raise HTTPException(409, f"Run {run_id} is not running")
+    return find_run(db, run_id)
+
+
+@app.get("/api/sections", operation_id="list_sections")
+def list_sections(db: Database) -> list[SectionRef]:
+    """List the sections of the policy wording and the claims manual."""
+    return [SectionRef(**s.model_dump()) for s in all_sections(db)]
+
+
+@app.get("/api/sections/{document}/{number}", operation_id="read_section")
+def read_section(document: str, number: int, db: Database) -> Section:
+    """Read one section of the policy wording or the claims manual."""
+    for section in all_sections(db):
+        if (section.document, section.number) == (document, number):
+            return section
+    raise HTTPException(404, f"Section {number} of the {document} not found")

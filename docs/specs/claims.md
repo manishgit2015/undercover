@@ -1,12 +1,12 @@
 # Claims: lifecycle, payment and sign-off
 
-Part of the product specification. `docs/SPEC.md` summarizes the product, explains the IDs and the labels, and indexes every area file. This file covers the claim's states and the backend's rules for deciding, paying, signing off and returning a claim.
+Part of the product specification. `docs/SPEC.md` summarizes the product, explains the IDs and the labels, and indexes every area file. This file covers the claim's states and the backend's rules for deciding, paying, signing off, failing and returning a claim.
 
 ## Claim lifecycle (FR-LC)
 
 | ID | Requirement | Acceptance criterion |
 | --- | --- | --- |
-| FR-LC-01 | A claim must be in exactly one of four states: `waiting`, `in_progress`, `waiting_for_sign_off` or `decided` | The API never returns any other value |
+| FR-LC-01 | A claim must be in exactly one of five states: `waiting`, `in_progress`, `waiting_for_sign_off`, `decided` or `left_for_handler` | The API never returns any other value |
 | FR-LC-02 | The only allowed moves are the ones in Claim states below. Any other request must be refused with 409 and leave the claim unchanged | VC-10 tries every disallowed move |
 | FR-LC-03 | Starting a claim must need a non-empty thread id, must work only on a `waiting` claim, and must record the thread id | A second start gets 409 |
 | FR-LC-04 | A claim must get exactly one decision, recorded only while it is `in_progress` | A second decision gets 409, and the first one stands |
@@ -14,6 +14,9 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 | FR-LC-06 | An approval whose payout is over the limit must move the claim to `waiting_for_sign_off`. Every other decision must move it to `decided` | $1,000.00 moves to `decided` and $1,000.01 is held, under the seeded limit |
 | FR-LC-07 | A referral must count as decided. **[OPEN] Q-06**: no handler workflow for a referred claim is defined | A referral shows as "Decided" with the decision "Refer" |
 | FR-LC-08 | An operator must be able to return a claim stuck `in_progress` to `waiting` with `return_claim`, without reseeding. The claim keeps its steps, and its thread id is cleared, so a late step from the old run is refused | Only an `in_progress` claim returns. Every other state gets 409 (VC-28) |
+| FR-LC-10 | A claim in progress that fails must be failed with `fail_claim`, which takes the reason. The claim's failure count rises by one, the reason is kept as its last failure, its steps are kept, and its thread id is cleared, so a late step from the failed attempt is refused. It goes back to `waiting`, or to `left_for_handler` on its second failure. Only an `in_progress` claim can fail | VC-29 |
+| FR-LC-11 | A claim `left_for_handler` must refuse every operation that changes it, and stays left until a reseed. A handler deals with it outside the product. There's no way yet to send it back to the queue | VC-10 |
+| FR-LC-12 | Starting a run (`start_run`) must first fail every claim in progress with the reason "The run working it stopped partway", which counts one failure | VC-62 |
 | FR-LC-09 | Each state change must be a single conditional update of the claim's state. When two requests change the same claim at once, exactly one succeeds and the other gets 409, never a 500 or a second change | VC-19 forces each interleaving |
 
 ## Payment and sign-off (FR-PAY)
@@ -36,10 +39,12 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 | `in_progress` | `record_decision`: decline, refer, or approve at or under the limit | `decided` | Agent |
 | `in_progress` | `record_decision`: approve over the limit | `waiting_for_sign_off` | Agent |
 | `in_progress` | `return_claim` | `waiting`, keeping its steps | Operator |
+| `in_progress` | `fail_claim`, or `start_run` of a later run, on a first failure | `waiting`, keeping its steps, with one failure | Agent's harness |
+| `in_progress` | `fail_claim`, or `start_run` of a later run, on a second failure | `left_for_handler`, keeping its steps | Agent's harness |
 | `waiting_for_sign_off` | `sign_off_claim` by an allowed handler | `decided` (and paid) | Handler |
 | `decided` (approved, unpaid) | `pay_claim` with the payout | `decided` (and paid) | Agent |
 
-No other move exists. A `decided` claim stays decided until a reseed.
+No other move exists. A `decided` claim stays decided, and a `left_for_handler` claim stays left, until a reseed.
 
 ## Workflows
 
@@ -56,8 +61,10 @@ No other move exists. A `decided` claim stays decided until a reseed.
 | EC-05 | The agent calls `record_decision` twice | The second call gets 409, and the first decision stands |
 | EC-07 | The agent approves with a payout above the amount claimed or above the plan's maximum | **[GAP]** Recorded as is. The system doesn't check it (Q-07). Only the $1,000 hold and scoring catch it |
 | EC-08 | The agent cites a section that doesn't exist in the wording | Recorded as is, and reported by scoring (FR-EVAL-07). **[OPEN] Q-08**: whether to refuse it |
-| EC-09 | Two requests change the same claim at once: two starts, decisions, payments or sign-offs | Exactly one succeeds and the other gets 409 (FR-LC-09) |
+| EC-09 | Two requests change the same claim at once: two starts, decisions, payments, sign-offs or failures | Exactly one succeeds and the other gets 409 (FR-LC-09) |
 | EC-10 | Someone signs off a claim that isn't held | 409 |
+| EC-19 | A claim fails for the first time | It goes back to `waiting` with one failure and the reason, and can be started again (FR-LC-10) |
+| EC-20 | A claim fails for the second time | It's left for a handler, and every change to it is refused (FR-LC-10, FR-LC-11) |
 
 ## Verification cases
 
@@ -72,5 +79,7 @@ No other move exists. A `decided` claim stays decided until a reseed.
 | VC-16 | FR-PAY-04 | A wrong amount gets 422 | `test_payment_must_match_the_payout`, `test_a_payment_must_be_above_zero` |
 | VC-17 | `specs/api.md`, Operations | The refusal order for `pay_claim` | `test_payment_refusals_come_in_order` |
 | VC-18 | FR-PAY-05 | Sign-off pays, records the handler and decides | `test_sign_off`, `test_sign_off_needs_a_claim_waiting_for_it`, `test_sign_off_needs_a_handler_who_can_approve` |
-| VC-19 | FR-LC-09, EC-09 | Two requests at once: one succeeds, one gets 409 | `test_two_starts_at_once`, `test_two_decisions_at_once`, `test_two_payments_at_once`, `test_two_sign_offs_at_once` |
+| VC-19 | FR-LC-09, EC-09 | Two requests at once: one succeeds, one gets 409 | `test_two_starts_at_once`, `test_two_decisions_at_once`, `test_two_payments_at_once`, `test_two_sign_offs_at_once`, `test_two_failures_at_once` |
+| VC-29 | FR-LC-10, FR-LC-11, EC-19, EC-20 | A first failure returns the claim with its steps and refuses a late step. A second leaves it for a handler. A failure needs a reason and a known claim | `test_a_failed_claim_goes_back_to_the_queue_with_its_steps`, `test_a_claim_that_fails_twice_is_left_for_a_handler`, `test_a_failure_needs_a_reason_and_a_known_claim`, `test_every_move_not_allowed_is_refused` |
+| VC-62 | FR-LC-12 | A new run fails a claim left in progress by a run that stopped | `test_a_new_run_recovers_the_one_that_stopped` |
 | VC-28 | FR-LC-08, F-03 | Only an in-progress claim returns, with its steps | `test_a_stuck_claim_returns_to_the_queue_with_its_steps`, `test_every_move_not_allowed_is_refused` |

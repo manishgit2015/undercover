@@ -32,7 +32,8 @@ def injected(database):
             )
         for claim in load("claims.json"):
             db.execute(
-                "INSERT INTO claims VALUES (?, ?, ?, 'waiting', NULL)",
+                "INSERT INTO claims (claim_id, customer_id, record, status)"
+                " VALUES (?, ?, ?, 'waiting')",
                 (claim["claim_id"], claim["customer_id"], json.dumps(claim)),
             )
     return load("claims.json")[0]

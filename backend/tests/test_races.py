@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import main
-from backend.tests.test_workflow import approved, held, pay, sign_off, start
+from backend.tests.test_workflow import approved, fail, held, pay, sign_off, start
 
 
 @pytest.fixture
@@ -77,3 +77,16 @@ def test_two_sign_offs_at_once(client, race, late):
     assert response.status_code == 409
     payment = client.get("/api/claims/CLM-1002").json()["payment"]
     assert payment["signed_off_by"] == "Dana Whitfield"
+
+
+def test_two_failures_at_once(client, race, late):
+    start(client, "CLM-1001")
+    won = race(lambda other: fail(other, "CLM-1001", "First"))
+    assert fail(late, "CLM-1001", "Second").status_code == 409
+    assert won[0].status_code == 200
+    claim = client.get("/api/claims/CLM-1001").json()
+    assert (claim["status"], claim["failures"], claim["failure"]) == (
+        "waiting",
+        1,
+        "First",
+    )
