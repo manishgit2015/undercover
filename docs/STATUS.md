@@ -1,6 +1,6 @@
 # Status
 
-The pilot is built and described in `docs/SPEC.md`. The current change, `manish-harness`, is being built from `docs/changes/manish-harness/plan.md`: phases 1 to 5 are done, so the agent is a queue agent that hands each claim to a fresh claim agent, with a to-do list, a cap, retries and a check for missed claims, the dashboard shows the run and what the agent read, and scoring counts every claim. The live runs follow in phase 6. The pilot's held-out run still waits for the engineer's clarification of SEC-03.
+The pilot is built and described in `docs/SPEC.md`. The current change, `manish-harness`, is being built from `docs/changes/manish-harness/plan.md`: phases 1 to 5 are done, so the agent is a queue agent that hands each claim to a fresh claim agent, with a to-do list, a cap, retries and a check for missed claims, the dashboard shows the run and what the agent read, and scoring counts every claim. Phase 6's live runs wait for a working OpenRouter key: on December 10, 2026 the first trial, `uv run -m agent --cap 5`, stopped after 10 seconds because OpenRouter refused the key in `.env` as expired (401). The run finished with "The run stopped:" and the reason, as F-11 describes, and every claim stayed waiting. The pilot's live run of December 8, 2026 below is still the last completed one. The pilot's held-out run still waits for the engineer's clarification of SEC-03.
 
 ## Running it
 
