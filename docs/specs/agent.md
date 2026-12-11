@@ -28,7 +28,7 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 | FR-AGT-20 | After the queue agent ends, our code must check for missed claims: claims the run started that are back in the queue, and waiting claims enough to fill the places left under the cap. If there are any, the queue agent is sent their ids and asked to work them, at most twice. A claim still missed after that is named in the run's summary, "Missed: CLM-1004 still waiting when the run finished.", and on the console | VC-37 |
 | FR-AGT-21 | The queue agent must stop after 20 model calls plus 5 for each place under the cap, counted across the whole run including the reminders. If it stops, or fails in any other way, the run finishes with the summary "The run stopped:" and the reason | VC-38 |
 | FR-AGT-22 | A run must finish with `finish_run`, its summary being the queue agent's final message, with any missed claims added | VC-24, VC-37, VC-38 |
-| FR-AGT-23 | The command must take no argument, one claim id, or `--cap N` with N a whole number of at least 1. Anything else prints the usage and exits with status 2 | VC-24 |
+| FR-AGT-23 | The command must take no argument, one claim id, or `--cap N` with N a whole number of at least 1. Anything else prints the usage and exits with status 2. It prints in UTF-8, so redirected output on Windows can hold any character a claim or a summary contains | VC-24 |
 
 "Queue order" means ascending claim id. **[ASSUMPTION]**: claim ids are issued in the order claims arrive, so id order is arrival order. That holds for the seed data (Q-04).
 
@@ -63,7 +63,7 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 | VC-21 | FR-AGT-04 | Tool names equal operation ids | `test_tools_are_named_after_backend_operations` |
 | VC-22 | FR-AGT-05 | Steps are recorded during the run, in order | `test_run_approves_and_pays_within_the_limit` |
 | VC-23 | FR-AGT-07 | A held payment is refused and tried only once | `test_payment_over_the_limit_is_refused`, `test_a_held_payment_is_tried_once` |
-| VC-24 | FR-AGT-08, FR-AGT-18, FR-AGT-22, FR-AGT-23 | A run works the queue, stores the to-do list in full, finishes with the queue agent's summary and prints each line. With nothing waiting no run starts. The command parses a claim id and `--cap N`, and refuses a bad cap | `test_a_run_works_the_queue_and_keeps_its_list`, `test_nothing_waiting_starts_no_run`, `test_command_line`, `test_command_line_refuses_a_bad_cap` |
+| VC-24 | FR-AGT-08, FR-AGT-18, FR-AGT-22, FR-AGT-23 | A run works the queue, stores the to-do list in full, finishes with the queue agent's summary and prints each line. With nothing waiting no run starts. The command parses a claim id and `--cap N`, and refuses a bad cap | `test_a_run_works_the_queue_and_keeps_its_list`, `test_nothing_waiting_starts_no_run`, `test_command_line`, `test_command_line_refuses_a_bad_cap`, `test_the_command_prints_any_character_when_redirected` |
 | VC-25 | FR-AGT-08, F-02 | A claim whose agent raises fails, and the run goes on to the next claim and finishes | `test_a_failed_claim_doesnt_stop_the_run` |
 | VC-26 | FR-AGT-09 | Default model, its reasoning effort and timeout, and `MODEL_NAME` | `test_model_name` |
 | VC-33 | FR-AGT-05, FR-AGT-10 | The agent lists the sections, reads one, and the claim's steps show a `read` step for it. A section that doesn't exist is refused | `test_the_agent_looks_up_the_sections_it_needs` |
