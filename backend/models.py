@@ -45,10 +45,16 @@ class Decision(BaseModel):
     decided_at: str
 
 
+class SignOff(BaseModel):
+    signed_off_by: str
+    signed_off_at: str
+
+
 class Payment(BaseModel):
     amount: float
     paid_at: str
     signed_off_by: str | None
+    signed_off_at: str | None
 
 
 class ClaimSummary(BaseModel):
@@ -87,6 +93,7 @@ class Claim(ClaimRecord):
     failures: int
     failure: str | None
     decision: Decision | None
+    sign_off: SignOff | None
     payment: Payment | None
 
 

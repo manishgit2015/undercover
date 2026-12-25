@@ -91,8 +91,8 @@ def test_two_sign_offs_at_once(client, race, late):
     response = sign_off(late, "CLM-1002", "HND-02")
     assert won[0].status_code == 200
     assert response.status_code == 409
-    payment = client.get("/api/claims/CLM-1002").json()["payment"]
-    assert payment["signed_off_by"] == "Dana Whitfield"
+    claim = client.get("/api/claims/CLM-1002").json()
+    assert claim["sign_off"]["signed_off_by"] == "Dana Whitfield"
 
 
 def test_two_failures_at_once(client, race, late):

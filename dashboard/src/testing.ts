@@ -57,6 +57,7 @@ export const claim: Claim = {
   failures: 0,
   failure: null,
   decision: null,
+  sign_off: null,
   payment: null,
 };
 

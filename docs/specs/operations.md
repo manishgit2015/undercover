@@ -16,6 +16,7 @@ The runbook in `STATUS.md` tells the operator what to do for F-01 to F-05.
 | F-11 | The queue agent loops, or its model fails | The run's summary starts "The run stopped:" | The run finishes. Each claim it handed out is already decided or failed | Read the summary, then start another run for the claims still waiting |
 | F-12 | The queue agent misses claims it should have worked | The summary and the console say "Missed:" and name them | It's reminded twice first (FR-AGT-20) | Start another run for them |
 | F-13 | A claim fails twice | "Left for a handler" on the queue, with the failure on the claim page | It isn't worked again | A handler decides it outside the product |
+| F-14 | The agent's service is down when a handler signs off | The claim page keeps saying "The agent is paying the claim.", and the backend logs a warning | The sign-off stands and nothing is paid (FR-PAY-08) | Start the service with `npm run dev`. It pays the claim when it starts, and so does the next run |
 | F-06 | A refused tool call (403, 409, 422) | The tool result says "Refused with status ..." | The model reads the reason and carries on. The claim agent's model can't pay (FR-AGT-07) | None needed |
 | F-07 | Two requests change the same claim at once | One gets 409, or the claim as it stands when it asked for the same thing | Exactly one change happens (FR-LC-09) | None needed |
 | F-08 | The SQLite file or the `undercover` schema is deleted while the backend runs | Requests fail with 500 | No silent re-creation mid-run | Restart the backend, which reseeds |
@@ -30,7 +31,7 @@ There's no log aggregation or metrics system, and none is required for a local p
 | ID | Requirement | Status |
 | --- | --- | --- |
 | OBS-01 | Every agent action on a claim must be recorded as a step with its kind, content and time, under the run's thread id | Built |
-| OBS-02 | Every decision and payment must record when it happened, and every sign-off who did it | Built. `signed_off_by` holds the handler's name. **[PROPOSED]**: store the handler id as well, since names can change (Q-15) |
+| OBS-02 | Every decision and payment must record when it happened, and every sign-off who did it and when | Built. `signed_off_by` holds the handler's name and `signed_off_at` the time. **[PROPOSED]**: store the handler id as well, since names can change (Q-15) |
 | OBS-03 | A run must print one line per claim as it's worked, then the summary, and store its cap, model, to-do list and summary (FR-AGT-08, FR-AGT-22) | Built |
 | OBS-07 | The agent's work on each claim must be traced in Langfuse when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set, and never otherwise. All the work on a claim's thread goes in one session, named `<claim id>-<thread id>`, and each piece of work is a trace of its own. Traces are sent once the piece of work is done | Built (VC-65). The queue agent isn't traced |
 | OBS-04 | **[PROPOSED]** Each run should record its model, its time taken and its token use per claim, so NFR-PERF-01 and NFR-COST-01 can be measured | **[GAP]** Not built |
@@ -44,11 +45,11 @@ The product runs on a developer's machine. Nothing is deployed (OOS-06).
 | ID | Requirement |
 | --- | --- |
 | OPS-01 | `uv sync` and `npm install` install everything, including the pre-commit hook (`PROCESS.md`) |
-| OPS-02 | `npm run dev` starts the backend on 8000 and the dashboard on 5173. `uv run -m agent`, with `--cap N` for a short run, runs the queue against that backend |
+| OPS-02 | `npm run dev` starts the backend on 8000, the agent's service on 8002 and the dashboard on 5173. `uv run -m agent`, with `--cap N` for a short run, runs the queue against that backend |
 | OPS-03 | `npm run seed` resets the product on Supabase, and `uv run -m backend.seed` the SQLite file. It destroys every decision, payment and step, so it's an operator action, never automatic |
-| OPS-04 | `.env` holds `OPENROUTER_API_KEY`, and optionally `DATABASE_URL` for Supabase, `MODEL_NAME` and Langfuse's keys. It isn't in git. `npm run dev` and `npm run seed` pass it to the backend, which loads nothing itself. `uv run -m agent` loads it when it starts, and importing the agent's modules never does, so the tests can't reach a real service |
+| OPS-04 | `.env` holds `OPENROUTER_API_KEY`, and optionally `DATABASE_URL` for Supabase, `MODEL_NAME` and Langfuse's keys. It isn't in git. `npm run dev` and `npm run seed` pass it to the backend and the agent's service, which load nothing themselves. `uv run -m agent` loads it when it starts, and importing the agent's modules never does, so the tests can't reach a real service |
 | OPS-05 | `STATUS.md` must list every command and be kept current with each change |
-| OPS-06 | `STATUS.md` must have a runbook for F-01 to F-05 and F-11 to F-13: what the operator sees and what to do |
+| OPS-06 | `STATUS.md` must have a runbook for F-01 to F-05 and F-11 to F-15: what the operator sees and what to do |
 | OPS-07 | **[PROPOSED]** Before a live queue run: reseed, confirm the backend is healthy (`GET /api/health`), confirm credit with the model provider, try a short run with `--cap 5` first, and keep the run's console output |
 
 ## Verification cases

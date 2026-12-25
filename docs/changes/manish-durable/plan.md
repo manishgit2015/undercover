@@ -178,16 +178,16 @@ The tests use an in-memory checkpointer. They stop the agent with an exception t
 
 On the claim page, a claim signed off but not yet paid says "Signed off by Dana Whitfield at 3:04 PM. The agent is paying the claim." Once it's paid, it shows the payment with the handler and the time.
 
-- [ ] A held claim pauses. After a sign-off it resumes, pays once and is `decided`, with no model call after the sign-off
-- [ ] The payment holds the handler's name and the time of the sign-off, not of the payment
-- [ ] Before the sign-off, every payment is refused with 403, whatever the graph or a direct request does
-- [ ] A sign-off that arrives before the graph reaches its pause still ends in one payment
-- [ ] With the agent's service down, the sign-off returns 200, the claim shows as in progress, and the next run or the service's next start pays it
-- [ ] The service ignores a claim that isn't signed off, and calling it twice for one claim pays once
-- [ ] The end-to-end tests use a stand-in on port 8003, and check that a sign-off with the mouse and one with the keyboard each reach it
-- [ ] `npm run dev` starts all three on Windows, listening on localhost only, and stops them together
-- [ ] The claim page looks right in light and dark mode at each stage: held, signed off, and paid
-- [ ] Specification: `claims.md` (states and FR-PAY-05), `dashboard.md`, `api.md`, `agent.md`, `security.md`, `operations.md` (F-14, the agent's service is down), `architecture.md`, `REVIEW.md`, `TECH_STACK.md` and `PROCESS.md`
+- [x] A held claim pauses. After a sign-off it resumes, pays once and is `decided`, with no model call after the sign-off
+- [x] The payment holds the handler's name and the time of the sign-off, not of the payment
+- [x] Before the sign-off, every payment is refused with 403, whatever the graph or a direct request does
+- [x] A sign-off that arrives before the graph reaches its pause still ends in one payment
+- [x] With the agent's service down, the sign-off returns 200, the claim shows as in progress, and the next run or the service's next start pays it
+- [x] The service ignores a claim that isn't signed off, and calling it twice for one claim pays once
+- [x] The end-to-end tests use a stand-in on port 8003, and check that a sign-off with the mouse and one with the keyboard each reach it
+- [x] `npm run dev` starts all three on Windows, listening on localhost only, and stops them together
+- [x] The claim page looks right in light and dark mode at each stage: held, signed off, and paid
+- [x] Specification: `claims.md` (states and FR-PAY-05), `dashboard.md`, `api.md`, `agent.md`, `security.md`, `operations.md` (F-14, the agent's service is down), `architecture.md`, `REVIEW.md`, `TECH_STACK.md` and `PROCESS.md`
 
 ### Phase 6: live runs
 

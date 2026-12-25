@@ -7,9 +7,9 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 | ID | Requirement | Acceptance criterion |
 | --- | --- | --- |
 | FR-UI-01 | The queue page (`/`) must show a count of claims in each of the five states, a "Current run" panel (FR-UI-09), and one line per claim: id, customer, type, summary, amount claimed, date submitted, state, decision and payout | VC-40 |
-| FR-UI-02 | The claim page (`/claims/:claimId`) must show the claim in full: the story, the items, every document, the policy, the customer's earlier claims, the decision with its section and reason, and the payment with who signed it off. A claim that has failed must show how many times and the last reason, and a claim left for a handler must say so where the decision would be | VC-41, VC-48 |
+| FR-UI-02 | The claim page (`/claims/:claimId`) must show the claim in full: the story, the items, every document, the policy, the customer's earlier claims, the decision with its section and reason, and the payment with who signed it off and when. A claim that has failed must show how many times and the last reason, and a claim left for a handler must say so where the decision would be | VC-41, VC-48 |
 | FR-UI-03 | The claim page must show the agent's steps in order, adding new ones as the agent works. Tool results and the sections read may be folded. A `read` step is labeled "Read" with the section's document, number and title | VC-42, VC-47 |
-| FR-UI-04 | A claim `waiting_for_sign_off` must show a sign-off form that lists only the handlers allowed to approve over the limit. If the backend refuses, the form must show its reason | VC-45 |
+| FR-UI-04 | A claim `waiting_for_sign_off` must show a sign-off form that lists only the handlers allowed to approve over the limit. If the backend refuses, the form must show its reason. Once signed off and until it's paid, the claim must say who signed off, when, and that the agent is paying it | VC-45 |
 | FR-UI-05 | The instructions page (`/instructions`) must show what `get_instructions` returns, the queue agent's instructions and the claim agent's in two sections, and must offer no way to change them | VC-43 |
 | FR-UI-06 | The queue page, its run panel and the claim page must refresh from the backend every 2 seconds. A claim page must stop refreshing if the claim isn't found, and asks for the claim's steps only once the claim is found. The run panel keeps refreshing before the first run, so a new run appears without a reload | VC-44, VC-49 |
 | FR-UI-07 | An unknown claim must show "not found", an unknown page "Page not found", and a failed load an error message, never a blank screen | The App tests |
@@ -23,7 +23,7 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 
 **W-08: Watch a run.** A handler opens the queue while a run works. The run panel shows the queue agent's to-do list, and within one refresh each item's status changes as the agent works through it. When the run finishes, its summary appears, with any claims left for a handler or missed.
 
-**W-04: Sign off a held payout.** A handler opens a claim that is waiting for sign-off, sees the payout and the reason, picks their name and signs off, with the mouse or the keyboard. The claim shows as paid, signed off by that handler, and decided.
+**W-04: Sign off a held payout.** A handler opens a claim that is waiting for sign-off, sees the payout and the reason, picks their name and signs off, with the mouse or the keyboard. The claim says "Signed off by Dana Whitfield at 3:04:12 PM. The agent is paying the claim.", then, within a few seconds, shows as decided and paid, with the handler and the time of the sign-off.
 
 **W-05: Read the instructions.** A handler opens Instructions and reads what the agent is told: how to run the queue, and how to work a claim.
 

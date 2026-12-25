@@ -35,7 +35,7 @@ A change updates this file and the area files it affects to describe the product
 | Change | Folder | What it did |
 | --- | --- | --- |
 | `manish-mvp` | `docs/changes/manish-mvp/` | The claims pilot: the backend, the dashboard and the first agent, then the specification's gaps closed: concurrent requests, scoring, the turn limit, the tools bound to their claim, returning a stuck claim, and the runbook |
-| `manish-durable` | `docs/changes/manish-durable/` | Being built: the payout rules in the backend, with a payout tool for the claim agent, tracing in Langfuse, the records on Supabase, and a claim agent that carries on after a stop |
+| `manish-durable` | `docs/changes/manish-durable/` | Being built: the payout rules in the backend, with a payout tool for the claim agent, tracing in Langfuse, the records on Supabase, a claim agent that carries on after a stop, and a sign-off that the agent picks up to pay |
 | `manish-harness` | `docs/changes/manish-harness/` | Getting ready for harder claims: one run works the queue with a queue agent and a to-do list, a fresh claim agent for each claim, the claims manual and the wording looked up a section at a time, failed claims retried or left for a handler, a cap for trials, and DeepSeek V4.1 Flash as the default model |
 
 ---
@@ -54,7 +54,7 @@ The UnderCover Agent works the queue the way a handler does. One run works the w
 
 Problems are put right without anyone stepping in: a claim that fails before it's decided goes back in the queue and is tried again, and a claim that fails twice is left for a handler. A run can be capped at a few claims for a trial.
 
-Handlers watch the run's to-do list and the agent's work on each claim in a dashboard, including what it read, and sign off every payout over $1,000 before it's paid. The handlers' own decisions on the same claims are used to score the agent, which never sees them.
+Handlers watch the run's to-do list and the agent's work on each claim in a dashboard, including what it read, and sign off every payout over $1,000 before it's paid. The agent then pays it. The handlers' own decisions on the same claims are used to score the agent, which never sees them.
 
 ### 1.3 Business needs
 
@@ -87,6 +87,7 @@ Handlers watch the run's to-do list and the agent's work on each claim in a dash
 | BN-25 | UnderCover's records are on Supabase, in a schema of their own, and the checks need no Supabase |
 | BN-26 | Work survives a restart: a claim or a run that was stopped is finished by the next run, from where it was |
 | BN-27 | Nothing happens twice: a claim is decided once and paid once, whatever is repeated |
+| BN-28 | When a handler signs off, the agent picks the claim back up by itself and pays it, and the claim shows who signed off and when |
 
 These replace the `INT-` statements of earlier versions, with the same numbers.
 
@@ -147,6 +148,7 @@ Out of scope:
 | BN-25 | FR-DATA-02, FR-DATA-07 | VC-66, VC-67 |
 | BN-26 | FR-AGT-25 to FR-AGT-27, FR-LC-12 | VC-62, VC-69 to VC-71 |
 | BN-27 | FR-LC-04, FR-LC-09, FR-PAY-06 | VC-14, VC-19, VC-69, VC-72 |
+| BN-28 | FR-PAY-05, FR-PAY-08, FR-AGT-28, FR-UI-04 | VC-18, VC-45, VC-74, VC-75 |
 | OOS-02 to OOS-04 | FR-PAY-06 | VC-14 |
 
 The requirement and verification IDs are defined in the area files in section 2.
@@ -159,8 +161,8 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 
 | File | Area | What it covers | IDs |
 | --- | --- | --- | --- |
-| [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, working out a payout, deciding, paying, signing off, failing and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, EC-19, EC-20, VC-10 to VC-19, VC-28, VC-29, VC-62, VC-63, VC-72 |
-| [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The queue agent that runs the queue and keeps its to-do list, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures, retries and the cap, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21 to EC-25, VC-20 to VC-27, VC-33 to VC-38, VC-64, VC-69 to VC-71 |
+| [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, working out a payout, deciding, paying, signing off, failing and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, EC-19, EC-20, VC-10 to VC-19, VC-28, VC-29, VC-62, VC-63, VC-72, VC-75 |
+| [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The queue agent that runs the queue and keeps its to-do list, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures, retries and the cap, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21 to EC-25, VC-20 to VC-27, VC-33 to VC-38, VC-64, VC-69 to VC-71, VC-74 |
 | [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | The queue and the current run, a claim and what the agent read, sign-off and the instructions on screen | FR-UI, W-03 to W-05, W-08, VC-40 to VC-49 |
 | [`specs/scoring.md`](specs/scoring.md) | Scoring | Scoring against the handlers' decisions, and the held-out store | FR-EVAL, W-06, EC-16, VC-30 to VC-32 |
 | [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the store on Supabase or SQLite | FR-DATA, VC-01, VC-02, VC-66 to VC-68 |

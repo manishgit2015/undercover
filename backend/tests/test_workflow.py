@@ -1,7 +1,11 @@
 import sqlite3
 from contextlib import closing
 
+import httpx
 import pytest
+
+from backend import main
+from backend.main import tell_agent
 
 
 def start(client, claim_id):
@@ -226,17 +230,66 @@ def test_over_the_limit_waits_for_sign_off(client):
     assert client.get("/api/claims/CLM-1002").json()["payment"] is None
 
 
-def test_sign_off(client):
-    start(client, "CLM-1002")
-    decide(client, "CLM-1002", "approve", 1350.0)
+def test_sign_off(client, told):
+    held(client, "CLM-1002")
     assert sign_off(client, "CLM-1002", "HND-99").status_code == 404
     claim = sign_off(client, "CLM-1002", "HND-01").json()
+    assert (claim["status"], claim["payment"]) == ("in_progress", None)
+    assert claim["sign_off"]["signed_off_by"] == "Dana Whitfield"
+    assert claim["sign_off"]["signed_off_at"]
+    assert told == ["CLM-1002"]
+    assert sign_off(client, "CLM-1002", "HND-01").status_code == 409
+    assert [c["claim_id"] for c in client.get("/api/unfinished-claims").json()] == [
+        "CLM-1002"
+    ]
+
+
+def test_a_signed_off_claim_is_paid_with_the_time_of_its_sign_off(client, monkeypatch):
+    held(client, "CLM-1002")
+    monkeypatch.setattr(main, "now", lambda: "2026-12-25T10:00:00+00:00")
+    sign_off(client, "CLM-1002", "HND-01")
+    monkeypatch.setattr(main, "now", lambda: "2026-12-25T10:00:04+00:00")
+    assert pay(client, "CLM-1002", 1000.0).status_code == 422
+    claim = pay(client, "CLM-1002", 1350.0).json()
     assert claim["status"] == "decided"
-    assert claim["payment"]["amount"] == 1350.0
-    assert claim["payment"]["signed_off_by"] == "Dana Whitfield"
+    assert claim["payment"] == {
+        "amount": 1350.0,
+        "paid_at": "2026-12-25T10:00:04+00:00",
+        "signed_off_by": "Dana Whitfield",
+        "signed_off_at": "2026-12-25T10:00:00+00:00",
+    }
     assert pay(client, "CLM-1002", 1350.0).json() == claim
     assert pay(client, "CLM-1002", 1000.0).status_code == 409
-    assert sign_off(client, "CLM-1002", "HND-01").status_code == 409
+
+
+def test_the_agent_is_told_at_the_address_in_the_settings(monkeypatch):
+    called = []
+
+    def post(url, timeout):
+        called.append((url, timeout))
+        return httpx.Response(202, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(main.httpx, "post", post)
+    tell_agent("CLM-1002")
+    monkeypatch.setenv("UNDERCOVER_AGENT", "http://127.0.0.1:9000")
+    tell_agent("CLM-1002")
+    assert called == [
+        ("http://127.0.0.1:8002/claims/CLM-1002/resume", 5),
+        ("http://127.0.0.1:9000/claims/CLM-1002/resume", 5),
+    ]
+
+
+def test_a_sign_off_stands_when_the_agent_is_down(client, monkeypatch, caplog):
+    def post(url, timeout):
+        raise httpx.ConnectError("Connection refused")
+
+    monkeypatch.setattr(main.httpx, "post", post)
+    monkeypatch.setattr(main, "tell_agent", tell_agent)
+    held(client, "CLM-1002")
+    assert sign_off(client, "CLM-1002", "HND-01").status_code == 200
+    claim = client.get("/api/claims/CLM-1002").json()
+    assert (claim["status"], claim["payment"]) == ("in_progress", None)
+    assert "CLM-1002 is signed off: Connection refused" in caplog.text
 
 
 def test_a_repeated_payment_changes_nothing(client):
@@ -348,10 +401,16 @@ def declined(client, claim_id):
     decide(client, claim_id, "decline", 0)
 
 
+def signed_off(client, claim_id):
+    held(client, claim_id)
+    sign_off(client, claim_id, "HND-01")
+
+
 STATES = {
     "waiting": lambda client, claim_id: None,
     "in_progress": start,
     "waiting_for_sign_off": held,
+    "signed_off": signed_off,
     "approved_and_unpaid": approved,
     "paid": paid,
     "declined": declined,
@@ -378,6 +437,8 @@ ALLOWED = {
 
 # Asking for what's already done changes nothing and isn't refused.
 REPEATS = {("paid", "pay"), ("declined", "decide")}
+# A held payout refuses every payment, and a signed-off one any other amount.
+PAYMENT_REFUSALS = {("waiting_for_sign_off", "pay"): 403, ("signed_off", "pay"): 422}
 
 
 @pytest.mark.parametrize(("state", "operation"), sorted(REPEATS))
@@ -396,8 +457,7 @@ def test_every_move_not_allowed_is_refused(client, state, operation):
     STATES[state](client, "CLM-1001")
     before = client.get("/api/claims/CLM-1001").json()
     response = OPERATIONS[operation](client, "CLM-1001")
-    held_payment = (state, operation) == ("waiting_for_sign_off", "pay")
-    assert response.status_code == (403 if held_payment else 409)
+    assert response.status_code == PAYMENT_REFUSALS.get((state, operation), 409)
     assert client.get("/api/claims/CLM-1001").json() == before
 
 

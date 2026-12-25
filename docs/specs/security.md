@@ -11,7 +11,7 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 | ID | Requirement | Verification |
 | --- | --- | --- |
 | SEC-01 | The payment hold must be enforced by the backend, not by the agent, the instructions or the dashboard. No request, from any client with any amount, may pay a claim waiting for sign-off | VC-50 |
-| SEC-02 | The only path from held to paid must be `sign_off_claim` by a handler allowed to approve over the limit | VC-51 |
+| SEC-02 | The only path from held to paid must start with `sign_off_claim` by a handler allowed to approve over the limit. Telling the agent's service to resume a claim must never pay one that isn't signed off | VC-51, VC-74 |
 | SEC-03 | Nothing in `data/evals/` may be read by the backend, the agent or the dashboard, or appear in any API response or model prompt. Only `scoring/` reads it. **[OPEN] Q-17**: whether the held-out claims may be served to the agent from the separate scoring store, with their decisions never loaded | VC-53 |
 | SEC-04 | The agent's context must contain only its instructions and the results of its own tool calls, including the sections of the wording and the manual it read | VC-54 |
 | SEC-05 | The agent must only be able to read, decide and pay the claim it started. This is enforced in the agent, by binding its tools to the claim (ADR-07 (a)). The backend still accepts any client's request for any claim | VC-52 |
@@ -21,7 +21,7 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 | SEC-09 | Every key must come from `.env` or the environment, never from code, a log, a step, a trace or an API response | VC-57 |
 | SEC-10 | Every request field must be validated by type and constraint (`specs/api.md`, Operations). A malformed request must get 422 and change nothing | `test_invalid_decisions`, `test_step_kind_must_be_known`, `test_a_payment_must_be_above_zero` |
 | SEC-13 | The agent must use the database only to save its own progress, and never read or write UnderCover's records there. It holds the same password as the backend, so this is enforced by a test, not by the database. **[PROPOSED]**: a database user of its own before the move to the cloud | VC-73 |
-| SEC-11 | The backend and dashboard must listen on localhost only | VC-58 |
+| SEC-11 | The backend, the agent's service and the dashboard must listen on localhost only | VC-58 |
 
 ## Negative security cases
 

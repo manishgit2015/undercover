@@ -1,4 +1,9 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import {
+  type APIRequestContext,
+  type Page,
+  expect,
+  test,
+} from "@playwright/test";
 
 // These tests stand in for the agent by calling the API through the
 // dashboard's proxy, and watch the claim page update without a reload.
@@ -6,6 +11,21 @@ import { type APIRequestContext, expect, test } from "@playwright/test";
 async function send(request: APIRequestContext, path: string, data: object) {
   const response = await request.post(path, { data });
   expect(response.ok()).toBe(true);
+}
+
+// Only the agent's stand-in pays, so a payment shows that the sign-off reached it.
+async function expectPaidBySignOff(page: Page, amount: string) {
+  const heading = page.locator(".claim-heading");
+  await expect(heading.getByText("In progress")).toBeVisible();
+  await expect(
+    page.getByText(
+      /^Signed off by Dana Whitfield at .+ is paying the claim\.$/,
+    ),
+  ).toBeVisible();
+  await expect(heading.getByText("Decided")).toBeVisible({ timeout: 10_000 });
+  await expect(
+    page.getByText(`Paid ${amount}, signed off by Dana Whitfield at`),
+  ).toBeVisible();
 }
 
 test("the claim page shows the agent at work", async ({ page, request }) => {
@@ -76,12 +96,7 @@ test("a handler signs off a payout over the limit", async ({
     label: "Dana Whitfield",
   });
   await page.getByRole("button", { name: "Sign off" }).click();
-  await expect(
-    page.locator(".claim-heading").getByText("Decided"),
-  ).toBeVisible();
-  await expect(
-    page.getByText("Paid $1,350.00, signed off by Dana Whitfield"),
-  ).toBeVisible();
+  await expectPaidBySignOff(page, "$1,350.00");
 });
 
 test("a handler signs off with the keyboard alone", async ({
@@ -108,9 +123,7 @@ test("a handler signs off with the keyboard alone", async ({
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Sign off" })).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(
-    page.getByText("Paid $1,200.00, signed off by Dana Whitfield"),
-  ).toBeVisible();
+  await expectPaidBySignOff(page, "$1,200.00");
 });
 
 test("the claim page lists the sections the agent read", async ({
@@ -145,8 +158,6 @@ test("the claim page lists the sections the agent read", async ({
   });
 });
 
-// Starting a run fails any claim left in progress, so this runs last, after
-// every claim the tests above started is decided.
 test("the queue page follows a run and its to-do list", async ({
   page,
   request,

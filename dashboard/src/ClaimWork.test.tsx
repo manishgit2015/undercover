@@ -10,6 +10,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import type { Claim, Decision, Handler, Step } from "./api";
+import { time } from "./format";
 import { Refusal, claim, history, policy, stubApi } from "./testing";
 
 afterEach(() => {
@@ -174,7 +175,12 @@ const approved: Claim = {
   status: "decided",
   thread_id: "t-1",
   decision: approval,
-  payment: { amount: 420, paid_at: decidedAt, signed_off_by: null },
+  payment: {
+    amount: 420,
+    paid_at: decidedAt,
+    signed_off_by: null,
+    signed_off_at: null,
+  },
 };
 
 const held: Claim = {
@@ -270,24 +276,37 @@ it("lets a handler sign off a held payment", async () => {
   expect(await within(select).findByText("Dana Whitfield")).toBeDefined();
   expect(within(select).queryByText("Sam Trainee")).toBeNull();
 
+  const signOff = {
+    signed_off_by: "Dana Whitfield",
+    signed_off_at: "2026-12-10T14:05:00+00:00",
+  };
   const signedOff: Claim = {
     ...held,
-    status: "decided",
-    payment: {
-      amount: 1350,
-      paid_at: decidedAt,
-      signed_off_by: "Dana Whitfield",
-    },
+    status: "in_progress",
+    sign_off: signOff,
   };
   routes["POST /api/claims/CLM-1002/sign-off"] = signedOff;
   fireEvent.change(select, { target: { value: "HND-01" } });
   routes["GET /api/claims/CLM-1002"] = signedOff;
   fireEvent.click(button);
 
-  const payment = await panel.findByText(/signed off by Dana Whitfield/);
-  expect(payment.textContent).toBe(
-    "Paid $1,350.00, signed off by Dana Whitfield",
+  const at = time(signOff.signed_off_at);
+  const paying = await panel.findByText(/^Signed off by/);
+  expect(paying.textContent).toBe(
+    `Signed off by Dana Whitfield at ${at}. The agent is paying the claim.`,
   );
+  expect(panel.queryByRole("button")).toBeNull();
+
+  routes["GET /api/claims/CLM-1002"] = {
+    ...signedOff,
+    status: "decided",
+    payment: { amount: 1350, paid_at: decidedAt, ...signOff },
+  };
+  const payment = await panel.findByText(/^Paid/, {}, { timeout: 3000 });
+  expect(payment.textContent).toBe(
+    `Paid $1,350.00, signed off by Dana Whitfield at ${at}`,
+  );
+  expect(panel.queryByText(/The agent is paying/)).toBeNull();
   const [, init] = fetchMock.mock.calls.find(
     ([path, request]) =>
       path === "/api/claims/CLM-1002/sign-off" && request?.method === "POST",

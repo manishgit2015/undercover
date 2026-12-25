@@ -30,7 +30,7 @@ All paths start with `/api`. There are 23 operations.
 | `calculate_payout` | POST `/claims/{claim_id}/payout` | `{"benefit", "lines": CoveredLine[] ≥1, "paid_by_others" ≥0}` | 200 `Payout`, and nothing changes | 404, 422 |
 | `record_decision` | POST `/claims/{claim_id}/decision` | `{"decision", "payout" ≥0, "section" ≥1 char, "reason" ≥1 char}` | 200 `Claim`, also when this decision was recorded already | 404, 409 not in progress, or decided differently, 422 |
 | `pay_claim` | POST `/claims/{claim_id}/payment` | `{"amount" >0}` | 200 `Claim`, also when it was paid this amount already | 404, 409 not approved, 403 held, 422 wrong amount, 409 already paid another amount |
-| `sign_off_claim` | POST `/claims/{claim_id}/sign-off` | `{"handler_id": str}` | 200 `Claim` | 404 claim or handler, 409 not held, 403 handler not allowed |
+| `sign_off_claim` | POST `/claims/{claim_id}/sign-off` | `{"handler_id": str}` | 200 `Claim`, now `in_progress` and signed off. The backend then tells the agent, which pays | 404 claim or handler, 409 not held, 403 handler not allowed |
 | `fail_claim` | POST `/claims/{claim_id}/fail` | `{"reason": str ≥1 char}` | 200 `Claim`, now `waiting`, or `left_for_handler` on its second failure | 404, 409 not in progress or decided, 422 |
 | `start_run` | POST `/runs` | `{"cap": int ≥1, "model": str ≥1 char}` | 200 `Run`, `running`. Any earlier run still running becomes `stopped` (FR-LC-12) | 422 |
 | `get_latest_run` | GET `/runs/latest` | none | 200 `Run`, the newest | 404 no run yet |
@@ -57,9 +57,10 @@ Request validation (422 for a malformed body, such as a zero or negative amount)
 These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in step (VC-03).
 
 - **ClaimSummary**: `claim_id`, `customer_name`, `claim_type`, `summary`, `amount_claimed`, `submitted_on`, `status`, `decision` (or null), `payout` (or null).
-- **Claim**: everything in ClaimSummary except `decision` and `payout`, plus `policy_id`, `customer_id`, `incident_date`, `incident_location`, `story`, `items[]` (`description`, `category`, `amount`), `documents[]` (`name`, `type`, `content`), `thread_id` (or null), `failures` (how many times it has failed), `failure` (the last reason, or null), `decision` (a Decision, or null) and `payment` (or null).
+- **Claim**: everything in ClaimSummary except `decision` and `payout`, plus `policy_id`, `customer_id`, `incident_date`, `incident_location`, `story`, `items[]` (`description`, `category`, `amount`), `documents[]` (`name`, `type`, `content`), `thread_id` (or null), `failures` (how many times it has failed), `failure` (the last reason, or null), `decision` (a Decision, or null), `sign_off` (a SignOff, or null) and `payment` (or null).
 - **Decision**: `decision`, `payout`, `section`, `reason`, `decided_at`.
-- **Payment**: `amount`, `paid_at`, `signed_off_by` (the handler's name, or null when the agent paid within the limit).
+- **SignOff**: `signed_off_by` (the handler's name), `signed_off_at`.
+- **Payment**: `amount`, `paid_at`, and `signed_off_by` and `signed_off_at` from the sign-off, both null for a payout within the limit.
 - **CoveredLine**: `description`, `amount` ≥0, `quantity` ≥1, `kind` (`item`, `electronics`, `cash`, `expense`, `hotel` or `meals_without_receipts`), `nights` ≥0, `hours` ≥0. Every field is required.
 - **Payout**: `calculation[]` (`step`, `amount`), `payout`, `needs_sign_off`.
 - **Instructions**: `queue`, `claim`.

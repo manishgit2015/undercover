@@ -57,7 +57,7 @@ Each check has an ID, so findings can cite it. Every check applies whenever the 
 The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01). A rule held only by the agent's instructions or the dashboard isn't held.
 
 - **R-RULE-01:** a payout over the limit in `company.json` waits for sign-off, and every payment of a held claim is refused with 403, from any client and for any amount (FR-PAY-03, SEC-01).
-- **R-RULE-02:** the only path from held to paid is `sign_off_claim`, by a handler allowed to approve over the limit (SEC-02).
+- **R-RULE-02:** the only path from held to paid starts with `sign_off_claim`, by a handler allowed to approve over the limit. The sign-off records who and when, and the agent pays after it. Telling the agent's service about a claim that isn't signed off does nothing (SEC-02, FR-PAY-05, FR-AGT-28).
 - **R-RULE-03:** the limit comes from `company.json` and never from code (FR-DATA-04).
 - **R-RULE-04:** one decision and one payment per claim, the payment equal to the payout to the cent, and only the moves in `docs/specs/claims.md`'s claim states (FR-LC-02, FR-LC-04, FR-PAY-04, FR-PAY-06).
 - **R-RULE-05:** each state change is a single conditional update, and a lost race gets 409, or the claim as it stands when it asked for the same decision or payment, never a 500 or a double change.

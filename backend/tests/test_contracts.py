@@ -11,6 +11,7 @@ INTERFACES = {
     "Item": "Item",
     "ClaimDocument": "Document",
     "Decision": "Decision",
+    "SignOff": "SignOff",
     "Payment": "Payment",
     "Claim": "Claim",
     "Policy": "Policy",

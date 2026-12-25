@@ -17,7 +17,7 @@ export function DecisionPanel({
   claim,
   onSignedOff,
 }: Readonly<{ claim: Claim; onSignedOff: () => void }>) {
-  const { decision, payment } = claim;
+  const { decision, payment, sign_off: signOff } = claim;
 
   return (
     <section className="panel" aria-labelledby="decision-title">
@@ -39,7 +39,14 @@ export function DecisionPanel({
       {payment && (
         <p className="payment">
           Paid <span className="mono">{money(payment.amount)}</span>
-          {payment.signed_off_by && `, signed off by ${payment.signed_off_by}`}
+          {signOff &&
+            `, signed off by ${signOff.signed_off_by} at ${time(signOff.signed_off_at)}`}
+        </p>
+      )}
+      {signOff && !payment && (
+        <p className="payment">
+          Signed off by {signOff.signed_off_by} at {time(signOff.signed_off_at)}
+          . The agent is paying the claim.
         </p>
       )}
       {decision?.decision === "approve" &&

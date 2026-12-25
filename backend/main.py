@@ -1,5 +1,7 @@
 """The UnderCover backend."""
 
+import logging
+import os
 import re
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
@@ -7,7 +9,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+import httpx
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from sqlalchemy import (
     Connection,
     RowMapping,
@@ -35,6 +38,7 @@ from backend.database import (
     runs,
     seed,
     settings,
+    sign_offs,
     steps,
     todos,
 )
@@ -56,6 +60,7 @@ from backend.models import (
     Run,
     Section,
     SectionRef,
+    SignOff,
     SignOffRequest,
     StartRequest,
     StartRunRequest,
@@ -66,12 +71,17 @@ from backend.models import (
 )
 from backend.payout import Terms, work_out_payout
 
+logger = logging.getLogger(__name__)
 INSTRUCTIONS = Path(__file__).parent / "instructions"
 # A claim that fails this many times is left for a handler.
 MAX_FAILURES = 2
 NOT_IN_PROGRESS = "is not in progress, or has been decided"
 # The documents the agent can look up, and the setting that holds each.
 DOCUMENTS = {"wording": "policy_wording", "manual": "claims_manual"}
+
+# The agent's service, unless UNDERCOVER_AGENT names another address.
+AGENT_URL = "http://127.0.0.1:8002"
+AGENT_TIMEOUT = 5
 
 
 @asynccontextmanager
@@ -102,6 +112,19 @@ def reader() -> Iterator[Connection]:
 # before any background task runs.
 Database = Annotated[Connection, Depends(database, scope="function")]
 Reader = Annotated[Connection, Depends(reader, scope="function")]
+
+
+def tell_agent(claim_id: str) -> None:
+    """Tell the agent that a claim is signed off. If it can't be reached, the
+    sign-off stands, and the agent finds the claim when it next starts or runs."""
+    url = os.getenv("UNDERCOVER_AGENT") or AGENT_URL
+    try:
+        response = httpx.post(f"{url}/claims/{claim_id}/resume", timeout=AGENT_TIMEOUT)
+        response.raise_for_status()
+    except httpx.HTTPError as error:
+        logger.warning(
+            "The agent wasn't told that %s is signed off: %s", claim_id, error
+        )
 
 
 def now() -> str:
@@ -142,10 +165,13 @@ def to_summary(row: RowMapping) -> ClaimSummary:
 
 
 def to_claim(row: RowMapping) -> Claim:
-    """Build a claim in full, with its decision and payment, from its row."""
+    """Build a claim in full, with its decision, sign-off and payment, from its row."""
     decision = None
     if row["decision"] is not None:
         decision = Decision(**{field: row[field] for field in Decision.model_fields})
+    sign_off = None
+    if row["signed_off_at"] is not None:
+        sign_off = SignOff(**{field: row[field] for field in SignOff.model_fields})
     payment = None
     if row["paid_at"] is not None:
         payment = Payment(**{field: row[field] for field in Payment.model_fields})
@@ -158,6 +184,7 @@ def to_claim(row: RowMapping) -> Claim:
             "failures": row["failures"],
             "failure": row["failure"],
             "decision": decision,
+            "sign_off": sign_off,
             "payment": payment,
         }
     )
@@ -191,23 +218,18 @@ def set_thread(db: Connection, claim_id: str, thread_id: str | None) -> None:
     )
 
 
-def pay(
-    db: Connection, claim_id: str, amount: float, signed_off_by: str | None
-) -> None:
-    """Record a payment on a claim. Paying the same amount again changes nothing,
-    and any other amount raises a 409."""
-    # An update that changes nothing locks the claim, so a second payment waits
-    # here and then finds the first.
-    db.execute(
-        update(claims)
-        .where(claims.c.claim_id == claim_id)
-        .values(status=claims.c.status)
-    )
+def pay(db: Connection, claim_id: str, amount: float) -> None:
+    """Record a payment on an approved claim, which decides it. Paying the same
+    amount again changes nothing, and any other amount raises a 409."""
+    # The update locks the claim, so a second payment waits here and then finds
+    # the first.
+    this_claim = update(claims).where(claims.c.claim_id == claim_id)
+    db.execute(this_claim.values(status="decided"))
     query = select(payments.c.amount).where(payments.c.claim_id == claim_id)
     paid = db.execute(query).scalar_one_or_none()
     if paid is None:
-        payment = Payment(amount=amount, paid_at=now(), signed_off_by=signed_off_by)
-        db.execute(insert(payments).values(claim_id=claim_id, **payment.model_dump()))
+        payment = insert(payments).values(claim_id=claim_id, amount=amount)
+        db.execute(payment.values(paid_at=now()))
     elif paid != amount:
         raise HTTPException(409, f"Claim {claim_id} has already been paid")
 
@@ -283,7 +305,7 @@ def list_claims(db: Reader) -> list[ClaimSummary]:
 
 @app.get("/api/unfinished-claims", operation_id="list_unfinished_claims")
 def list_unfinished_claims(db: Reader) -> list[Claim]:
-    """List the claims whose work was stopped: those in progress or due a payment."""
+    """List the claims with work left to do: those in progress or due a payment."""
     unpaid = and_(
         claims.c.status == "decided",
         decisions.c.decision == "approve",
@@ -426,13 +448,15 @@ def pay_claim(claim_id: str, request: PaymentRequest, db: Database) -> Claim:
         raise HTTPException(
             422, f"The amount must be the approved payout of {dollars(claim['payout'])}"
         )
-    pay(db, claim_id, amount, None)
+    pay(db, claim_id, amount)
     return to_claim(find_claim(db, claim_id))
 
 
 @app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
-def sign_off_claim(claim_id: str, request: SignOffRequest, db: Database) -> Claim:
-    """Sign off a held payout as a handler, which pays it and decides the claim."""
+def sign_off_claim(
+    claim_id: str, request: SignOffRequest, db: Database, tasks: BackgroundTasks
+) -> Claim:
+    """Sign off a held payout as a handler, and tell the agent to pay the claim."""
     claim = find_claim(db, claim_id)
     if claim["status"] != "waiting_for_sign_off":
         raise HTTPException(409, f"Claim {claim_id} is not waiting for sign-off")
@@ -449,11 +473,13 @@ def sign_off_claim(claim_id: str, request: SignOffRequest, db: Database) -> Clai
     changed = db.execute(
         update(claims)
         .where(claims.c.claim_id == claim_id, claims.c.status == "waiting_for_sign_off")
-        .values(status="decided")
+        .values(status="in_progress")
     ).rowcount
     if not changed:
         raise HTTPException(409, f"Claim {claim_id} is not waiting for sign-off")
-    pay(db, claim_id, claim["payout"], handler.name)
+    sign_off = SignOff(signed_off_by=handler.name, signed_off_at=now())
+    db.execute(insert(sign_offs).values(claim_id=claim_id, **sign_off.model_dump()))
+    tasks.add_task(tell_agent, claim_id)
     return to_claim(find_claim(db, claim_id))
 
 

@@ -107,7 +107,13 @@ payments = Table(
     Column("claim_id", ForeignKey(claims.c.claim_id), primary_key=True),
     Column("amount", Double, nullable=False),
     Column("paid_at", Text, nullable=False),
-    Column("signed_off_by", Text),
+)
+sign_offs = Table(
+    "sign_offs",
+    metadata,
+    Column("claim_id", ForeignKey(claims.c.claim_id), primary_key=True),
+    Column("signed_off_by", Text, nullable=False),
+    Column("signed_off_at", Text, nullable=False),
 )
 steps = Table(
     "steps",
@@ -139,13 +145,19 @@ todos = Table(
     Column("status", Text, nullable=False),
 )
 
-# A claim with its customer, decision and payment.
+# A claim with its customer, decision, sign-off and payment.
 claim_view = select(
     *claims.c["claim_id", "record", "status", "thread_id", "failures", "failure"],
     customers.c.name.label("customer_name"),
     *decisions.c["decision", "payout", "section", "reason", "decided_at"],
-    *payments.c["amount", "paid_at", "signed_off_by"],
-).select_from(claims.join(customers).outerjoin(decisions).outerjoin(payments))
+    *sign_offs.c["signed_off_by", "signed_off_at"],
+    *payments.c["amount", "paid_at"],
+).select_from(
+    claims.join(customers)
+    .outerjoin(decisions)
+    .outerjoin(sign_offs, sign_offs.c.claim_id == claims.c.claim_id)
+    .outerjoin(payments, payments.c.claim_id == claims.c.claim_id)
+)
 
 
 def database_path() -> Path:

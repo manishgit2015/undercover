@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from backend import main
 from backend.database import open_sqlite, seed
 from backend.main import app
 
@@ -23,6 +24,14 @@ def database(tmp_path, monkeypatch):
     monkeypatch.setenv("UNDERCOVER_DB", str(path))
     seed(open_sqlite(path))
     return path
+
+
+@pytest.fixture(autouse=True)
+def told(monkeypatch):
+    """Keep the claims the agent is told about, rather than calling it."""
+    claim_ids = []
+    monkeypatch.setattr(main, "tell_agent", claim_ids.append)
+    return claim_ids
 
 
 @pytest.fixture

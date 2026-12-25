@@ -27,7 +27,8 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 | FR-PAY-02 | A payment must be refused (409) unless the claim's decision is approve | Paying a decline, a referral or an undecided claim gets 409 |
 | FR-PAY-03 | While a claim is `waiting_for_sign_off`, every payment request must be refused with 403, whoever sends it and whatever the amount | VC-15 and VC-50 |
 | FR-PAY-04 | The amount paid must equal the approved payout to the cent. Any other amount must be refused with 422 | Paying $0.01 more or less than the payout gets 422 |
-| FR-PAY-05 | A sign-off must work only on a claim `waiting_for_sign_off`, and only by a handler whose record allows approving over the limit. It must pay the approved payout, record who signed off, and move the claim to `decided` | Sign-off by an unknown handler gets 404, and by a handler without the right gets 403. On success, the payment shows the handler and the claim is decided |
+| FR-PAY-05 | A sign-off must work only on a claim `waiting_for_sign_off`, and only by a handler whose record allows approving over the limit. It must record who signed off and when, move the claim to `in_progress`, and tell the agent (FR-AGT-28). It doesn't pay. The payment that follows decides the claim, and shows the handler and the time of the sign-off | Sign-off by an unknown handler gets 404, and by a handler without the right gets 403. On success the claim is `in_progress` with its sign-off and no payment |
+| FR-PAY-08 | A sign-off must stand when the agent can't be reached. The claim stays `in_progress` and signed off, and is paid when the agent's service next starts, or by the next run | VC-75 |
 | FR-PAY-07 | `calculate_payout` must work out a payout with UnderCover's rules: each line up to its own limit, less what others have paid, less the deductible where it applies, up to the benefit's maximum, and never below zero. It returns each step, the payout, and whether that payout needs a sign-off. It uses the claim's own policy and changes nothing. The decision isn't held to it (Q-07) | VC-63 |
 | FR-PAY-06 | A claim must be paid at most once. Paying the same amount again must change nothing and return the claim. Payments are only recorded: no money moves (OOS-03) | The store holds at most one payment per claim, and a second payment of another amount gets 409 |
 
@@ -42,7 +43,8 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 | `in_progress` | `return_claim` | `waiting`, keeping its steps | Operator |
 | `in_progress` | `fail_claim`, on a first failure | `waiting`, keeping its steps, with one failure | Agent's harness |
 | `in_progress` | `fail_claim`, on a second failure | `left_for_handler`, keeping its steps | Agent's harness |
-| `waiting_for_sign_off` | `sign_off_claim` by an allowed handler | `decided` (and paid) | Handler |
+| `waiting_for_sign_off` | `sign_off_claim` by an allowed handler | `in_progress`, signed off | Handler |
+| `in_progress`, signed off | `pay_claim` with the approved payout | `decided` (and paid) | Agent |
 | `decided` (approved, unpaid) | `pay_claim` with the payout | `decided` (and paid) | Agent |
 
 No other move exists. A `decided` claim stays decided, and a `left_for_handler` claim stays left, until a reseed.
@@ -79,10 +81,11 @@ No other move exists. A `decided` claim stays decided, and a `left_for_handler` 
 | VC-15 | FR-PAY-03 | A held claim refuses every payment with 403 | `test_a_held_payout_refuses_every_amount` |
 | VC-16 | FR-PAY-04 | A wrong amount gets 422 | `test_payment_must_match_the_payout`, `test_a_payment_must_be_above_zero` |
 | VC-17 | `specs/api.md`, Operations | The refusal order for `pay_claim` | `test_payment_refusals_come_in_order` |
-| VC-18 | FR-PAY-05 | Sign-off pays, records the handler and decides | `test_sign_off`, `test_sign_off_needs_a_claim_waiting_for_it`, `test_sign_off_needs_a_handler_who_can_approve` |
+| VC-18 | FR-PAY-05 | A sign-off records the handler and the time, and pays nothing. The payment then decides the claim, and shows both | `test_sign_off`, `test_a_signed_off_claim_is_paid_with_the_time_of_its_sign_off`, `test_sign_off_needs_a_claim_waiting_for_it`, `test_sign_off_needs_a_handler_who_can_approve` |
 | VC-19 | FR-LC-09, EC-09 | Two requests at once: one change happens | `test_two_starts_at_once`, `test_two_decisions_at_once`, `test_the_same_decision_twice_at_once`, `test_two_payments_at_once`, `test_two_sign_offs_at_once`, `test_two_failures_at_once` |
 | VC-29 | FR-LC-10, FR-LC-11, EC-19, EC-20 | A first failure returns the claim with its steps and refuses a late step. A second leaves it for a handler. A failure needs a reason and a known claim | `test_a_failed_claim_goes_back_to_the_queue_with_its_steps`, `test_a_claim_that_fails_twice_is_left_for_a_handler`, `test_a_failure_needs_a_reason_and_a_known_claim`, `test_every_move_not_allowed_is_refused` |
 | VC-62 | FR-LC-12 | A new run marks the one that stopped and leaves its claim. The unfinished claims are listed in full, and no others | `test_a_new_run_marks_the_one_that_stopped_and_leaves_its_claim`, `test_list_unfinished_claims` |
 | VC-72 | FR-LC-04 | The same decision again changes nothing, and any other is refused. A decided claim can't fail or go back | `test_a_repeated_decision_changes_nothing`, `test_a_repeated_decision_on_a_held_claim_changes_nothing`, `test_a_decided_claim_cant_fail_or_go_back` |
+| VC-75 | FR-PAY-08, FR-AGT-28, F-14 | The backend tells the agent at the address in its settings. With the agent's service down the sign-off still succeeds, and the claim is paid when the service starts or by the next run | `test_the_agent_is_told_at_the_address_in_the_settings`, `test_a_sign_off_stands_when_the_agent_is_down`, `test_a_sign_off_while_the_service_is_down_is_paid_when_it_starts`, `test_a_sign_off_while_the_service_is_down_is_paid_by_the_next_run` |
 | VC-63 | FR-PAY-07, FR-DATA-04 | The manual's three worked examples and each limit give the payouts worked out by hand. The sign-off limit comes from the settings. A calculation changes nothing, and refuses an unknown claim, an unknown benefit and negative amounts | `test_payouts`, `test_the_calculation_shows_each_step`, `test_the_sign_off_limit_comes_from_the_company_settings`, `test_a_calculation_changes_nothing`, `test_a_calculation_needs_a_known_claim_and_valid_lines` |
 | VC-28 | FR-LC-08, F-03 | Only an in-progress claim returns, with its steps | `test_a_stuck_claim_returns_to_the_queue_with_its_steps`, `test_every_move_not_allowed_is_refused` |

@@ -28,7 +28,7 @@ UnderCover hasn't set service levels. Thresholds marked **[PROPOSED]** are sized
 | Agent | pytest with a stub chat model | Tools, steps, the decide-and-pay flow, the queue loop, the turn limit, the injected claim | No model calls: a stub model (`PROCESS.md`) |
 | Scoring | pytest with synthetic labels | The scoring rules, the report and the held-out store | Never reads `data/evals/` in a test, apart from the isolation check |
 | Dashboard | vitest with Testing Library | Pages, states, errors, sign-off | Mocked `fetch` |
-| End to end | Playwright | The pages, live steps, sign-off with the mouse and the keyboard, dark mode | Own backend on 8001 and own dashboard on 5174 |
+| End to end | Playwright | The pages, live steps, sign-off with the mouse and the keyboard, dark mode | Own backend on 8001, own dashboard on 5174, and a stand-in for the agent's service on 8003 |
 | Live | `uv run -m agent` with the real model | Decisions on the real queue | Run by hand. Costs money |
 | Scoring run | `uv run -m scoring` | Accuracy against `data/evals/` | Run by hand, after a live run |
 

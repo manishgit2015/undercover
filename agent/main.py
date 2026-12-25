@@ -35,7 +35,7 @@ QUEUE_CALLS = 20
 CALLS_PER_PLACE = 5
 REMINDERS = 2
 NOTHING_WAITING = "No claims are waiting."
-CARRIED_ON = "Carried on with the claims a stopped run left:"
+CARRIED_ON = "Carried on with the claims left unfinished:"
 NO_SUMMARY = "The queue agent finished without a summary."
 
 
@@ -94,16 +94,19 @@ def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> None
 
 
 def carry_on(claim: dict[str, Any], llm: BaseChatModel | None = None) -> None:
-    """Carry on with a claim whose work was stopped, from its last saved step."""
+    """Carry on with an unfinished claim, from its last saved step."""
     claim_id, thread_id = claim["claim_id"], claim["thread_id"]
     config = tracing.claim_config(claim_id, thread_id)
     work = graph_for(claim_id, llm)
     saved = work.get_state(config)
-    if saved.created_at is None and claim["decision"] is None:
-        work.invoke(first_state(claim_id), config, durability="sync")
-    elif saved.next and not saved.interrupts:
+    if saved.interrupts:  # an unfinished claim isn't held, so it's signed off
+        work.invoke(Command(resume=True), config, durability="sync")
+        return
+    if saved.next:
         work.invoke(None, config, durability="sync")
-    # An unfinished claim isn't held any more, so a pause has had its sign-off.
+    elif saved.created_at is None and claim["decision"] is None:
+        work.invoke(first_state(claim_id), config, durability="sync")
+    # A sign-off can arrive before the work reaches its pause.
     if work.get_state(config).interrupts and not held(claim_id):
         work.invoke(Command(resume=True), config, durability="sync")
 
@@ -162,7 +165,7 @@ def attempt(claim_id: str, llm: BaseChatModel | None = None) -> Report:
 
 
 def finish(claim: dict[str, Any], llm: BaseChatModel | None = None) -> str:
-    """Carry on with a claim whose work was stopped, and report what became of it."""
+    """Carry on with an unfinished claim, and report what became of it."""
     problem = NO_DECISION
     try:
         carry_on(claim, llm)
@@ -194,7 +197,7 @@ def pay_if_due(claim: dict[str, Any]) -> dict[str, Any]:
 
 
 def unfinished() -> list[dict[str, Any]]:
-    """The claims whose work was stopped."""
+    """The claims whose work was stopped, or that were signed off and not paid."""
     return call_backend("GET", "/api/unfinished-claims")
 
 
