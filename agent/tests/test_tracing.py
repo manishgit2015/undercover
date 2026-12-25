@@ -7,9 +7,12 @@ from pathlib import Path
 import dotenv
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.messages import AIMessage
 
 from agent import graph, main, tracing
 from agent.tests.test_claim import decide, stub
+from agent.tests.test_queue import stub as queue_stub
+from agent.tests.test_queue import work
 
 AGENT = Path(main.__file__).parent
 
@@ -19,10 +22,13 @@ class Recorder(BaseCallbackHandler):
 
     def __init__(self):
         self.metadata = []
+        self.sessions = []
         self.seen = ""
 
     def on_chain_start(self, serialized, inputs, **kwargs):
         self.metadata.append(kwargs["metadata"])
+        if kwargs["parent_run_id"] is None:  # Langfuse takes the session from here
+            self.sessions.append(kwargs["metadata"].get("langfuse_session_id"))
         self.seen += repr((serialized, inputs, kwargs))
 
     def on_chat_model_start(self, serialized, messages, **kwargs):
@@ -77,6 +83,13 @@ def test_a_claims_work_is_one_session(client, recorder):
     main.run("CLM-1001", "thread-1", stub(*decide("refer", 0)))
     sessions = {m["langfuse_session_id"] for m in recorder.metadata}
     assert sessions == {"CLM-1001-thread-1"}
+
+
+def test_a_claim_worked_from_the_queue_has_its_own_session(client, recorder):
+    llm = queue_stub(work("CLM-1001"), AIMessage("Done."))
+    main.work_queue(cap=1, llm=llm, claim_llm=stub(*decide("refer", 0)))
+    thread_id = client.get("/api/claims/CLM-1001").json()["thread_id"]
+    assert recorder.sessions == [f"CLM-1001-{thread_id}"]
 
 
 def test_the_keys_stay_out_of_the_trace(client, recorder, monkeypatch):

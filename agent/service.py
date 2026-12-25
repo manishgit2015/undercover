@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI
 
+from agent.checkpoints import checkpointer
 from agent.main import finish, unfinished
 from agent.tools import call_backend
 
@@ -45,7 +46,7 @@ def pick_up() -> None:
             submit(resume, claim["claim_id"])
 
 
-def submit(work: Callable[..., None], *args: str) -> None:
+def submit(work: Callable[..., object], *args: str) -> None:
     """Queue work, and log what goes wrong. The claim stays as it is, and the
     next run or the service's next start carries on with it."""
 
@@ -60,7 +61,9 @@ def submit(work: Callable[..., None], *args: str) -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Pick up what was signed off while the service was away."""
+    """Connect to where progress is saved, so the first sign-off doesn't wait for
+    that, and pick up what was signed off while the service was away."""
+    submit(checkpointer)
     submit(pick_up)
     yield
 

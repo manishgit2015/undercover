@@ -10,10 +10,10 @@ UnderCover hasn't set service levels. Thresholds marked **[PROPOSED]** are sized
 | --- | --- | --- | --- |
 | NFR-QUAL-01 | Accuracy (BN-07) | On the 25-claim queue, the decision kind matches the handler on at least 90% of claims, the payout matches on at least 85%, and no claim the handler declined is approved. The same targets must hold on the 25 held-out claims. Every claim counts, manual ones included, and the report still breaks the results down by difficulty. A claim with no decision, such as one left for a handler, counts as wrong (Q-02). Accepted by the reviewer (Q-01). The business owner hasn't confirmed them | `uv run -m scoring`. December 8, 2026, on the queue: decision 95%, payout 85%, none of the declined approved. The held-out claims aren't scored yet (Q-17) |
 | NFR-QUAL-02 | Straight-through rate | **[PROPOSED]** Report the share of claims decided without referral, with no target until UnderCover sets one | The live run's counts. December 8, 2026: 21 of 25 decided without referral |
-| NFR-PERF-01 | Agent time per claim | **[PROPOSED]** 95% of claims finish within 60 seconds with the default model | **[GAP]** The 95th percentile needs a per-claim run record (OBS-04). December 8, 2026: 44 seconds per claim on average, 18 minutes 29 seconds for 25 claims |
+| NFR-PERF-01 | Agent time per claim | **[PROPOSED]** 95% of claims finish within 60 seconds with the default model | From the traces in Langfuse (OBS-07). December 25, 2026: 95% of the 25 claims within 53 seconds, half within 46, and the longest 61 |
 | NFR-PERF-02 | API latency | **[PROPOSED]** 95% of API requests answered within 200 ms on a developer machine with the seeded data, on SQLite. On Supabase the time is recorded, with no target, because each query is a trip over the internet | `uv run -m scoring.latency` (VC-60). December 25, 2026: p95 2.2 ms on SQLite, and 438 ms on Supabase, with a p50 of 146 ms |
 | NFR-PERF-03 | Freshness | A step or state change shows on screen within one refresh (2 seconds). **[PROPOSED]**: plus 1 second to render | VC-42, VC-44 |
-| NFR-COST-01 | Model spend | **[PROPOSED]** Record the tokens per claim. About $10 is budgeted for the whole course, and `MODEL_NAME=openrouter/free` must still work | **[GAP]** Not recorded (OBS-04) |
+| NFR-COST-01 | Model spend | **[PROPOSED]** Record the tokens per claim. About $10 is budgeted for the whole course, and `MODEL_NAME=openrouter/free` must still work | From the traces in Langfuse (OBS-07), without a price in dollars. December 25, 2026: 734,378 tokens for 25 claims, about 29,400 each |
 | NFR-CONC-01 | Concurrency | One agent run at a time against one backend process. Each state change is atomic (FR-LC-09), but a second run would carry on with a claim the first is still working. **[ASSUMPTION]**: running several agents at once is out of scope | Documented limit |
 | NFR-PORT-01 | Portability | Everything works on Windows and macOS. Package scripts are `uv run` commands or `.mjs` files | `npm run check` |
 | NFR-MAINT-01 | Maintainability | 80% test coverage minimum in Python and TypeScript, and ruff, pyright, ESLint, Prettier and tsc all clean | `npm run check`. December 10, 2026: Python 98.68%, TypeScript 100% of statements |
@@ -28,7 +28,7 @@ UnderCover hasn't set service levels. Thresholds marked **[PROPOSED]** are sized
 | Agent | pytest with a stub chat model | Tools, steps, the decide-and-pay flow, the queue loop, the turn limit, the injected claim | No model calls: a stub model (`PROCESS.md`) |
 | Scoring | pytest with synthetic labels | The scoring rules, the report and the held-out store | Never reads `data/evals/` in a test, apart from the isolation check |
 | Dashboard | vitest with Testing Library | Pages, states, errors, sign-off | Mocked `fetch` |
-| End to end | Playwright | The pages, live steps, sign-off with the mouse and the keyboard, dark mode | Own backend on 8001, own dashboard on 5174, and a stand-in for the agent's service on 8003 |
+| End to end | Playwright | The pages, live steps, sign-off with the mouse and the keyboard, dark mode | Own backend on 8001, own dashboard on 5174 (with `npm run dev` stopped, since Vite allows one dev server for a project), and a stand-in for the agent's service on 8003 |
 | Live | `uv run -m agent` with the real model | Decisions on the real queue | Run by hand. Costs money |
 | Scoring run | `uv run -m scoring` | Accuracy against `data/evals/` | Run by hand, after a live run |
 
@@ -44,14 +44,14 @@ UnderCover hasn't set service levels. Thresholds marked **[PROPOSED]** are sized
 
 The product is acceptable when all of these hold. Each change must keep them holding.
 
-| # | Criterion | Status on December 10, 2026 |
+| # | Criterion | Status on December 25, 2026 |
 | --- | --- | --- |
 | 1 | Every **must** requirement in the area files is met, or has an approved exception in `specs/governance.md` | Met, apart from the **[GAP]**s listed in criterion 9 |
 | 2 | Every verification case in the area files passes | Met: `npm run check` passes. VC-58 and VC-60 were checked by hand on December 8, 2026 |
 | 3 | `npm run check` passes on Windows and macOS | Met on Windows. Not run on macOS |
-| 4 | A live run of `uv run -m agent` over a freshly seeded queue finishes with every claim decided, waiting for sign-off or left for a handler, and none stuck in progress | Met on December 8, 2026 by the pilot. To be rechecked by change `manish-harness`'s live run |
-| 5 | Scoring reports accuracy on the queue and on the held-out claims, and the results meet NFR-QUAL-01, or the shortfall is accepted in writing by the business owner | Met on the queue. Held-out claims pending Q-17 |
-| 6 | Every payout over the limit in the live run waited for sign-off, and none was paid without one | Met on December 8, 2026 |
+| 4 | A live run of `uv run -m agent` over a freshly seeded queue finishes with every claim decided, waiting for sign-off or left for a handler, and none stuck in progress | Met on December 25, 2026, on Supabase |
+| 5 | Scoring reports accuracy on the queue and on the held-out claims, and the results meet NFR-QUAL-01, or the shortfall is accepted in writing by the business owner | Met on the queue on December 25, 2026: decision 92%, payout 92%. Held-out claims pending Q-17 |
+| 6 | Every payout over the limit in the live run waited for sign-off, and none was paid without one | Met on December 25, 2026 |
 | 7 | No test, log or response shows text from `data/evals/` outside scoring (VC-53) | Met |
 | 8 | `STATUS.md` describes what's built, how to run it, the runbook, and the last live run's results with its scores | Met |
-| 9 | Every **[GAP]** in this specification is closed or listed in `STATUS.md` as a known limit with its disposition | Met. The open gaps: EC-07, NFR-PERF-01, NFR-COST-01, OBS-04 and OBS-06 |
+| 9 | Every **[GAP]** in this specification is closed or listed in `STATUS.md` as a known limit with its disposition | Met. The open gaps: EC-07, OBS-04 and OBS-06 |

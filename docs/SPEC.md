@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | What it describes | The whole product as it stands: the backend, the UnderCover Agent, the dashboard and scoring, running on one developer machine |
-| As of | December 25, 2026, branch `manish-durable`, with the phases its plan has ticked |
+| As of | December 25, 2026, branch `manish-durable`, with that change built |
 | Status | **Approved by the forward deployed engineer on December 10, 2026.** Rewritten that day to describe the product as built, after change `manish-mvp`, then updated by changes `manish-harness` and `manish-durable` under their approved plans. The head of claims operations hasn't yet confirmed the scope or the accuracy targets (`specs/governance.md`) |
 | Owner | The forward deployed engineer, with the head of claims operations for scope, business rules and accuracy targets |
 | Companion documents | `TECH_STACK.md`, `CODE_STANDARDS.md`, `PROCESS.md`, `BRAND.md`, `REVIEW.md`, `STATUS.md`, `architecture/high-level-architecture.md`, `data/README.md` |
@@ -35,7 +35,7 @@ A change updates this file and the area files it affects to describe the product
 | Change | Folder | What it did |
 | --- | --- | --- |
 | `manish-mvp` | `docs/changes/manish-mvp/` | The claims pilot: the backend, the dashboard and the first agent, then the specification's gaps closed: concurrent requests, scoring, the turn limit, the tools bound to their claim, returning a stuck claim, and the runbook |
-| `manish-durable` | `docs/changes/manish-durable/` | Being built: the payout rules in the backend, with a payout tool for the claim agent, tracing in Langfuse, the records on Supabase, a claim agent that carries on after a stop, and a sign-off that the agent picks up to pay |
+| `manish-durable` | `docs/changes/manish-durable/` | The payout rules in the backend, with a payout tool for the claim agent, tracing in Langfuse, the records on Supabase, a claim agent that carries on after a stop, and a sign-off that the agent picks up to pay |
 | `manish-harness` | `docs/changes/manish-harness/` | Getting ready for harder claims: one run works the queue with a queue agent and a to-do list, a fresh claim agent for each claim, the claims manual and the wording looked up a section at a time, failed claims retried or left for a handler, a cap for trials, and DeepSeek V4.1 Flash as the default model |
 
 ---
@@ -144,7 +144,7 @@ Out of scope:
 | BN-21 | FR-AGT-12, FR-AGT-14, FR-AGT-15, FR-AGT-19 to FR-AGT-21, FR-LC-09 to FR-LC-12 | VC-19, VC-25, VC-27, VC-29, VC-34, VC-36 to VC-38, VC-62 |
 | BN-22 | FR-AGT-09 | VC-26 |
 | BN-23 | FR-PAY-07, FR-AGT-24, FR-DATA-06 | VC-63, VC-64 |
-| BN-24 | OBS-07 | VC-65 |
+| BN-24 | OBS-07 | VC-65, VC-76 |
 | BN-25 | FR-DATA-02, FR-DATA-07 | VC-66, VC-67 |
 | BN-26 | FR-AGT-25 to FR-AGT-27, FR-LC-12 | VC-62, VC-69 to VC-71 |
 | BN-27 | FR-LC-04, FR-LC-09, FR-PAY-06 | VC-14, VC-19, VC-69, VC-72 |
@@ -162,7 +162,7 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 | File | Area | What it covers | IDs |
 | --- | --- | --- | --- |
 | [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, working out a payout, deciding, paying, signing off, failing and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, EC-19, EC-20, VC-10 to VC-19, VC-28, VC-29, VC-62, VC-63, VC-72, VC-75 |
-| [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The queue agent that runs the queue and keeps its to-do list, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures, retries and the cap, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21 to EC-25, VC-20 to VC-27, VC-33 to VC-38, VC-64, VC-69 to VC-71, VC-74 |
+| [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The queue agent that runs the queue and keeps its to-do list, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures, retries and the cap, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21 to EC-25, VC-20 to VC-27, VC-33 to VC-38, VC-64, VC-69 to VC-71, VC-74, VC-76 |
 | [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | The queue and the current run, a claim and what the agent read, sign-off and the instructions on screen | FR-UI, W-03 to W-05, W-08, VC-40 to VC-49 |
 | [`specs/scoring.md`](specs/scoring.md) | Scoring | Scoring against the handlers' decisions, and the held-out store | FR-EVAL, W-06, EC-16, VC-30 to VC-32 |
 | [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the store on Supabase or SQLite | FR-DATA, VC-01, VC-02, VC-66 to VC-68 |

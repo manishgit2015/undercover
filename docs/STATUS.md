@@ -1,8 +1,14 @@
 # Status
 
-The pilot is built and described in `docs/SPEC.md`. The current change, `manish-durable`, is being built from `docs/changes/manish-durable/plan.md`: phases 1 to 5 are done, so a handler's sign-off picks the claim back up, a claim whose work was stopped carries on from its last saved step, UnderCover's records are on Supabase, the payout rules are in the backend, the claim agent has a tool that uses them, and its work on each claim is traced in Langfuse when the keys are in `.env`.
+The product is built as `docs/SPEC.md` describes it. The latest change, `manish-durable`, is built from `docs/changes/manish-durable/plan.md`, all six phases, and waits for its review. It added:
 
-Change `manish-harness` is merged, without the full live run its plan asked for: on December 10, 2026 the first trial, `uv run -m agent --cap 5`, stopped after 10 seconds because OpenRouter refused the key in `.env` as expired (401). The run finished with "The run stopped:" and the reason, as F-11 describes, and every claim stayed waiting. With a renewed key that day, `uv run -m agent --cap 5` worked CLM-1001 to CLM-1005 in 634 seconds: 5 approved, 4 of them paid, and CLM-1003 at $3,750 waiting for sign-off. The full run after it was cut off when the session ended, so it wasn't scored, and the pilot's live run of December 8, 2026 below is still the last full one. `manish-durable`'s phase 6 has the next. The pilot's held-out run still waits for the engineer's clarification of SEC-03.
+- the payout rules in the backend, with a tool that lets the claim agent use them
+- traces of the agent's work on each claim in Langfuse, when its keys are in `.env`
+- UnderCover's records on Supabase
+- a claim agent that carries on from its last saved step after a stop
+- a sign-off that the agent picks up by itself, to pay the claim
+
+The pilot's held-out run still waits for the engineer's clarification of SEC-03.
 
 ## Running it
 
@@ -20,7 +26,7 @@ Change `manish-harness` is merged, without the full live run its plan asked for:
 What an operator sees when a run goes wrong, and what to do. A claim that fails is counted and goes back in the queue on its own, or is left for a handler on its second failure, so most failures need nothing. A claim whose run was stopped is carried on by the next run, so it needs nothing either. To start such a claim afresh instead, this command, with the backend running, returns it to the queue without counting a failure. It keeps the claim's steps and refuses with 409 a claim that isn't in progress or has a decision:
 
 ```powershell
-Invoke-RestMethod -Method Post http://localhost:8000/api/claims/CLM-1001/return
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/claims/CLM-1001/return
 ```
 
 | Failure | What you see | What to do |
@@ -45,7 +51,7 @@ Every change is reviewed against `docs/REVIEW.md`, the quality and governance co
 - **The review agent:** `.claude/agents/pr-reviewer.md`, a read-only Claude Code subagent. Ask for "a review of this branch" or "a review of pull request 12", and it returns a report with a verdict: approve, changes requested or blocked. It reruns the checks in section 9 of `docs/REVIEW.md` itself.
 - **Protected paths:** a change to the spec, the brief, the data, the instructions, the build configuration or the course's folders needs its owner's recorded approval (R-PROC-03).
 
-On December 10, 2026, the section 9 checks passed on this branch: `npm run check`, the answer-key, secrets and threshold checks, `uv lock --check`, `npm ls --all` and `npm audit --audit-level=high`. The audit reports 3 moderate vulnerabilities in `vitest`, which `npm audit fix` would resolve.
+On December 25, 2026, the section 9 checks passed on this branch, with `.env` moved away: `npm run check`, the answer-key, secrets and threshold checks, `uv lock --check` and `npm ls --all`. `npm audit --audit-level=high` fails, on a high-severity advisory for `parse5` (GHSA-wp8c-jm64-5g84) that was published since the last review. Only the dashboard's tests use it. `npm audit fix` would resolve it, but changes the lockfile, so it waits for the engineer's approval (RB-06, R-PROC-03).
 
 ## Non-functional checks
 
@@ -54,38 +60,47 @@ On December 10, 2026, the section 9 checks passed on this branch: `npm run check
 
 ## Built
 
-- `backend/`: a database seeded from `data/` (never `data/evals/`), created on startup when missing: the `undercover` schema on Supabase when `DATABASE_URL` is set, or SQLite at `undercover.db` or the path in `UNDERCOVER_DB`. `database.py` has one set of SQLAlchemy Core tables and queries for both. A seed is all or nothing. Read operations: `health`, `list_claims`, `get_claim`, `get_policy`, `get_claim_history`, `list_handlers`, `list_steps`, `get_instructions`. Workflow operations: `start_claim`, `record_step`, `calculate_payout`, which applies the payout rules in `payout.py` and changes nothing, `record_decision`, `pay_claim`, `sign_off_claim`, `fail_claim`, and `return_claim` for an operator. Run operations: `start_run`, `get_latest_run`, `write_todos` and `finish_run`, with each run's to-do list stored. Lookup operations: `list_sections` and `read_section`, a section at a time of the policy wording and the claims manual, which the seed stores. `fail_claim` sends a claim in progress back to the queue with its failure counted, or leaves it for a handler on its second failure. `list_unfinished_claims` lists the claims a stopped run left. Each state change is one conditional update, so two requests at once make one change. The same decision or payment again returns the claim and changes nothing. A claim moves from waiting to in progress to decided, or to waiting for sign-off when an approval pays over the limit in `company.json`. `pay_claim` refuses such a payout with a 403 until a handler signs off, and signing off pays it. The agent's instructions are in `backend/instructions/`: `queue.md` for running the queue and `claim.md` for working a claim. `get_instructions` serves both, and neither holds the wording or the manual. A test checks that every operation follows the API rules.
+- `backend/`: a database seeded from `data/` (never `data/evals/`), created on startup when missing: the `undercover` schema on Supabase when `DATABASE_URL` is set, or SQLite at `undercover.db` or the path in `UNDERCOVER_DB`. `database.py` has one set of SQLAlchemy Core tables and queries for both. A seed is all or nothing. Read operations: `health`, `list_claims`, `get_claim`, `get_policy`, `get_claim_history`, `list_handlers`, `list_steps`, `get_instructions`. Workflow operations: `start_claim`, `record_step`, `calculate_payout`, which applies the payout rules in `payout.py` and changes nothing, `record_decision`, `pay_claim`, `sign_off_claim`, `fail_claim`, and `return_claim` for an operator. Run operations: `start_run`, `get_latest_run`, `write_todos` and `finish_run`, with each run's to-do list stored. Lookup operations: `list_sections` and `read_section`, a section at a time of the policy wording and the claims manual, which the seed stores. `fail_claim` sends a claim in progress back to the queue with its failure counted, or leaves it for a handler on its second failure. `list_unfinished_claims` lists the claims a stopped run left. Each state change is one conditional update, so two requests at once make one change. The same decision or payment again returns the claim and changes nothing. A claim moves from waiting to in progress to decided, or to waiting for sign-off when an approval pays over the limit in `company.json`. `pay_claim` refuses such a payout with a 403 until a handler signs off. `sign_off_claim` records who and when, and tells the agent's service, which pays. The agent's instructions are in `backend/instructions/`: `queue.md` for running the queue and `claim.md` for working a claim. `get_instructions` serves both, and neither holds the wording or the manual. A test checks that every operation follows the API rules.
 - `agent/`: the claim agent is a LangGraph graph (`graph.py`) with four nodes: `agent`, `tools`, `sign_off` and `pay`. It saves its progress after every step (`checkpoints.py`), in our schema on Supabase, or in memory when `DATABASE_URL` is empty. `run(claim_id, thread_id)` starts the claim, fetches its claim instructions from the backend and works the claim with seven tools named after backend operations: `get_claim`, `get_policy`, `get_claim_history`, `list_sections`, `read_section`, `calculate_payout` and `record_decision`. The claim's own tools are bound to its id, so the model can't read or decide another claim, and the graph pays, not the model. A claim agent stops after 30 model calls, and `carry_on` picks up a claim that was stopped. The agent's service (`service.py`) does the same for a claim a handler has signed off, when the backend tells it to and when it starts. Each model call times out after 120 seconds and is tried again twice. It records every tool call, tool result and message as a step, and each section it reads as a `read` step. `tracing.py` puts all the work on a claim's thread in one Langfuse session, named after both. `work_claim(claim_id)` runs it or carries on, fails a claim left undecided at the end, pays an approval that's due and unpaid, and reports the claim in one line from the backend's record. `work_queue(cap)` starts a run and builds the queue agent with the queue instructions and three tools: `list_claims`, `write_todos`, bound to the run, and `work_claim`, which refuses a new claim once the cap is reached. The queue agent may call the model 20 times plus 5 for each place. When it ends, our code reminds it of any missed claims, at most twice, then finishes the run with its summary.
-- `dashboard/`: the queue (`/`), with counts by state, the current run with its to-do list and summary, and a line per claim. A claim in full (`/claims/:claimId`), with its policy, earlier claims, any failures, the decision and payment, the agent's steps as it works, what the agent read, and a sign-off form for a held payout. The agent's instructions (`/instructions`), for running the queue and for working a claim, read only. The queue, the run and a claim page refresh every two seconds. Styled to `BRAND.md` in light and dark mode.
-- `e2e/`: tests of the three pages, the agent's steps and the sections it read appearing on a claim page, a run's to-do list updating on the queue page, and a handler signing off a held payout, which a stand-in for the agent's service on port 8003 then pays. Playwright runs its own backend on port 8001 with `e2e/undercover.db`, and its own dashboard on port 5174, so it can run next to `npm run dev`.
+- `dashboard/`: the queue (`/`), with counts by state, the current run with its to-do list and summary, and a line per claim. A claim in full (`/claims/:claimId`), with its policy, earlier claims, any failures, the decision and payment, the agent's steps as it works, what the agent read, and a sign-off form for a held payout. The agent's instructions (`/instructions`), for running the queue and for working a claim, read only. The queue, the run and a claim page refresh every two seconds, and a claim being paid after a sign-off every second. Styled to `BRAND.md` in light and dark mode.
+- `e2e/`: tests of the three pages, the agent's steps and the sections it read appearing on a claim page, a run's to-do list updating on the queue page, and a handler signing off a held payout, which a stand-in for the agent's service on port 8003 then pays. Playwright runs its own backend on port 8001 with `e2e/undercover.db`, and its own dashboard on port 5174, so it never touches `npm run dev`'s. Stop `npm run dev` before `npm run check` or `npm run e2e`, though: Vite 8.4 refuses to start a second dev server for the same project.
 
 ## Last live run
 
-On December 8, 2026, after a reseed, `uv run -m agent` with `openai/gpt-6-luna` (the default, at low reasoning effort) worked all 25 claims in 18 minutes 29 seconds: 16 approve, 5 decline and 4 refer, with no failures and none undecided. Three approvals were over $1,000 and waited for sign-off (CLM-1003 at $3,750, CLM-1008 at $2,240 and CLM-1011 at $1,330). The other 13 approvals were each paid their payout, and no decline or referral was paid. No claim was left in progress.
+On December 25, 2026, on Supabase after a reseed, `uv run -m agent` with `deepseek/deepseek-v4.1-flash` (the default, at low reasoning effort) worked all 25 claims in 21 minutes: 16 approve, 5 decline and 4 refer, with no failures and none undecided. Three approvals were over $1,000 and waited for sign-off (CLM-1003 at $3,750, CLM-1008 at $2,240 and CLM-1011 at $1,150). The other 13 were each paid their payout, and no decline or referral was paid. No claim was left in progress.
 
 `uv run -m scoring` on that run met every target and exited 0:
 
 | Measure | Result | Target (NFR-QUAL-01) |
 |---|---|---|
-| Decision matches the handler, without manual claims | 95% (19 of 20) | At least 90% |
-| Payout matches the handler, without manual claims | 85% (17 of 20) | At least 85%, met with nothing to spare |
+| Decision matches the handler | 92% (23 of 25) | At least 90% |
+| Payout matches the handler | 92% (23 of 25) | At least 85% |
 | Handler-declined claims approved | 0 | 0 |
-| Routine claims (15) | Decision 100%, payout 93% | |
-| Hard claims (5) | Decision 80%, payout 60% | |
-| Manual claims (5) | Decision 40%, payout 40% | None, reported only (FR-EVAL-04) |
-| Reasons of two or three sentences | 25 of 25 | |
+| Routine claims (15) | Decision 100%, payout 100% | |
+| Hard claims (5) | Decision 80%, payout 80% | |
+| Manual claims (5) | Decision 80%, payout 80% | |
+| Reasons of two or three sentences | 10 of 25 | None. In the pilot's run it was 25 of 25 |
 | Sections that name the wording | 25 of 25 | |
 
-The misses outside the manual claims:
-- CLM-1023 (hard): approved $61 where the handler referred it.
-- CLM-1004 (routine): paid $74 where the handler paid $186.
-- CLM-1011 (hard): approved $1,330 where the handler approved $1,150. It's waiting for sign-off, so a handler sees it before anything is paid.
+Both misses were approved and paid within the limit, where the handler referred the claim: CLM-1019 (manual) at $210 and CLM-1025 (hard) at $71. The instructions weren't changed to chase the scores (D-03). This was one run, and the model's answers vary from run to run. Whether they're good enough is for the head of claims operations, who hasn't yet confirmed the targets.
 
-The instructions weren't changed to chase these scores (D-06). Whether they're good enough is for the head of claims operations, who hasn't yet confirmed the targets.
+- **Time per claim (NFR-PERF-01):** from the traces, half the claims took 46 seconds or less, 95% took 53 seconds or less, and the longest took 61 seconds.
+- **Tokens (NFR-COST-01):** 734,378 in 148 model calls, about 29,400 a claim, from the traces. Langfuse has no price for this model, so it shows no cost in dollars.
+- **Connections:** at most 8 of Supabase's 15 during these runs, against our limit of 12. They were counted with a query every 5 seconds, because the Supabase MCP server wasn't signed in.
+- **Traces:** each of the 25 claims has its own session. A held claim's session has a trace from before the sign-off and one from after it.
 
-- **Time per claim (NFR-PERF-01):** 44 seconds on average, against a target of 95% within 60 seconds. That's an average and not the 95th percentile, which needs the per-claim run record (G-05, not approved). The run on September 27, 2026 took 2 minutes 47 seconds for the same 25 claims with the same model, so the provider's speed varies a lot from run to run.
-- **Spend (NFR-COST-01):** not recorded per claim, since token use needs G-05.
-- **Held-out run:** not run. Serving the held-out claims waits for the engineer's clarification of SEC-03 in `docs/specs/security.md` (D-03).
+The other live checks that day, each on Supabase after a reseed:
+
+- **A capped run:** `uv run -m agent --cap 5` worked CLM-1001 to CLM-1005 in 4 minutes 32 seconds and left 20 waiting. All 5 were approved, 4 were paid, and CLM-1003 waited for sign-off.
+- **A sign-off:** on the dashboard, CLM-1003 first showed as paid after 5.2 seconds, over the 5-second target. After a fix, three sign-offs in a row, on claims held with a stub model, took 3.4 to 3.5 seconds.
+- **A kill:** `uv run -m agent CLM-1003` was killed after its first 4 steps. The next command carried on with the same thread and no failure counted, and decided once.
+- **Browser checks** used the browser in the coding agent's app, since the Playwright MCP server didn't start.
+
+The live run also found that claims worked from the queue lost their session in Langfuse, because the claim's graph ran as part of the queue agent's. That's fixed, with a test that failed before.
+
+The pilot's live run, on December 8, 2026, scored 95% on decisions and 85% on payouts over the 20 claims that don't need the manual.
+
+- **Held-out run:** not run. Serving the held-out claims waits for the engineer's clarification of SEC-03 in `docs/specs/security.md`.
 
 ## Known limits
 
@@ -98,7 +113,9 @@ The gaps the specification marks, and what became of each:
 | FR-LC-08, F-03: a claim stuck in progress | Closed: `return_claim` (G-03), see the runbook |
 | FR-AGT-12, F-05: no turn limit | Closed: 25 model turns per run (G-01), and 30 model calls since `manish-durable` |
 | FR-AGT-13, SEC-05: the tools took any claim id | Closed: the tools are bound to the run's claim (G-02) |
-| EC-07: a payout above the amount claimed or the plan's maximum isn't refused | Open: Q-07, not in this plan. The $1,000 hold and scoring are the only checks |
-| EC-08: a section that isn't in the wording isn't refused | Reported in scoring, as Q-08 (b) proposes: 25 of 25 named the wording in this run |
-| OBS-04: no run record of model, time and tokens per claim | Open: G-05 not approved. Hence the average time above and no spend figure |
+| EC-07: a payout above the amount claimed or the plan's maximum isn't refused | Open: Q-07, not in this plan. The $1,000 hold and scoring are the only checks. `calculate_payout` applies every limit, but a decision isn't held to it |
+| EC-08: a section that isn't in the wording isn't refused | Reported in scoring, as Q-08 (b) proposes: 25 of 25 named the wording in the last run |
+| OBS-04: no run record of model, time and tokens per claim | Open: G-05 not approved. With Langfuse's keys set, the traces give each claim's model, time and tokens |
+| NFR-CONC-01: one run at a time | Documented: a second run would carry on with a claim the first is still working. The backend still allows one decision and one payment |
+| SEC-13: the agent and the backend share one database user | Open: a user of its own is proposed for the move to the cloud |
 | OBS-06: the scoring report isn't saved | Open: G-06 not approved. Rerun `uv run -m scoring` against the backend to see it again |

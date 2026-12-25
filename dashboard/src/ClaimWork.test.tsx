@@ -302,7 +302,8 @@ it("lets a handler sign off a held payment", async () => {
     status: "decided",
     payment: { amount: 1350, paid_at: decidedAt, ...signOff },
   };
-  const payment = await panel.findByText(/^Paid/, {}, { timeout: 3000 });
+  // Sooner than the page's usual refresh, every 2 seconds.
+  const payment = await panel.findByText(/^Paid/, {}, { timeout: 1600 });
   expect(payment.textContent).toBe(
     `Paid $1,350.00, signed off by Dana Whitfield at ${at}`,
   );

@@ -1,7 +1,9 @@
 """The UnderCover Agent."""
 
+import logging
 import os
 import uuid
+from contextvars import Context
 from typing import Any, NamedTuple
 
 from langchain.agents import create_agent
@@ -24,6 +26,7 @@ from agent.checkpoints import checkpointer
 from agent.graph import claim_graph, first_state
 from agent.tools import BackendError, call_backend, queue_tools
 
+logger = logging.getLogger(__name__)
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 # Each model call times out after this many seconds.
@@ -100,7 +103,7 @@ def carry_on(claim: dict[str, Any], llm: BaseChatModel | None = None) -> None:
     work = graph_for(claim_id, llm)
     saved = work.get_state(config)
     if saved.interrupts:  # an unfinished claim isn't held, so it's signed off
-        work.invoke(Command(resume=True), config, durability="sync")
+        pay_after_sign_off(work, config)
         return
     if saved.next:
         work.invoke(None, config, durability="sync")
@@ -108,7 +111,13 @@ def carry_on(claim: dict[str, Any], llm: BaseChatModel | None = None) -> None:
         work.invoke(first_state(claim_id), config, durability="sync")
     # A sign-off can arrive before the work reaches its pause.
     if work.get_state(config).interrupts and not held(claim_id):
-        work.invoke(Command(resume=True), config, durability="sync")
+        pay_after_sign_off(work, config)
+
+
+def pay_after_sign_off(work: CompiledStateGraph, config: RunnableConfig) -> None:
+    """Resume the graph from its pause. Only the payment is left, which is safe to
+    repeat, so save once at the end: a handler is waiting to see it paid."""
+    work.invoke(Command(resume=True), config, durability="exit")
 
 
 def held(claim_id: str) -> bool:
@@ -181,6 +190,8 @@ def settle(claim_id: str, problem: str) -> str:
     if claim["decision"] is None:
         line = fail(claim_id, problem)
     else:
+        if problem != NO_DECISION:
+            logger.warning("%s failed after its decision: %s", claim_id, problem)
         line = outcome(pay_if_due(claim))
     tracing.send()
     return line
@@ -299,7 +310,9 @@ def hand_out_claims(
     def hand_out(claim_id: str) -> str:
         """Work one claim with a fresh claim agent, and get back a one-line
         report of what became of it."""
-        return queue.work(claim_id)
+        # In a context of its own, or the claim's graph would run as a part of the
+        # queue agent's, and its trace would lose its session.
+        return Context().run(queue.work, claim_id)
 
     agent = create_agent(
         llm or model(),

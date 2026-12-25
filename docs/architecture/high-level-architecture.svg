@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1000" viewBox="0 0 1680 1000" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" width="2020" height="1000" viewBox="0 0 2020 1000" role="img" aria-labelledby="title desc">
   <title id="title">UnderCover claims platform: container architecture</title>
-  <desc id="desc">C4 level 2 view of the claims platform as built: the dashboard, backend API, SQLite store, seed command, the UnderCover Agent as a queue agent and a claim agent, scoring and the OpenRouter model gateway, with the localhost trust boundary and the evaluation zone.</desc>
+  <desc id="desc">C4 level 2 view of the claims platform as built: the dashboard, backend API, seed command, the UnderCover Agent as a queue agent, a claim agent and a service, scoring, the records on Supabase or in SQLite, the OpenRouter model gateway and Langfuse, with the localhost trust boundary and the evaluation zone.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#073B4C"/>
@@ -29,22 +29,22 @@
     </style>
   </defs>
 
-  <rect width="1680" height="1000" fill="#F0F4F5"/>
+  <rect width="2020" height="1000" fill="#F0F4F5"/>
 
   <text class="h1" x="40" y="42">UnderCover claims platform: container architecture</text>
-  <text class="sub" x="40" y="66">C4 level 2, as built on December 10, 2026 with change manish-harness. Every box exists in the code; the dashed store is built but not yet in use.</text>
+  <text class="sub" x="40" y="66">C4 level 2, as built on December 25, 2026 with change manish-durable. Every box exists in the code; the dashed store is built but not yet in use.</text>
 
   <!-- Trust boundary: the developer machine -->
   <rect x="230" y="90" width="1080" height="885" rx="14" fill="none" stroke="#EF476F" stroke-width="2" stroke-dasharray="7 5"/>
   <text class="zone" x="246" y="113" fill="#B8284F" style="fill:#B8284F">Developer machine: localhost only (SEC-11), no sign-in (OOS-02)</text>
 
   <!-- External zone -->
-  <rect x="1340" y="165" width="310" height="200" rx="14" fill="none" stroke="#118AB2" stroke-width="2" stroke-dasharray="7 5"/>
+  <rect x="1340" y="165" width="310" height="575" rx="14" fill="none" stroke="#118AB2" stroke-width="2" stroke-dasharray="7 5"/>
   <text class="zone" x="1356" y="187" style="fill:#0E6E8E">External: internet</text>
 
   <!-- Agent process zone -->
-  <rect x="1000" y="165" width="290" height="320" rx="12" fill="none" stroke="#073B4C" stroke-width="1.2" stroke-dasharray="3 3"/>
-  <text class="zone" x="1014" y="186" style="font-size:12px">Agent process</text>
+  <rect x="1000" y="165" width="290" height="315" rx="12" fill="none" stroke="#073B4C" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <text class="zone" x="1014" y="186" style="font-size:12px">The agent: a run and a service</text>
 
   <!-- Evaluation zone -->
   <rect x="560" y="700" width="560" height="248" rx="12" fill="#FFF6E0" stroke="#C98A00" stroke-width="1.6" stroke-dasharray="7 5"/>
@@ -65,10 +65,27 @@
   <path class="flow" d="M750,215 L750,177"/>
   <text class="lbl" x="760" y="200">reads</text>
 
-  <!-- backend -> db -->
-  <path class="flow" d="M750,355 L750,418"/>
-  <text class="lbl" x="760" y="378">SQL, one conditional</text>
-  <text class="lbl" x="760" y="392">update per state change</text>
+  <!-- backend -> sqlite -->
+  <path class="flow" d="M700,355 L700,418"/>
+  <text class="lbl mid" x="700" y="380">without Supabase,</text>
+  <text class="lbl mid" x="700" y="394">and in the tests</text>
+
+  <!-- backend -> supabase -->
+  <path class="flow" d="M850,355 L850,635 L1378,635"/>
+  <text class="lbl mid" x="1090" y="627">SQL over TLS, 4 connections</text>
+
+  <!-- agent -> supabase -->
+  <path class="flow" d="M1270,480 L1270,595 L1378,595"/>
+  <text class="lbl" x="1228" y="530" text-anchor="end">the claim agent's progress,</text>
+  <text class="lbl" x="1228" y="544" text-anchor="end">2 connections a process</text>
+
+  <!-- backend -> agent's service -->
+  <path class="flow" d="M868,353 L868,434 L1023,434"/>
+  <text class="lbl" x="876" y="426">resume a claim</text>
+
+  <!-- service -> claim agent -->
+  <path class="flow" d="M1145,398 L1145,382"/>
+  <text class="lbl" x="1154" y="394">resumes its graph</text>
 
   <!-- queue agent -> backend -->
   <path class="flow" d="M1025,240 L882,240"/>
@@ -90,16 +107,21 @@
   <text class="lbl mid" x="1322" y="227">HTTPS chat API</text>
 
   <!-- claim agent -> openrouter -->
-  <path class="flow" d="M1265,335 L1500,335 L1500,297"/>
-  <text class="lbl mid" x="1390" y="327">claim content</text>
+  <path class="flow" d="M1265,312 L1325,312 L1325,270 L1378,270"/>
+  <text class="lbl mid" x="1322" y="327">claim content</text>
 
-  <!-- secrets -> agents -->
-  <path class="flow" d="M1105,412 L1105,382"/>
-  <text class="lbl" x="1115" y="402">API key, model</text>
+  <!-- claim agent -> langfuse -->
+  <path class="flow" d="M1265,362 L1378,362"/>
+  <text class="lbl mid" x="1322" y="354">traces</text>
+
+  <!-- secrets -> agent, backend -->
+  <path class="flow" d="M1145,152 L1145,163"/>
+  <path class="flow" d="M1035,130 L870,130 L870,213"/>
+  <text class="lbl mid" x="950" y="122">DATABASE_URL</text>
 
   <!-- seed -> db -->
-  <path class="flow" d="M510,472 L628,472"/>
-  <text class="lbl mid" x="569" y="464">rebuilds</text>
+  <path class="flow" d="M510,472 L588,472"/>
+  <text class="lbl mid" x="549" y="464">rebuilds</text>
 
   <!-- seed -> records -->
   <path class="flow" d="M395,504 L395,558"/>
@@ -118,7 +140,7 @@
   <text class="lbl mid" x="320" y="684">runs</text>
 
   <!-- operator -> agent process -->
-  <path class="flow" d="M110,724 L110,962 L1240,962 L1240,487"/>
+  <path class="flow" d="M110,724 L110,962 L1240,962 L1240,482"/>
   <text class="lbl mid" x="420" y="954">runs the queue, capped for a trial, or one claim</text>
 
   <!-- scoring -> backend -->
@@ -159,14 +181,14 @@
   <rect class="box" x="620" y="215" width="260" height="140" rx="10"/>
   <text class="t" x="750" y="241">Backend API</text>
   <text class="d" x="750" y="261">FastAPI on uvicorn</text>
-  <text class="m" x="750" y="279">127.0.0.1:8000, 21 operations</text>
+  <text class="m" x="750" y="279">127.0.0.1:8000, 23 operations</text>
   <text class="d" x="750" y="303">Owns state and every rule (ADR-01):</text>
-  <text class="d" x="750" y="320">lifecycle, payment hold, sign-off,</text>
+  <text class="d" x="750" y="320">lifecycle, payouts, hold, sign-off,</text>
   <text class="d" x="750" y="337">failures, runs, sections</text>
 
   <rect class="box" x="280" y="440" width="230" height="64" rx="10"/>
   <text class="t" x="395" y="466">Seed command</text>
-  <text class="m" x="395" y="487">uv run -m backend.seed</text>
+  <text class="m" x="395" y="487">npm run seed</text>
 
   <rect class="box" x="1025" y="198" width="240" height="74" rx="10"/>
   <text class="t" x="1145" y="220">Queue agent</text>
@@ -175,13 +197,18 @@
 
   <rect class="box" x="1025" y="290" width="240" height="90" rx="10"/>
   <text class="t" x="1145" y="312">Claim agent</text>
-  <text class="d" x="1145" y="330">One per claim, from a clean start</text>
+  <text class="d" x="1145" y="330">A LangGraph graph, one per claim</text>
   <text class="d" x="1145" y="346">Tools bound to its claim,</text>
-  <text class="d" x="1145" y="362">25-turn limit, reports one line</text>
+  <text class="d" x="1145" y="362">30 model calls, saved every step</text>
 
-  <rect class="box" x="1025" y="414" width="160" height="56" rx="8"/>
-  <text class="t13" x="1105" y="437">Secrets: .env</text>
-  <text class="m" x="1105" y="456">OPENROUTER_API_KEY</text>
+  <rect class="box" x="1025" y="400" width="240" height="66" rx="10"/>
+  <text class="t" x="1145" y="422">Agent's service</text>
+  <text class="m" x="1145" y="439">127.0.0.1:8002</text>
+  <text class="d" x="1145" y="456">Pays a claim after a sign-off</text>
+
+  <rect class="box" x="1035" y="104" width="220" height="48" rx="8"/>
+  <text class="t13" x="1145" y="124">Secrets: .env</text>
+  <text class="d" x="1145" y="142">OpenRouter, Supabase, Langfuse</text>
 
   <rect class="box" x="590" y="740" width="240" height="90" rx="10"/>
   <text class="t" x="710" y="766">Scoring</text>
@@ -189,11 +216,11 @@
   <text class="d" x="710" y="806">Scores, held-out build, latency</text>
 
   <!-- ===== Data stores (cylinders) ===== -->
-  <path class="store" d="M630,430 V520 A120,10 0 0 0 870,520 V430 A120,10 0 0 0 630,430 Z"/>
-  <ellipse class="store" cx="750" cy="430" rx="120" ry="10"/>
-  <text class="t" x="750" y="466">SQLite store</text>
-  <text class="m" x="750" y="485">undercover.db</text>
-  <text class="d" x="750" y="505">claims, runs, decisions, steps</text>
+  <path class="store" d="M590,430 V520 A110,10 0 0 0 810,520 V430 A110,10 0 0 0 590,430 Z"/>
+  <ellipse class="store" cx="700" cy="430" rx="110" ry="10"/>
+  <text class="t" x="700" y="466">SQLite store</text>
+  <text class="m" x="700" y="485">undercover.db</text>
+  <text class="d" x="700" y="505">the same tables and queries</text>
 
   <path class="store" d="M280,570 V650 A115,10 0 0 0 510,650 V570 A115,10 0 0 0 280,570 Z"/>
   <ellipse class="store" cx="395" cy="570" rx="115" ry="10"/>
@@ -218,7 +245,20 @@
   <text class="d wd" x="1500" y="252">External model gateway</text>
   <text class="m wd" x="1500" y="270">deepseek/deepseek-v4.1-flash</text>
 
+  <rect class="ext" x="1380" y="330" width="240" height="64" rx="10"/>
+  <text class="t w" x="1500" y="357">Langfuse</text>
+  <text class="d wd" x="1500" y="377">Traces, only with its keys set</text>
+
+  <path class="store" d="M1380,562 V702 A120,10 0 0 0 1620,702 V562 A120,10 0 0 0 1380,562 Z"/>
+  <ellipse class="store" cx="1500" cy="562" rx="120" ry="10"/>
+  <text class="t" x="1500" y="600">Supabase Postgres</text>
+  <text class="m" x="1500" y="620">schema undercover</text>
+  <text class="d" x="1500" y="642">Records: claims, decisions,</text>
+  <text class="d" x="1500" y="658">sign-offs, payments, runs, steps</text>
+  <text class="d" x="1500" y="682">The claim agent's saved progress</text>
+
   <!-- ===== Legend ===== -->
+  <g transform="translate(350,-275)">
   <rect x="1340" y="440" width="310" height="480" rx="12" fill="#FFFFFF"/>
   <text x="1360" y="470" style="font-size:15px;font-weight:700">Legend</text>
 
@@ -251,5 +291,6 @@
   <path class="flow" d="M1360,860 L1418,860"/>
   <text class="leg" x="1435" y="864">Synchronous call or file read</text>
 
-  <text class="leg" x="1360" y="896" style="fill:#3F5F69">No asynchronous messaging exists.</text>
+  <text class="leg" x="1360" y="896" style="fill:#3F5F69">A resume call is answered before its work.</text>
+  </g>
 </svg>

@@ -5,7 +5,7 @@
 | Change | `manish-durable`, on the branch of the same name |
 | Intent | `docs/changes/manish-durable/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and the area files it touches: `claims.md`, `agent.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Not started |
+| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day |
 | Written | December 25, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day3.ipynb` and build the solution in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -193,15 +193,15 @@ On the claim page, a claim signed off but not yet paid says "Signed off by Dana 
 
 Every run uses the default model and starts with a reseed of Supabase.
 
-- [ ] **A capped run.** `uv run -m agent --cap 5` works five claims and leaves 20 waiting. A claim over the limit waits for a sign-off. In the last trial that was CLM-1003, at $3,750
-- [ ] **A sign-off.** Signed off on the dashboard, it shows as paid within 5 seconds, with the handler and the time
-- [ ] **A kill.** A run killed after a claim's first steps carries on the next time, with the same thread, the failures unchanged and one decision
-- [ ] **Connections.** Supabase shows at most 12 `postgres` connections during the run, read through its MCP server
-- [ ] **Traces.** Langfuse's API shows the held claim's session with traces from before and after the sign-off
-- [ ] **A full, scored run** (D-03), with the score recorded whether or not it meets the targets. The instructions aren't changed to chase it
-- [ ] `npm run check` passes with `.env` moved out of the way, and `.env` is put back
-- [ ] `STATUS.md` has the results, the commands, the runbook and the new limits. `SPEC.md`, `quality.md`, `governance.md` and `docs/architecture/high-level-architecture.md` with its diagram match the product
-- [ ] The commit's evidence is gathered as section 6 of `REVIEW.md` asks
+- [x] **A capped run.** `uv run -m agent --cap 5` works five claims and leaves 20 waiting. A claim over the limit waits for a sign-off. In the last trial that was CLM-1003, at $3,750
+- [x] **A sign-off.** Signed off on the dashboard, it shows as paid within 5 seconds, with the handler and the time. (5.2 seconds at first. After a fix, 3.4 to 3.5 seconds, three times)
+- [x] **A kill.** A run killed after a claim's first steps carries on the next time, with the same thread, the failures unchanged and one decision
+- [x] **Connections.** Supabase shows at most 12 `postgres` connections during the run, read through its MCP server. (At most 8. Read with a query instead, as the MCP server wasn't signed in)
+- [x] **Traces.** Langfuse's API shows the held claim's session with traces from before and after the sign-off
+- [x] **A full, scored run** (D-03), with the score recorded whether or not it meets the targets. The instructions aren't changed to chase it
+- [x] `npm run check` passes with `.env` moved out of the way, and `.env` is put back
+- [x] `STATUS.md` has the results, the commands, the runbook and the new limits. `SPEC.md`, `quality.md`, `governance.md` and `docs/architecture/high-level-architecture.md` with its diagram match the product
+- [x] The commit's evidence is gathered as section 6 of `REVIEW.md` asks
 
 ## 6. How the plan covers the intent
 

@@ -139,7 +139,7 @@ def test_a_model_that_keeps_failing_fails_the_claim(client):
     )
 
 
-def test_a_failure_after_the_decision_keeps_the_decision(client, monkeypatch):
+def test_a_failure_after_the_decision_keeps_the_decision(client, monkeypatch, caplog):
     """The step after the payment can't be recorded. The claim is still paid."""
     original = graph.record
 
@@ -153,6 +153,7 @@ def test_a_failure_after_the_decision_keeps_the_decision(client, monkeypatch):
     assert main.work_claim("CLM-1001", model) == "CLM-1001  approve  $420.00  paid"
     claim = client.get("/api/claims/CLM-1001").json()
     assert (claim["status"], claim["failures"]) == ("decided", 0)
+    assert "CLM-1001 failed after its decision: BackendError: 503" in caplog.text
 
 
 def test_the_agent_works_out_the_payout_with_the_payout_tool(client):

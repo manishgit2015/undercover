@@ -34,7 +34,7 @@ There's no log aggregation or metrics system, and none is required for a local p
 | OBS-02 | Every decision and payment must record when it happened, and every sign-off who did it and when | Built. `signed_off_by` holds the handler's name and `signed_off_at` the time. **[PROPOSED]**: store the handler id as well, since names can change (Q-15) |
 | OBS-03 | A run must print one line per claim as it's worked, then the summary, and store its cap, model, to-do list and summary (FR-AGT-08, FR-AGT-22) | Built |
 | OBS-07 | The agent's work on each claim must be traced in Langfuse when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set, and never otherwise. All the work on a claim's thread goes in one session, named `<claim id>-<thread id>`, and each piece of work is a trace of its own. Traces are sent once the piece of work is done | Built (VC-65). The queue agent isn't traced |
-| OBS-04 | **[PROPOSED]** Each run should record its model, its time taken and its token use per claim, so NFR-PERF-01 and NFR-COST-01 can be measured | **[GAP]** Not built |
+| OBS-04 | **[PROPOSED]** Each run should record its model, its time taken and its token use per claim, so NFR-PERF-01 and NFR-COST-01 can be measured without Langfuse | **[GAP]** Not built in our own records. The traces give all three when Langfuse's keys are set (OBS-07) |
 | OBS-05 | The backend must log each request's method, path, status and time | uvicorn's access log |
 | OBS-06 | **[PROPOSED]** The scoring run should save its report with the model, the instructions' git commit and the date, so results can be compared over time | **[GAP]** Not built. The report is printed only |
 

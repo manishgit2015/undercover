@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useParams } from "react-router";
 import { ApiError, api, type Claim } from "../api";
 import { StatusChip } from "../components/Chips";
@@ -10,10 +10,22 @@ import { StepList } from "../components/StepList";
 import { date, failures, label, money } from "../format";
 import { REFRESH_MS, useLoad } from "../useLoad";
 
+// While the agent pays a signed-off claim, its handler is waiting to see it.
+const PAYING_REFRESH_MS = 1000;
+
 export function ClaimPage() {
   const { claimId = "" } = useParams();
   const load = useCallback(() => api.getClaim(claimId), [claimId]);
   const { data: claim, error, reload } = useLoad(load, REFRESH_MS);
+
+  const paying = claim?.sign_off != null && !claim.payment;
+  useEffect(() => {
+    if (!paying) return;
+    const timer = setInterval(reload, PAYING_REFRESH_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [paying, reload]);
 
   if (!claim) {
     if (error instanceof ApiError && error.status === 404)
