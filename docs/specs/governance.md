@@ -27,6 +27,7 @@ The head of claims operations approves scope, business rules and accuracy target
 | Accepted risks: no sign-in, sign-off without identity (Q-05) | Forward deployed engineer | Accepted for the pilot | December 8, 2026 |
 | ADR-07 (a), ADR-08 (a), ADR-09, ADR-10 and ADR-11 | Forward deployed engineer | Accepted, with change `manish-mvp`'s plan | December 8, 2026 |
 | Change `manish-harness`: its plan, decisions D-01 to D-17, ADR-12 to ADR-16, the changes to the specification and to `REVIEW.md`, the instructions moved to `backend/instructions/`, and the live runs' spend | Forward deployed engineer | Approved, with the plan | December 10, 2026 |
+| Change `manish-durable`: its plan, decisions D-01 to D-19, its changes to the specification, `REVIEW.md`, the claim agent's instructions and the build configuration, its connections to Supabase and Langfuse, and its live runs, one of them full and scored | Forward deployed engineer | Approved, with the plan | December 25, 2026 |
 | ADR-06 | Forward deployed engineer, with the business owner | Pending | |
 | Data sent to the model provider (Q-13) | Forward deployed engineer | Pending | |
 | Operational readiness (`specs/operations.md`) | Forward deployed engineer | Pending | |
@@ -49,7 +50,7 @@ Resolved questions stay in the table, so their IDs and reasoning aren't lost.
 | Q-10 | Keep money as floats? | Rounding risk is small at these amounts | ADR-06 | Open, not blocking |
 | Q-11 | Should the backend URL be configurable in the agent and scoring? | Only matters off one machine | Not needed while everything runs on one machine | Open, not blocking |
 | Q-12 | Should the agent be measured against the injected claim in `data/security/`? | Tests whether claim content can steer the agent. The payment controls hold regardless | (a) Add it to scoring as a separate security check. (b) Leave it for the security build | Open, not blocking |
-| Q-13 | May claim data, including names, be sent to an outside model provider, and how long are steps kept? | A privacy decision UnderCover hasn't made | UnderCover's call | Open. Blocking before any real data |
+| Q-13 | May claim data, including names, be sent to an outside model provider and to Langfuse, and how long are steps and traces kept? | A privacy decision UnderCover hasn't made | UnderCover's call | Open. Blocking before any real data |
 | Q-14 | Should an operator be able to return a stuck claim to the queue? | One failed run used to mean a full reseed | ADR-08 | Resolved: `return_claim`, December 8, 2026. Since change `manish-harness`, a failed claim goes back on its own (FR-AGT-15) and the next run recovers a stopped one (FR-LC-12), so `return_claim` is needed only to work a stuck claim sooner |
 | Q-15 | Should a sign-off record the handler's id as well as their name? | Names can change, and ids identify the record | Proposed: yes, as an added field | Open, not blocking |
 | Q-16 | Who approves security, data protection and operational readiness? | The approvals table needs an owner | The forward deployed engineer, for the pilot | Resolved, December 8, 2026 |

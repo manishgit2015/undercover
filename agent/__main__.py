@@ -4,6 +4,8 @@ uv run -m agent [CLM-1001 | --cap N]"""
 import io
 import sys
 
+from dotenv import load_dotenv
+
 from agent.main import work_claim, work_queue
 
 USAGE = "Usage: uv run -m agent [CLM-1001 | --cap N]"
@@ -29,4 +31,5 @@ def main(args: list[str]) -> None:
 
 
 if __name__ == "__main__":
+    load_dotenv(override=True)
     main(sys.argv[1:])

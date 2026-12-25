@@ -129,11 +129,11 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 
 **Builds:** the callback handler and the session name on each claim's work, and loading `.env` moved out of `agent/main.py` (D-04).
 
-- [ ] With no Langfuse keys, the agent runs as before and creates no Langfuse client
-- [ ] With keys and a stand-in handler, a stub run passes it `CLM-1001-<thread id>` as the session. Nothing is sent over the network
-- [ ] Importing any module in `agent/` leaves the environment unchanged, and a test proves it
-- [ ] The API keys don't appear in what the handler receives
-- [ ] Specification: `operations.md` (observability), `security.md` (privacy), `architecture.md` (integration and an ADR) and `governance.md` (Q-13)
+- [x] With no Langfuse keys, the agent runs as before and creates no Langfuse client
+- [x] With keys and a stand-in handler, a stub run passes it `CLM-1001-<thread id>` as the session. Nothing is sent over the network
+- [x] Importing any module in `agent/` leaves the environment unchanged, and a test proves it
+- [x] The API keys don't appear in what the handler receives
+- [x] Specification: `operations.md` (observability), `security.md` (privacy), `architecture.md` (integration and an ADR) and `governance.md` (Q-13)
 
 ### Phase 3: our records on Supabase
 

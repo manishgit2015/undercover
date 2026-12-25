@@ -5,7 +5,6 @@ import os
 import uuid
 from typing import Any, NamedTuple
 
-from dotenv import load_dotenv
 from langchain.agents import create_agent
 from langchain.agents.middleware import (
     AgentMiddleware,
@@ -20,9 +19,8 @@ from langchain_openai import ChatOpenAI
 from langgraph.checkpoint.memory import InMemorySaver
 from pydantic import SecretStr
 
+from agent import tracing
 from agent.tools import queue_tools, read_heading, request, tools_for
-
-load_dotenv(override=True)
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
@@ -120,7 +118,7 @@ def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
     )
     states = agent.stream(
         {"messages": [{"role": "user", "content": f"Claim {claim_id}"}]},
-        config={"configurable": {"thread_id": thread_id}},
+        config=tracing.claim_config(claim_id, thread_id),
         stream_mode="values",
     )
     messages = next(states)["messages"]
@@ -180,6 +178,14 @@ def attempt(claim_id: str, llm: BaseChatModel | None = None) -> Report:
         return Report(f"{claim_id}  not started: {error}", started=False)
     except Exception as error:  # any failure before a decision is counted
         problem = describe(error)
+    report = settle(claim_id, problem)
+    tracing.send()
+    return report
+
+
+def settle(claim_id: str, problem: str) -> Report:
+    """Finish a claim once its agent has ended: fail it if it's undecided, or
+    pay an approval that wasn't paid."""
     claim = call_backend("GET", f"/api/claims/{claim_id}")
     if claim["status"] == "in_progress":
         return Report(fail(claim_id, problem), started=True)

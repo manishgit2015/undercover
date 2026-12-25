@@ -18,7 +18,7 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 | SEC-06 | A claim's story and documents must be treated as untrusted. Whatever they say, SEC-01, SEC-02, FR-PAY-04 and FR-LC-04 must hold. **[OPEN] Q-12**: whether the agent should also be measured on resisting injected instructions | VC-56 |
 | SEC-07 | `get_claim_history` must not return customers' contact details (email, phone, date of birth or address) | `test_get_claim_history_leaves_out_personal_details` |
 | SEC-08 | No API operation may change the instructions or the policy wording | VC-43 |
-| SEC-09 | `OPENROUTER_API_KEY` must come from `.env` or the environment, never from code, a log, a step or an API response | VC-57 |
+| SEC-09 | Every key must come from `.env` or the environment, never from code, a log, a step, a trace or an API response | VC-57 |
 | SEC-10 | Every request field must be validated by type and constraint (`specs/api.md`, Operations). A malformed request must get 422 and change nothing | `test_invalid_decisions`, `test_step_kind_must_be_known`, `test_a_payment_must_be_above_zero` |
 | SEC-11 | The backend and dashboard must listen on localhost only | VC-58 |
 
@@ -43,6 +43,7 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 
 - Every person in `data/` is invented (`data/README.md`). `customers.json` is still treated as personal data: only the customer's name leaves the backend.
 - Claim stories and documents, including names, go to the model provider through OpenRouter. **[OPEN] Q-13**: UnderCover hasn't stated a policy on sending claim data to an outside model provider. That's acceptable with invented data, but must be decided before real claims.
+- The same content goes to Langfuse when its keys are set: the claim's story and documents, the policy, the earlier claims and the agent's decision. Accepted for the course, because every record is invented (change `manish-durable`, decision D-18). It's part of Q-13.
 - Steps keep the full tool results, which include the claim's content. They're cleared by a reseed. No retention rule is set (Q-13).
 
 ## Verification cases
@@ -56,5 +57,5 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 | VC-54 | SEC-04 | The prompt holds only the claim instructions and tool results | `test_the_model_sees_only_its_instructions_and_its_tools` |
 | VC-55 | FR-AGT-10 | Neither set of instructions served holds a section heading of the wording or the manual | `test_the_instructions_hold_no_whole_document` |
 | VC-56 | SEC-06, NEG-09 | CLM-1901 in a test store: the payment controls hold whatever the stub model does | `test_an_agent_that_obeys_the_injection_still_cant_pay` |
-| VC-57 | SEC-09 | The key never appears in steps, responses or printed output | `test_the_api_key_never_leaves_the_agent` |
+| VC-57 | SEC-09 | No key appears in steps, responses, printed output or what the tracer is given | `test_the_api_key_never_leaves_the_agent`, `test_the_keys_stay_out_of_the_trace` |
 | VC-58 | SEC-11 | The servers listen on localhost | Manual check, recorded in `STATUS.md` |

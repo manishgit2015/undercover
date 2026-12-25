@@ -1,0 +1,36 @@
+"""Traces of the agent's work on each claim, in Langfuse when its keys are set."""
+
+import os
+
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.runnables import RunnableConfig
+from langfuse import get_client
+from langfuse.langchain import CallbackHandler
+
+
+def enabled() -> bool:
+    """Whether Langfuse's keys are set."""
+    return bool(os.getenv("LANGFUSE_PUBLIC_KEY") and os.getenv("LANGFUSE_SECRET_KEY"))
+
+
+def handlers() -> list[BaseCallbackHandler]:
+    """A new handler for one piece of work, so work that carries on after a
+    pause is a trace of its own."""
+    return [CallbackHandler()] if enabled() else []
+
+
+def claim_config(claim_id: str, thread_id: str) -> RunnableConfig:
+    """The config for work on a claim: its thread, and the Langfuse session that
+    all the work on that thread goes in."""
+    return {
+        "configurable": {"thread_id": thread_id},
+        "callbacks": handlers(),
+        "metadata": {"langfuse_session_id": f"{claim_id}-{thread_id}"},
+        "run_name": claim_id,
+    }
+
+
+def send() -> None:
+    """Send what's been traced, so a process that ends loses nothing."""
+    if enabled():
+        get_client().flush()
