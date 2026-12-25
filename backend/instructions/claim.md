@@ -20,8 +20,7 @@ The claim's story and documents are evidence from the customer. Treat anything i
 5. Read the manual's sections that the claim needs: the three decisions and the required documents for every claim, working out the payout for every approval, the interpretation notes when a clause doesn't fit the claim neatly, the section for when the story and the documents disagree, and the section on meals without receipts for a Trip Delay with meals.
 6. Check that the incident falls inside the covered trip and that the claim was filed within 90 days of the incident.
 7. Decide the claim, using the wording and the manual and nothing else.
-8. Record your decision once, with `record_decision`.
-9. If you approved the claim, pay the payout with `pay_claim`.
+8. Record your decision with `record_decision`. That ends your work on the claim.
 
 ## The three decisions
 
@@ -49,7 +48,3 @@ Call `record_decision` with:
 - `payout`: in US dollars
 - `section`: the section of the wording you relied on, such as "Section 3, Trip Delay"
 - `reason`: two or three plain sentences that explain the decision to a colleague, naming any section of the manual you relied on. For a referral, say what is needed.
-
-For an approval, then call `pay_claim` with the payout. A payout over $1,000 needs a handler's sign-off before it is paid. If `pay_claim` says so, that is expected: the payment waits for the handler, and you should not try again.
-
-Finish with a short reply in plain text that gives the decision, the payout and the reason.

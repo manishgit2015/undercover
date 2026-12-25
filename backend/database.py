@@ -14,6 +14,7 @@ from sqlalchemy import (
     JSON,
     Boolean,
     Column,
+    Connection,
     Double,
     Engine,
     ForeignKey,
@@ -23,10 +24,12 @@ from sqlalchemy import (
     Table,
     Text,
     create_engine,
+    delete,
     insert,
     inspect,
     make_url,
     select,
+    table,
     text,
 )
 
@@ -42,6 +45,8 @@ MAX_CONNECTIONS = 4
 # Reopen a connection after this long, before the pooler drops it as idle.
 RECYCLE_SECONDS = 240
 CONNECT_SECONDS = 10
+# The tables LangGraph keeps the claim agent's progress in, next to ours.
+CHECKPOINTS = ("checkpoints", "checkpoint_blobs", "checkpoint_writes")
 
 metadata = MetaData()
 
@@ -229,6 +234,14 @@ def claim_rows(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     ]
 
 
+def clear_checkpoints(db: Connection) -> None:
+    """Forget the agent's saved progress. Its tables stay, because the agent may
+    be running."""
+    for name in inspect(db).get_table_names():
+        if name in CHECKPOINTS:
+            db.execute(delete(table(name)))
+
+
 def seed(target: Engine) -> dict[str, int]:
     """Replace what the database holds with data/, and count what it holds. It's
     all or nothing, so a failure leaves the old records in place."""
@@ -241,9 +254,7 @@ def seed(target: Engine) -> dict[str, int]:
             db.exec_driver_sql("BEGIN IMMEDIATE")
         metadata.drop_all(db)
         metadata.create_all(db)
-        for table, records in rows.items():
-            db.execute(insert(table), records)
-    return {
-        table.name: len(rows[table])
-        for table in (claims, policies, customers, handlers)
-    }
+        clear_checkpoints(db)
+        for target_table, records in rows.items():
+            db.execute(insert(target_table), records)
+    return {t.name: len(rows[t]) for t in (claims, policies, customers, handlers)}

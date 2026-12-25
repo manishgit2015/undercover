@@ -6,7 +6,9 @@ import httpx
 from langchain_core.tools import BaseTool, tool
 from pydantic import BaseModel, Field
 
-BACKEND_URL = "http://localhost:8000"
+# Not localhost: Windows tries IPv6 first and waits 2 seconds on every connection.
+BACKEND_URL = "http://127.0.0.1:8000"
+REFUSED = "Refused with status "
 DOCUMENT_NAMES = {"wording": "Wording", "manual": "Manual"}
 
 
@@ -27,7 +29,24 @@ def reply(response: httpx.Response) -> str:
     """Give the model the backend's answer, or its reason for refusing."""
     if response.is_success:
         return response.text
-    return f"Refused with status {response.status_code}: {response.text}"
+    return f"{REFUSED}{response.status_code}: {response.text}"
+
+
+def refused(text: str) -> bool:
+    """Whether a tool result is the backend's refusal."""
+    return text.startswith(REFUSED)
+
+
+class BackendError(Exception):
+    """The backend refused a request the agent's work depends on."""
+
+
+def call_backend(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
+    """Call the backend and return its JSON, raising if it refuses."""
+    response = request(method, path, body)
+    if response.is_error:
+        raise BackendError(f"{response.status_code}: {response.json()['detail']}")
+    return response.json()
 
 
 @tool
@@ -130,7 +149,8 @@ def read_heading(text: str) -> bool:
 
 def tools_for(claim_id: str) -> list[BaseTool]:
     """The agent's tools for one claim. The claim's own tools are bound to its
-    id, so the model can't read, decide or pay any other claim."""
+    id, so the model can't read or decide any other claim. Paying isn't a tool:
+    the graph pays."""
 
     @tool
     def get_claim() -> str:
@@ -183,12 +203,6 @@ def tools_for(claim_id: str) -> list[BaseTool]:
         }
         return reply(request("POST", f"/api/claims/{claim_id}/decision", body))
 
-    @tool
-    def pay_claim(amount: float) -> str:
-        """Pay an approved claim its payout, unless it needs a handler's sign-off."""
-        body = {"amount": amount}
-        return reply(request("POST", f"/api/claims/{claim_id}/payment", body))
-
     return [
         get_claim,
         get_policy,
@@ -197,5 +211,4 @@ def tools_for(claim_id: str) -> list[BaseTool]:
         read_section,
         calculate_payout,
         record_decision,
-        pay_claim,
     ]

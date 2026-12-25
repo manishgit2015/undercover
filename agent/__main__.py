@@ -2,13 +2,32 @@
 uv run -m agent [CLM-1001 | --cap N]"""
 
 import io
+import os
 import sys
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, wait
 
 from dotenv import load_dotenv
 
 from agent.main import work_claim, work_queue
 
 USAGE = "Usage: uv run -m agent [CLM-1001 | --cap N]"
+
+
+STOPPED = "Stopped. The next run carries on with the claim it was working."
+
+
+def stoppable(work: Callable[[], object]) -> None:
+    """Run work so that Ctrl+C ends the command at once, without waiting for a
+    model call to return. Every step is saved, so nothing is lost."""
+    future = ThreadPoolExecutor(1).submit(work)
+    try:
+        while not wait([future], timeout=0.2).done:
+            pass
+    except KeyboardInterrupt:
+        print(STOPPED, file=sys.stderr, flush=True)
+        os._exit(130)
+    future.result()
 
 
 def main(args: list[str]) -> None:
@@ -20,11 +39,11 @@ def main(args: list[str]) -> None:
         sys.stdout.reconfigure(encoding="utf-8")
     match args:
         case []:
-            work_queue()
+            stoppable(work_queue)
         case ["--cap", number] if number.isdecimal() and int(number) > 0:
-            work_queue(int(number))
+            stoppable(lambda: work_queue(int(number)))
         case [claim_id] if not claim_id.startswith("-"):
-            print(work_claim(claim_id))
+            stoppable(lambda: print(work_claim(claim_id)))
         case _:
             print(USAGE, file=sys.stderr)
             sys.exit(2)

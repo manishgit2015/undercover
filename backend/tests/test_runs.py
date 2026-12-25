@@ -35,17 +35,17 @@ def test_a_run_needs_a_cap_of_at_least_one_and_a_model(client):
     assert start_run(client, model="").status_code == 422
 
 
-def test_a_new_run_recovers_the_one_that_stopped(client):
+def test_a_new_run_marks_the_one_that_stopped_and_leaves_its_claim(client):
     first = start_run(client).json()
     start(client, "CLM-1001")
     second = start_run(client).json()
     assert client.get("/api/runs/latest").json()["run_id"] == second["run_id"]
     assert write(client, first["run_id"], ("Old", "to_do")).status_code == 409
     claim = client.get("/api/claims/CLM-1001").json()
-    assert (claim["status"], claim["failures"], claim["failure"]) == (
-        "waiting",
-        1,
-        "The run working it stopped partway",
+    assert (claim["status"], claim["failures"], claim["thread_id"]) == (
+        "in_progress",
+        0,
+        "t-1",
     )
 
 

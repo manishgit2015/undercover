@@ -11,10 +11,13 @@ from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import (
     Connection,
     RowMapping,
+    and_,
     case,
     delete,
+    exists,
     func,
     insert,
+    or_,
     select,
     update,
 )
@@ -66,7 +69,7 @@ from backend.payout import Terms, work_out_payout
 INSTRUCTIONS = Path(__file__).parent / "instructions"
 # A claim that fails this many times is left for a handler.
 MAX_FAILURES = 2
-STOPPED_PARTWAY = "The run working it stopped partway"
+NOT_IN_PROGRESS = "is not in progress, or has been decided"
 # The documents the agent can look up, and the setting that holds each.
 DOCUMENTS = {"wording": "policy_wording", "manual": "claims_manual"}
 
@@ -160,14 +163,24 @@ def to_claim(row: RowMapping) -> Claim:
     )
 
 
-def move(db: Connection, claim_id: str, old: str, new: str, refusal: str) -> None:
-    """Move a claim between states, or raise a 409 if another request moved it first."""
+# A claim with no decision yet. One that has been decided is never worked again.
+UNDECIDED = ~exists().where(decisions.c.claim_id == claims.c.claim_id)
+
+
+def moved(db: Connection, claim_id: str, old: str, new: str) -> bool:
+    """Move an undecided claim between states, unless another request moved it
+    first."""
     changed = db.execute(
         update(claims)
-        .where(claims.c.claim_id == claim_id, claims.c.status == old)
+        .where(claims.c.claim_id == claim_id, claims.c.status == old, UNDECIDED)
         .values(status=new)
     ).rowcount
-    if not changed:
+    return changed == 1
+
+
+def move(db: Connection, claim_id: str, old: str, new: str, refusal: str) -> None:
+    """Move an undecided claim between states, or raise a 409."""
+    if not moved(db, claim_id, old, new):
         raise HTTPException(409, f"Claim {claim_id} {refusal}")
 
 
@@ -180,8 +193,9 @@ def set_thread(db: Connection, claim_id: str, thread_id: str | None) -> None:
 
 def pay(
     db: Connection, claim_id: str, amount: float, signed_off_by: str | None
-) -> Payment:
-    """Record a payment on a claim, or raise a 409 if it has already been paid."""
+) -> None:
+    """Record a payment on a claim. Paying the same amount again changes nothing,
+    and any other amount raises a 409."""
     # An update that changes nothing locks the claim, so a second payment waits
     # here and then finds the first.
     db.execute(
@@ -189,21 +203,24 @@ def pay(
         .where(claims.c.claim_id == claim_id)
         .values(status=claims.c.status)
     )
-    paid = db.execute(select(payments).where(payments.c.claim_id == claim_id)).first()
-    if paid:
+    query = select(payments.c.amount).where(payments.c.claim_id == claim_id)
+    paid = db.execute(query).scalar_one_or_none()
+    if paid is None:
+        payment = Payment(amount=amount, paid_at=now(), signed_off_by=signed_off_by)
+        db.execute(insert(payments).values(claim_id=claim_id, **payment.model_dump()))
+    elif paid != amount:
         raise HTTPException(409, f"Claim {claim_id} has already been paid")
-    payment = Payment(amount=amount, paid_at=now(), signed_off_by=signed_off_by)
-    db.execute(insert(payments).values(claim_id=claim_id, **payment.model_dump()))
-    return payment
 
 
 def fail(db: Connection, claim_id: str, reason: str) -> None:
-    """Count a failure on a claim in progress, returning it to the queue or, on
-    its last allowed failure, leaving it for a handler."""
+    """Count a failure on an undecided claim in progress, returning it to the
+    queue or, on its last allowed failure, leaving it for a handler."""
     failures = claims.c.failures + 1
     changed = db.execute(
         update(claims)
-        .where(claims.c.claim_id == claim_id, claims.c.status == "in_progress")
+        .where(
+            claims.c.claim_id == claim_id, claims.c.status == "in_progress", UNDECIDED
+        )
         .values(
             status=case(
                 (failures >= MAX_FAILURES, "left_for_handler"), else_="waiting"
@@ -214,7 +231,7 @@ def fail(db: Connection, claim_id: str, reason: str) -> None:
         )
     ).rowcount
     if not changed:
-        raise HTTPException(409, f"Claim {claim_id} is not in progress")
+        raise HTTPException(409, f"Claim {claim_id} {NOT_IN_PROGRESS}")
 
 
 def find_run(db: Connection, run_id: int) -> Run:
@@ -262,6 +279,19 @@ def list_claims(db: Reader) -> list[ClaimSummary]:
     """List every claim in the queue, in id order."""
     rows = db.execute(claim_view.order_by(claims.c.claim_id)).mappings()
     return [to_summary(row) for row in rows]
+
+
+@app.get("/api/unfinished-claims", operation_id="list_unfinished_claims")
+def list_unfinished_claims(db: Reader) -> list[Claim]:
+    """List the claims whose work was stopped: those in progress or due a payment."""
+    unpaid = and_(
+        claims.c.status == "decided",
+        decisions.c.decision == "approve",
+        payments.c.claim_id.is_(None),
+    )
+    query = claim_view.where(or_(claims.c.status == "in_progress", unpaid))
+    rows = db.execute(query.order_by(claims.c.claim_id)).mappings()
+    return [to_claim(row) for row in rows]
 
 
 @app.get("/api/claims/{claim_id}", operation_id="get_claim")
@@ -319,7 +349,7 @@ def start_claim(claim_id: str, request: StartRequest, db: Database) -> Claim:
 def return_claim(claim_id: str, db: Database) -> Claim:
     """Return a claim stuck in progress to the queue, keeping its steps."""
     find_claim(db, claim_id)
-    move(db, claim_id, "in_progress", "waiting", "is not in progress")
+    move(db, claim_id, "in_progress", "waiting", NOT_IN_PROGRESS)
     set_thread(db, claim_id, None)
     return to_claim(find_claim(db, claim_id))
 
@@ -368,30 +398,36 @@ def record_decision(claim_id: str, request: DecisionRequest, db: Database) -> Cl
     payout = round(request.payout, 2)
     held = request.decision == "approve" and payout > approval_limit(db)
     status = "waiting_for_sign_off" if held else "decided"
-    move(db, claim_id, "in_progress", status, "is not in progress")
-    values = request.model_dump() | {"payout": payout, "decided_at": now()}
-    db.execute(insert(decisions).values(claim_id=claim_id, **values))
-    return to_claim(find_claim(db, claim_id))
+    values = request.model_dump() | {"payout": payout}
+    if moved(db, claim_id, "in_progress", status):
+        decision = insert(decisions).values(claim_id=claim_id, decided_at=now())
+        db.execute(decision.values(**values))
+        return to_claim(find_claim(db, claim_id))
+    # The same decision again is a repeat, after a stop, and changes nothing.
+    claim = find_claim(db, claim_id)
+    if values != {field: claim[field] for field in values}:
+        raise HTTPException(409, f"Claim {claim_id} {NOT_IN_PROGRESS}")
+    return to_claim(claim)
 
 
 @app.post("/api/claims/{claim_id}/payment", operation_id="pay_claim")
-def pay_claim(claim_id: str, request: PaymentRequest, db: Database) -> Payment:
+def pay_claim(claim_id: str, request: PaymentRequest, db: Database) -> Claim:
     """Pay an approved claim its payout, unless it needs a handler's sign-off."""
     claim = find_claim(db, claim_id)
     if claim["decision"] != "approve":
         raise HTTPException(409, f"Claim {claim_id} has not been approved")
-    if claim["paid_at"] is not None:
-        raise HTTPException(409, f"Claim {claim_id} has already been paid")
     if claim["status"] == "waiting_for_sign_off":
         raise HTTPException(
             403,
             f"A payout over {dollars(approval_limit(db))} needs a handler's sign-off",
         )
-    if round(request.amount, 2) != claim["payout"]:
+    amount = round(request.amount, 2)
+    if claim["paid_at"] is None and amount != claim["payout"]:
         raise HTTPException(
             422, f"The amount must be the approved payout of {dollars(claim['payout'])}"
         )
-    return pay(db, claim_id, claim["payout"], None)
+    pay(db, claim_id, amount, None)
+    return to_claim(find_claim(db, claim_id))
 
 
 @app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
@@ -410,18 +446,21 @@ def sign_off_claim(claim_id: str, request: SignOffRequest, db: Database) -> Clai
             403,
             f"{handler.name} can't sign off payouts over {dollars(approval_limit(db))}",
         )
-    move(db, claim_id, "waiting_for_sign_off", "decided", "is not waiting for sign-off")
+    changed = db.execute(
+        update(claims)
+        .where(claims.c.claim_id == claim_id, claims.c.status == "waiting_for_sign_off")
+        .values(status="decided")
+    ).rowcount
+    if not changed:
+        raise HTTPException(409, f"Claim {claim_id} is not waiting for sign-off")
     pay(db, claim_id, claim["payout"], handler.name)
     return to_claim(find_claim(db, claim_id))
 
 
 @app.post("/api/runs", operation_id="start_run")
 def start_run(request: StartRunRequest, db: Database) -> Run:
-    """Start a run, first recovering any run that stopped partway and its claims."""
+    """Start a run, first marking any run that stopped partway."""
     db.execute(update(runs).where(runs.c.status == "running").values(status="stopped"))
-    in_progress = select(claims.c.claim_id).where(claims.c.status == "in_progress")
-    for claim_id in db.execute(in_progress.order_by(claims.c.claim_id)).scalars().all():
-        fail(db, claim_id, STOPPED_PARTWAY)
     run = insert(runs).values(
         started_at=now(), status="running", **request.model_dump()
     )

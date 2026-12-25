@@ -11,12 +11,13 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 
 ## Operations
 
-All paths start with `/api`. There are 22 operations.
+All paths start with `/api`. There are 23 operations.
 
 | Operation id | Method and path | Request | Success | Refusals |
 | --- | --- | --- | --- | --- |
 | `health` | GET `/health` | none | 200 `{"status":"ok"}` | none |
 | `list_claims` | GET `/claims` | none | 200 `ClaimSummary[]` in id order | none |
+| `list_unfinished_claims` | GET `/unfinished-claims` | none | 200 `Claim[]` in id order: in progress, or approved, not held and unpaid | none |
 | `get_claim` | GET `/claims/{claim_id}` | none | 200 `Claim` | 404 |
 | `get_policy` | GET `/policies/{policy_id}` | none | 200 `Policy` | 404 |
 | `get_claim_history` | GET `/customers/{customer_id}/claims` | none | 200 `PreviousClaim[]`, with no contact details | 404 |
@@ -24,21 +25,21 @@ All paths start with `/api`. There are 22 operations.
 | `get_instructions` | GET `/instructions` | none | 200 `Instructions` | none |
 | `list_steps` | GET `/claims/{claim_id}/steps` | none | 200 `Step[]` in order | 404 |
 | `start_claim` | POST `/claims/{claim_id}/start` | `{"thread_id": str ≥1 char}` | 200 `Claim` | 404, 409 not waiting, 422 |
-| `return_claim` | POST `/claims/{claim_id}/return` | none | 200 `Claim`, now `waiting` with no thread id | 404, 409 not in progress |
+| `return_claim` | POST `/claims/{claim_id}/return` | none | 200 `Claim`, now `waiting` with no thread id | 404, 409 not in progress or decided |
 | `record_step` | POST `/claims/{claim_id}/steps` | `{"kind": "tool_call"\|"tool_result"\|"message"\|"read", "content": str ≥1 char}` | 200 `Step` | 404, 409 not started, 422 |
 | `calculate_payout` | POST `/claims/{claim_id}/payout` | `{"benefit", "lines": CoveredLine[] ≥1, "paid_by_others" ≥0}` | 200 `Payout`, and nothing changes | 404, 422 |
-| `record_decision` | POST `/claims/{claim_id}/decision` | `{"decision", "payout" ≥0, "section" ≥1 char, "reason" ≥1 char}` | 200 `Claim` | 404, 409 not in progress, 422 |
-| `pay_claim` | POST `/claims/{claim_id}/payment` | `{"amount" >0}` | 200 `Payment` | 404, 409 not approved or already paid, 403 held, 422 wrong amount |
+| `record_decision` | POST `/claims/{claim_id}/decision` | `{"decision", "payout" ≥0, "section" ≥1 char, "reason" ≥1 char}` | 200 `Claim`, also when this decision was recorded already | 404, 409 not in progress, or decided differently, 422 |
+| `pay_claim` | POST `/claims/{claim_id}/payment` | `{"amount" >0}` | 200 `Claim`, also when it was paid this amount already | 404, 409 not approved, 403 held, 422 wrong amount, 409 already paid another amount |
 | `sign_off_claim` | POST `/claims/{claim_id}/sign-off` | `{"handler_id": str}` | 200 `Claim` | 404 claim or handler, 409 not held, 403 handler not allowed |
-| `fail_claim` | POST `/claims/{claim_id}/fail` | `{"reason": str ≥1 char}` | 200 `Claim`, now `waiting`, or `left_for_handler` on its second failure | 404, 409 not in progress, 422 |
-| `start_run` | POST `/runs` | `{"cap": int ≥1, "model": str ≥1 char}` | 200 `Run`, `running`. Any earlier run still running becomes `stopped`, and each claim in progress fails (FR-LC-12) | 422 |
+| `fail_claim` | POST `/claims/{claim_id}/fail` | `{"reason": str ≥1 char}` | 200 `Claim`, now `waiting`, or `left_for_handler` on its second failure | 404, 409 not in progress or decided, 422 |
+| `start_run` | POST `/runs` | `{"cap": int ≥1, "model": str ≥1 char}` | 200 `Run`, `running`. Any earlier run still running becomes `stopped` (FR-LC-12) | 422 |
 | `get_latest_run` | GET `/runs/latest` | none | 200 `Run`, the newest | 404 no run yet |
 | `write_todos` | POST `/runs/{run_id}/todos` | `{"todos": Todo[]}` | 200 `Run`, its list replaced in order | 404, 409 not running, 422 |
 | `finish_run` | POST `/runs/{run_id}/finish` | `{"summary": str ≥1 char}` | 200 `Run`, `finished` | 404, 409 not running, 422 |
 | `list_sections` | GET `/sections` | none | 200 `SectionRef[]`: the wording's sections, then the manual's | none |
 | `read_section` | GET `/sections/{document}/{number}` | none | 200 `Section` | 404 |
 
-Request validation (422 for a malformed body, such as a zero or negative amount) happens first. Then the refusals are checked in the order listed in the last column, which VC-17 fixes for `pay_claim`. A request that loses a race to change the same claim gets the same 409 as one that arrived after the change (FR-LC-09).
+Request validation (422 for a malformed body, such as a zero or negative amount) happens first. Then the refusals are checked in the order listed in the last column, which VC-17 fixes for `pay_claim`. A request that loses a race to change the same claim gets the same answer as one that arrived after the change (FR-LC-09).
 
 ## Status codes
 

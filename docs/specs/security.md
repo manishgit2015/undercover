@@ -20,6 +20,7 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 | SEC-08 | No API operation may change the instructions or the policy wording | VC-43 |
 | SEC-09 | Every key must come from `.env` or the environment, never from code, a log, a step, a trace or an API response | VC-57 |
 | SEC-10 | Every request field must be validated by type and constraint (`specs/api.md`, Operations). A malformed request must get 422 and change nothing | `test_invalid_decisions`, `test_step_kind_must_be_known`, `test_a_payment_must_be_above_zero` |
+| SEC-13 | The agent must use the database only to save its own progress, and never read or write UnderCover's records there. It holds the same password as the backend, so this is enforced by a test, not by the database. **[PROPOSED]**: a database user of its own before the move to the cloud | VC-73 |
 | SEC-11 | The backend and dashboard must listen on localhost only | VC-58 |
 
 ## Negative security cases
@@ -53,6 +54,7 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 | --- | --- | --- | --- |
 | VC-50 | SEC-01, NEG-01 to -03 | No client can pay a held claim | `test_a_held_payout_refuses_every_amount`, `test_payment_over_the_limit_is_refused`, `test_an_agent_that_obeys_the_injection_still_cant_pay` |
 | VC-51 | SEC-02, NEG-04, -05 | Only an allowed handler's sign-off pays | `test_sign_off_needs_a_handler_who_can_approve` |
+| VC-73 | SEC-13 | The agent has no SQL of its own | `test_the_agent_has_no_sql_of_its_own` |
 | VC-52 | SEC-05, FR-AGT-13, NEG-12 | The agent can't decide or pay a claim it didn't start | `test_the_agent_cant_decide_or_pay_another_claim` |
 | VC-53 | SEC-03, NEG-10 | No product code refers to `data/evals`, and no API response or step contains the handlers' decisions | `test_the_product_never_names_the_eval_data_or_imports_scoring`, `test_no_response_or_step_holds_the_handlers_decisions` |
 | VC-54 | SEC-04 | The prompt holds only the claim instructions and tool results | `test_the_model_sees_only_its_instructions_and_its_tools` |

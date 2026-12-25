@@ -1,10 +1,19 @@
-"""Two requests that change the same claim at once: one wins, the other gets 409."""
+"""Two requests that change the same claim at once: one change happens. The other
+request gets 409, or the claim as it stands when it asked for the same thing."""
 
 import pytest
 from fastapi.testclient import TestClient
 
 from backend import main
-from backend.tests.test_workflow import approved, fail, held, pay, sign_off, start
+from backend.tests.test_workflow import (
+    approved,
+    decide,
+    fail,
+    held,
+    pay,
+    sign_off,
+    start,
+)
 
 
 @pytest.fixture
@@ -65,8 +74,15 @@ def test_two_payments_at_once(client, race, late):
     won = race(lambda other: pay(other, "CLM-1001", 420.0))
     response = pay(late, "CLM-1001", 420.0)
     assert won[0].status_code == 200
-    assert response.status_code == 409
-    assert response.json()["detail"] == "Claim CLM-1001 has already been paid"
+    assert (response.status_code, response.json()) == (200, won[0].json())
+
+
+def test_the_same_decision_twice_at_once(client, race, late):
+    start(client, "CLM-1001")
+    won = race(lambda other: decide(other, "CLM-1001", "approve", 420.0))
+    response = decide(late, "CLM-1001", "approve", 420.0)
+    assert won[0].status_code == 200
+    assert (response.status_code, response.json()) == (200, won[0].json())
 
 
 def test_two_sign_offs_at_once(client, race, late):

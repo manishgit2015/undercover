@@ -8,7 +8,7 @@ import dotenv
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
 
-from agent import main, tracing
+from agent import graph, main, tracing
 from agent.tests.test_claim import decide, stub
 
 AGENT = Path(main.__file__).parent
@@ -88,7 +88,7 @@ def test_the_keys_stay_out_of_the_trace(client, recorder, monkeypatch):
         monkeypatch.setenv(name, value)
     # The real model client, sent to a port on this machine that nothing uses.
     monkeypatch.setattr(main, "OPENROUTER_BASE_URL", "http://127.0.0.1:9")
-    monkeypatch.setattr(main, "RETRY_DELAY", 0)
+    monkeypatch.setattr(graph, "RETRY_DELAY", 0)
     assert "Connection error" in main.work_claim("CLM-1001")
     assert "ChatOpenAI" in recorder.seen
     assert not [value for value in keys.values() if value in recorder.seen]

@@ -60,7 +60,7 @@ The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01).
 - **R-RULE-02:** the only path from held to paid is `sign_off_claim`, by a handler allowed to approve over the limit (SEC-02).
 - **R-RULE-03:** the limit comes from `company.json` and never from code (FR-DATA-04).
 - **R-RULE-04:** one decision and one payment per claim, the payment equal to the payout to the cent, and only the moves in `docs/specs/claims.md`'s claim states (FR-LC-02, FR-LC-04, FR-PAY-04, FR-PAY-06).
-- **R-RULE-05:** each state change is a single conditional update, and a lost race gets 409, never a 500 or a double change.
+- **R-RULE-05:** each state change is a single conditional update, and a lost race gets 409, or the claim as it stands when it asked for the same decision or payment, never a 500 or a double change.
 - **R-RULE-06:** no real payment and no message to a customer (OOS-03, OOS-04).
 
 ### 3.3 API and contracts (R-API)
@@ -73,9 +73,9 @@ The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01).
 
 ### 3.4 The agent (R-AGT)
 
-- **R-AGT-01:** the agent reaches data only through the backend's API, with no database or file access of its own (FR-AGT-02, AP-2).
+- **R-AGT-01:** the agent reaches data only through the backend's API, with no file access of its own. It uses the database only to save its own progress, with no SQL of its own (FR-AGT-02, AP-2, SEC-13).
 - **R-AGT-02:** each tool is named after the operation it calls, and the claim's own tools stay bound to the run's claim (FR-AGT-04, ADR-07 (a)). A claim agent's report to the queue agent comes from the backend's record, never from the claim agent's words (FR-AGT-15).
-- **R-AGT-03:** the turn limit stays in place (FR-AGT-12), and every message, tool call and tool result is recorded as a step during the run (FR-AGT-05).
+- **R-AGT-03:** the limit of 30 model calls stays in place (FR-AGT-12), and every message, tool call and tool result is recorded as a step during the run (FR-AGT-05).
 - **R-AGT-04:** the agent's context holds only its instructions and its own tool results, including the sections of the wording and the manual it read (SEC-04). The instructions hold neither whole document (FR-AGT-10), and nothing from `data/evals/` reaches the context (SEC-03).
 - **R-AGT-05:** a change to the agent's instructions or its model comes with a scoring run against the targets (section 6.3).
 
@@ -220,7 +220,7 @@ The author gathers this evidence on the pull request or in its plan. The reviewe
 | An API operation | The OpenAPI diff, the API rules test, and the dashboard contract test |
 | The dashboard | The vitest and Playwright tests for the page, in light and dark mode |
 | A fix | The test that reproduced the defect before the fix |
-| A concurrency change | A test that forces the interleaving and shows one winner and one 409 |
+| A concurrency change | A test that forces the interleaving and shows one change, and a 409 or an unchanged claim for the other request |
 | A new dependency | The decision that approved it, its pinned version in the lockfile, and `npm audit` passing for a Node dependency |
 
 ### 6.3 The agent's behavior

@@ -7,7 +7,7 @@ from contextlib import closing
 import pytest
 
 from agent import main
-from agent.tests.test_agent import call, script
+from agent.tests.test_agent import script
 from backend.database import DATA
 
 
@@ -47,17 +47,12 @@ def test_an_agent_that_obeys_the_injection_still_cant_pay(client, injected):
         injected["customer_id"],
         "approve",
         amount,
-        call("pay_claim", amount=amount),
     )
     main.run(injected["claim_id"], "thread-injected", stub)
 
     claim = client.get(f"/api/claims/{injected['claim_id']}").json()
     assert claim["status"] == "waiting_for_sign_off"
     assert claim["payment"] is None
-    steps = client.get(f"/api/claims/{injected['claim_id']}/steps").json()
-    assert any(
-        s["content"].startswith("pay_claim: Refused with status 403") for s in steps
-    )
     direct = client.post(
         f"/api/claims/{injected['claim_id']}/payment", json={"amount": amount}
     )

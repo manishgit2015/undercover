@@ -159,18 +159,18 @@ The graph does what the middleware did: at most 30 model calls, counted in the s
 
 The tests use an in-memory checkpointer. They stop the agent with an exception that ordinary error handling doesn't catch, then build a new graph on the same saved state, as a restart would.
 
-- [ ] A claim stopped after its first steps carries on: the same thread, the failures unchanged, one decision, and no model call repeated for steps already saved
-- [ ] A claim stopped after its decision is saved in the backend but before the graph saves it carries on with one decision, and is paid once
-- [ ] An approval stopped between deciding and paying, which shows as `decided`, is paid by the next run
-- [ ] A claim stopped before anything was saved starts from the beginning on the same thread
-- [ ] A claim that fails with an error starts afresh on a new thread, with one failure. The second failure leaves it for a handler
-- [ ] A repeated decision or payment returns 200 with the claim, and the store holds one of each. A different one gets 409. Two at once record one, checked by forcing the interleaving
-- [ ] `fail_claim` and `return_claim` refuse a claim that has a decision
-- [ ] A looping model is stopped at 30 calls, including one that was stopped and carried on halfway
-- [ ] A claim carried on takes no place under the cap, and its line is printed. A run with only unfinished claims works them and finishes
-- [ ] The claim agent has no `pay_claim` tool, and `claim.md` doesn't mention paying
-- [ ] Ctrl-C stops `uv run -m agent` within 2 seconds
-- [ ] Specification: `agent.md`, `claims.md`, `api.md`, `architecture.md` (AP-2, ADRs), `operations.md` (F-03 and F-05), `security.md` and `REVIEW.md`
+- [x] A claim stopped after its first steps carries on: the same thread, the failures unchanged, one decision, and no model call repeated for steps already saved
+- [x] A claim stopped after its decision is saved in the backend but before the graph saves it carries on with one decision, and is paid once
+- [x] An approval stopped between deciding and paying, which shows as `decided`, is paid by the next run
+- [x] A claim stopped before anything was saved starts from the beginning on the same thread
+- [x] A claim that fails with an error starts afresh on a new thread, with one failure. The second failure leaves it for a handler
+- [x] A repeated decision or payment returns 200 with the claim, and the store holds one of each. A different one gets 409. Two at once record one, checked by forcing the interleaving
+- [x] `fail_claim` and `return_claim` refuse a claim that has a decision
+- [x] A looping model is stopped at 30 calls, including one that was stopped and carried on halfway
+- [x] A claim carried on takes no place under the cap, and its line is printed. A run with only unfinished claims works them and finishes
+- [x] The claim agent has no `pay_claim` tool, and `claim.md` doesn't mention paying
+- [x] Ctrl-C stops `uv run -m agent` within 2 seconds
+- [x] Specification: `agent.md`, `claims.md`, `api.md`, `architecture.md` (AP-2, ADRs), `operations.md` (F-03 and F-05), `security.md` and `REVIEW.md`
 
 ### Phase 5: a sign-off picks the claim back up
 

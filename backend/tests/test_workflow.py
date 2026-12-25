@@ -181,10 +181,9 @@ def test_approve_and_pay_within_the_limit(client):
     assert claim["payment"] is None
     response = pay(client, "CLM-1001", 420.0)
     assert response.status_code == 200
-    assert response.json()["amount"] == 420.0
-    assert response.json()["signed_off_by"] is None
-    assert client.get("/api/claims/CLM-1001").json()["payment"]["amount"] == 420.0
-    assert pay(client, "CLM-1001", 420.0).status_code == 409
+    assert response.json()["payment"]["amount"] == 420.0
+    assert response.json()["payment"]["signed_off_by"] is None
+    assert client.get("/api/claims/CLM-1001").json() == response.json()
 
 
 def test_queue_shows_the_decision(client):
@@ -235,8 +234,65 @@ def test_sign_off(client):
     assert claim["status"] == "decided"
     assert claim["payment"]["amount"] == 1350.0
     assert claim["payment"]["signed_off_by"] == "Dana Whitfield"
-    assert pay(client, "CLM-1002", 1350.0).status_code == 409
+    assert pay(client, "CLM-1002", 1350.0).json() == claim
+    assert pay(client, "CLM-1002", 1000.0).status_code == 409
     assert sign_off(client, "CLM-1002", "HND-01").status_code == 409
+
+
+def test_a_repeated_payment_changes_nothing(client):
+    approved(client, "CLM-1001")
+    paid = pay(client, "CLM-1001", 420.0).json()
+    again = pay(client, "CLM-1001", 420.0)
+    assert (again.status_code, again.json()) == (200, paid)
+    different = pay(client, "CLM-1001", 419.0)
+    assert different.status_code == 409
+    assert different.json()["detail"] == "Claim CLM-1001 has already been paid"
+    assert client.get("/api/claims/CLM-1001").json() == paid
+
+
+def test_a_repeated_decision_changes_nothing(client):
+    start(client, "CLM-1001")
+    first = decide(client, "CLM-1001", "approve", 420.0).json()
+    again = decide(client, "CLM-1001", "approve", 420.0)
+    assert (again.status_code, again.json()) == (200, first)
+    assert decide(client, "CLM-1001", "approve", 400.0).status_code == 409
+    assert decide(client, "CLM-1001", "decline", 0).status_code == 409
+    reasoned = {
+        "decision": "approve",
+        "payout": 420.0,
+        "section": "Section 3, Trip Delay",
+        "reason": "Another reason.",
+    }
+    response = client.post("/api/claims/CLM-1001/decision", json=reasoned)
+    assert response.status_code == 409
+    assert client.get("/api/claims/CLM-1001").json() == first
+
+
+def test_a_repeated_decision_on_a_held_claim_changes_nothing(client):
+    held(client, "CLM-1002")
+    again = decide(client, "CLM-1002", "approve", 1350.0)
+    assert again.status_code == 200
+    assert again.json()["status"] == "waiting_for_sign_off"
+
+
+def test_a_decided_claim_cant_fail_or_go_back(client):
+    approved(client, "CLM-1001")
+    assert fail(client, "CLM-1001").status_code == 409
+    assert give_back(client, "CLM-1001").status_code == 409
+    assert client.get("/api/claims/CLM-1001").json()["failures"] == 0
+
+
+def test_list_unfinished_claims(client):
+    start(client, "CLM-1005")
+    approved(client, "CLM-1001")
+    held(client, "CLM-1002")
+    start(client, "CLM-1003")
+    decide(client, "CLM-1003", "decline", 0)
+    approved(client, "CLM-1004")
+    pay(client, "CLM-1004", 420.0)
+    unfinished = client.get("/api/unfinished-claims").json()
+    assert [c["claim_id"] for c in unfinished] == ["CLM-1001", "CLM-1005"]
+    assert unfinished[1] == client.get("/api/claims/CLM-1005").json()
 
 
 def test_sign_off_needs_a_claim_waiting_for_it(client):
@@ -320,10 +376,21 @@ ALLOWED = {
     ("approved_and_unpaid", "pay"),
 }
 
+# Asking for what's already done changes nothing and isn't refused.
+REPEATS = {("paid", "pay"), ("declined", "decide")}
+
+
+@pytest.mark.parametrize(("state", "operation"), sorted(REPEATS))
+def test_a_repeat_changes_nothing(client, state, operation):
+    STATES[state](client, "CLM-1001")
+    before = client.get("/api/claims/CLM-1001").json()
+    response = OPERATIONS[operation](client, "CLM-1001")
+    assert (response.status_code, response.json()) == (200, before)
+
 
 @pytest.mark.parametrize(
     ("state", "operation"),
-    [(s, o) for s in STATES for o in OPERATIONS if (s, o) not in ALLOWED],
+    [(s, o) for s in STATES for o in OPERATIONS if (s, o) not in ALLOWED | REPEATS],
 )
 def test_every_move_not_allowed_is_refused(client, state, operation):
     STATES[state](client, "CLM-1001")

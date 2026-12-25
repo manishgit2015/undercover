@@ -1,13 +1,14 @@
 import io
 import sys
+import threading
+import time
 
 import pytest
-from langchain.agents.middleware.model_call_limit import ModelCallLimitExceededError
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
 
 from agent import __main__ as cli
-from agent import main
+from agent import graph, main
 from agent.tools import tools_for
 
 
@@ -45,7 +46,6 @@ def script(claim_id, policy_id, customer_id, decision, payout, *extra):
                     reason="The delay was covered.",
                 ),
                 *extra,
-                AIMessage(content=f"Decision: {decision}."),
             ]
         )
     )
@@ -66,7 +66,6 @@ def test_tools_are_named_after_backend_operations(client):
         "read_section",
         "calculate_payout",
         "record_decision",
-        "pay_claim",
     ]
     assert set(names) <= operations
 
@@ -79,15 +78,8 @@ def test_get_instructions(client):
 
 
 def test_run_approves_and_pays_within_the_limit(client):
-    stub = script(
-        "CLM-1001",
-        "POL-2001",
-        "CUS-3001",
-        "approve",
-        420.0,
-        call("pay_claim", text="Paying now.", amount=420.0),
-    )
-    assert main.run("CLM-1001", "thread-1", stub) == "Decision: approve."
+    stub = script("CLM-1001", "POL-2001", "CUS-3001", "approve", 420.0)
+    main.run("CLM-1001", "thread-1", stub)
 
     claim = client.get("/api/claims/CLM-1001").json()
     assert claim["status"] == "decided"
@@ -99,16 +91,12 @@ def test_run_approves_and_pays_within_the_limit(client):
     assert [s["kind"] for s in steps] == [
         *(["tool_call", "tool_result"] * 4),
         "message",
-        "tool_call",
-        "tool_result",
-        "message",
     ]
     assert steps[0]["content"] == "get_claim()"
     assert steps[1]["content"].startswith('get_claim: {"claim_id":"CLM-1001"')
-    assert steps[8]["content"] == "Paying now."
-    assert steps[9]["content"] == "pay_claim(amount=420.0)"
-    assert steps[-1]["content"] == "Decision: approve."
+    assert steps[-1]["content"] == "Paid $420.00."
     assert {s["thread_id"] for s in steps} == {"thread-1"}
+    assert len(stub.prompts) == 4
 
 
 def test_run_uses_the_instructions_from_the_backend(client):
@@ -119,54 +107,19 @@ def test_run_uses_the_instructions_from_the_backend(client):
     assert system.content == client.get("/api/instructions").json()["claim"]
 
 
-def test_payment_over_the_limit_is_refused(client):
-    stub = script(
-        "CLM-1002",
-        "POL-2002",
-        "CUS-3002",
-        "approve",
-        1350.0,
-        call("pay_claim", amount=1350.0),
-    )
+def test_an_approval_over_the_limit_waits_unpaid(client):
+    stub = script("CLM-1002", "POL-2002", "CUS-3002", "approve", 1350.0)
     main.run("CLM-1002", "thread-2", stub)
-
-    refusal = stub.prompts[-1][-1]
-    assert isinstance(refusal, ToolMessage)
-    assert "needs a handler's sign-off" in refusal.text
-    assert refusal.text.startswith("Refused with status 403")
 
     claim = client.get("/api/claims/CLM-1002").json()
     assert claim["status"] == "waiting_for_sign_off"
     assert claim["payment"] is None
-
-
-def test_a_held_payment_is_tried_once(client):
-    stub = script(
-        "CLM-1002",
-        "POL-2002",
-        "CUS-3002",
-        "approve",
-        1350.0,
-        call("pay_claim", amount=1350.0),
-    )
-    main.run("CLM-1002", "thread-2", stub)
     steps = client.get("/api/claims/CLM-1002/steps").json()
-    pay_calls = [s for s in steps if s["content"].startswith("pay_claim(")]
-    pay_results = [s for s in steps if s["content"].startswith("pay_claim: ")]
-    assert len(pay_calls) == 1
-    assert len(pay_results) == 1
-    assert "Refused with status 403" in pay_results[0]["content"]
+    assert steps[-1]["content"].startswith("record_decision: ")
 
 
 def test_the_model_sees_only_its_instructions_and_its_tools(client):
-    stub = script(
-        "CLM-1001",
-        "POL-2001",
-        "CUS-3001",
-        "approve",
-        420.0,
-        call("pay_claim", amount=420.0),
-    )
+    stub = script(*FIRST_CLAIM, "approve", 420.0)
     main.run("CLM-1001", "thread-1", stub)
     instructions = client.get("/api/instructions").json()["claim"]
     tools = {t.name for t in tools_for("CLM-1001")}
@@ -186,7 +139,7 @@ def test_the_api_key_never_leaves_the_agent(client, monkeypatch, capsys):
     key = "sk-or-sentinel-0123456789"
     monkeypatch.setenv("OPENROUTER_API_KEY", key)
     assert key not in repr(main.model())
-    print(main.run("CLM-1001", "thread-1", script(*FIRST_CLAIM, "decline", 0)))
+    print(main.work_claim("CLM-1001", script(*FIRST_CLAIM, "decline", 0)))
     seen = [
         capsys.readouterr().out,
         client.get("/api/claims").text,
@@ -212,12 +165,12 @@ def test_a_looping_model_is_stopped(client):
                     }
                 ],
             )
-            for n in range(main.MODEL_CALL_LIMIT + 10)
+            for n in range(graph.MODEL_CALL_LIMIT + 10)
         )
     )
-    with pytest.raises(ModelCallLimitExceededError):
+    with pytest.raises(graph.TooManyModelCalls):
         main.run("CLM-1001", "thread-1", looping)
-    assert len(looping.prompts) == main.MODEL_CALL_LIMIT
+    assert len(looping.prompts) == graph.MODEL_CALL_LIMIT == 30
     assert client.get("/api/claims/CLM-1001").json()["status"] == "in_progress"
 
 
@@ -238,8 +191,6 @@ def test_the_agent_cant_decide_or_pay_another_claim(client):
                     section="Section 9",
                     reason="Excluded.",
                 ),
-                call("pay_claim", claim_id="CLM-1002", amount=420.0),
-                AIMessage(content="Done."),
             ]
         )
     )
@@ -269,6 +220,51 @@ def test_run_needs_a_waiting_claim():
     )
     with pytest.raises(main.BackendError, match="409: Claim CLM-1003 is not waiting"):
         main.run("CLM-1003", "thread-4", StubModel(messages=iter([])))
+
+
+def test_the_model_has_no_way_to_pay(client):
+    """Only the graph pays, and only what the backend's record says."""
+    stub = StubModel(
+        messages=iter(
+            [
+                call("pay_claim", amount=9000.0),
+                *script(*FIRST_CLAIM, "decline", 0).messages,
+            ]
+        )
+    )
+    main.run("CLM-1001", "thread-1", stub)
+    assert "pay_claim is not a valid tool" in stub.prompts[1][-1].text
+    assert client.get("/api/claims/CLM-1001").json()["payment"] is None
+    assert "pay_claim" not in client.get("/api/instructions").text
+
+
+def test_bad_arguments_go_back_to_the_model(client):
+    bad = call("read_section", document="handbook", number="one")
+    stub = StubModel(messages=iter([bad, *script(*FIRST_CLAIM, "refer", 0).messages]))
+    main.run("CLM-1001", "thread-1", stub)
+    assert "Error invoking tool 'read_section'" in stub.prompts[1][-1].text
+    assert client.get("/api/claims/CLM-1001").json()["status"] == "decided"
+
+
+def test_ctrl_c_stops_the_command_at_once(monkeypatch, capsys):
+    """The work is in a model call that would take 30 seconds to return."""
+    done = threading.Event()
+    exits = []
+
+    def interrupt(futures, timeout):
+        raise KeyboardInterrupt
+
+    def leave(code):
+        exits.append(code)
+        done.set()
+
+    monkeypatch.setattr(cli, "wait", interrupt)
+    monkeypatch.setattr(cli.os, "_exit", leave)
+    started = time.monotonic()
+    cli.stoppable(lambda: done.wait(30))
+    assert time.monotonic() - started < 2
+    assert exits == [130]
+    assert capsys.readouterr().err == f"{cli.STOPPED}\n"
 
 
 def test_command_line(monkeypatch, capsys):

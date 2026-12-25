@@ -3,7 +3,7 @@
 import pytest
 from langchain_core.messages import AIMessage
 
-from agent import main
+from agent import graph, main
 from agent.tests.test_agent import StubModel, call
 from agent.tools import tools_for
 
@@ -23,10 +23,10 @@ class FlakyModel(StubModel):
 
 @pytest.fixture(autouse=True)
 def quick_retries(monkeypatch):
-    monkeypatch.setattr(main, "RETRY_DELAY", 0)
+    monkeypatch.setattr(graph, "RETRY_DELAY", 0)
 
 
-def decide(decision, payout, *extra):
+def decide(decision, payout):
     return [
         call("get_claim"),
         call(
@@ -36,8 +36,6 @@ def decide(decision, payout, *extra):
             section="Section 3, Trip Delay",
             reason="Covered.",
         ),
-        *extra,
-        AIMessage(content="Done."),
     ]
 
 
@@ -69,7 +67,6 @@ def test_the_agent_looks_up_the_sections_it_needs(client):
             section="Section 5, Baggage and Personal Effects",
             reason="A third claim in 12 months. Manual section 9.",
         ),
-        AIMessage(content="Referred."),
     )
     assert main.work_claim("CLM-1001", model) == "CLM-1001  refer  $0.00"
     steps = client.get("/api/claims/CLM-1001/steps").json()
@@ -82,16 +79,8 @@ def test_the_agent_looks_up_the_sections_it_needs(client):
 
 
 def test_work_claim_decides_and_pays(client):
-    model = stub(*decide("approve", 420.0, call("pay_claim", amount=420.0)))
+    model = stub(*decide("approve", 420.0))
     assert main.work_claim("CLM-1001", model) == "CLM-1001  approve  $420.00  paid"
-
-
-def test_an_approval_the_agent_didnt_pay_is_paid(client):
-    assert main.work_claim("CLM-1001", stub(*decide("approve", 420.0))) == (
-        "CLM-1001  approve  $420.00  paid"
-    )
-    payment = client.get("/api/claims/CLM-1001").json()["payment"]
-    assert (payment["amount"], payment["signed_off_by"]) == (420.0, None)
 
 
 def test_a_held_approval_waits_for_sign_off(client):
@@ -128,10 +117,11 @@ def test_an_agent_that_ends_without_a_decision_fails(client):
 
 
 def test_a_looping_agent_fails(client):
-    looping = [call("get_policy", policy_id="POL-2001")] * (main.MODEL_CALL_LIMIT + 1)
+    looping = [call("get_policy", policy_id="POL-2001") for _ in range(31)]
     line = main.work_claim("CLM-1001", stub(*looping))
-    assert line.startswith(
-        "CLM-1001  failed once, back in the queue: ModelCallLimitExceededError"
+    assert line == (
+        "CLM-1001  failed once, back in the queue: TooManyModelCalls: No decision"
+        " after 30 model calls"
     )
     assert client.get("/api/claims/CLM-1001").json()["status"] == "waiting"
 
@@ -139,7 +129,7 @@ def test_a_looping_agent_fails(client):
 def test_a_failed_model_call_is_tried_again(client):
     model = FlakyModel(messages=iter(decide("refer", 0)), failing=[1, 2])
     assert main.work_claim("CLM-1001", model) == "CLM-1001  refer  $0.00"
-    assert model.calls == 5
+    assert model.calls == 4
 
 
 def test_a_model_that_keeps_failing_fails_the_claim(client):
@@ -149,8 +139,17 @@ def test_a_model_that_keeps_failing_fails_the_claim(client):
     )
 
 
-def test_a_failure_after_the_decision_keeps_the_decision(client):
-    model = FlakyModel(messages=iter(decide("approve", 420.0)), failing=[3, 4, 5])
+def test_a_failure_after_the_decision_keeps_the_decision(client, monkeypatch):
+    """The step after the payment can't be recorded. The claim is still paid."""
+    original = graph.record
+
+    def record(claim_id, found):
+        if found[0][1].startswith("Paid"):
+            raise main.BackendError("503: The backend is restarting")
+        original(claim_id, found)
+
+    monkeypatch.setattr(graph, "record", record)
+    model = stub(*decide("approve", 420.0))
     assert main.work_claim("CLM-1001", model) == "CLM-1001  approve  $420.00  paid"
     claim = client.get("/api/claims/CLM-1001").json()
     assert (claim["status"], claim["failures"]) == ("decided", 0)
@@ -162,7 +161,7 @@ def test_the_agent_works_out_the_payout_with_the_payout_tool(client):
     ]
     model = stub(
         call("calculate_payout", benefit="trip_delay", lines=lines),
-        *decide("approve", 420.0, call("pay_claim", amount=420.0)),
+        *decide("approve", 420.0),
     )
     assert main.work_claim("CLM-1001", model) == "CLM-1001  approve  $420.00  paid"
     steps = client.get("/api/claims/CLM-1001/steps").json()

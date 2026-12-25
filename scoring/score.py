@@ -16,7 +16,7 @@ from sqlalchemy import delete, insert
 
 from backend.database import DATA, claim_rows, claims, open_sqlite, seed
 
-BACKEND_URL = "http://localhost:8000"
+BACKEND_URL = "http://127.0.0.1:8000"
 EVALS = DATA / "evals"
 LABELS = {False: "decisions.json", True: "held_out_decisions.json"}
 

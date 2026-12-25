@@ -7,14 +7,14 @@ from contextlib import closing
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from agent import main
+from agent import graph, main
 from agent.tests.test_agent import StubModel, call
 from agent.tests.test_claim import FlakyModel
 
 
 @pytest.fixture(autouse=True)
 def quick_retries(monkeypatch):
-    monkeypatch.setattr(main, "RETRY_DELAY", 0)
+    monkeypatch.setattr(graph, "RETRY_DELAY", 0)
 
 
 @pytest.fixture
@@ -32,7 +32,7 @@ def waiting(database):
     return leave
 
 
-def decide(decision: str = "refer", payout: float = 0, *extra):
+def decide(decision: str = "refer", payout: float = 0):
     """A claim agent's script that decides its claim."""
     return [
         call("get_claim"),
@@ -43,8 +43,6 @@ def decide(decision: str = "refer", payout: float = 0, *extra):
             section="Section 3, Trip Delay",
             reason="Covered.",
         ),
-        *extra,
-        AIMessage(content="Done."),
     ]
 
 
@@ -100,7 +98,7 @@ def test_a_run_works_the_queue_and_keeps_its_list(client, waiting, capsys):
         ),
         AIMessage(content="Worked 2 claims: 1 approved and paid, 1 referred."),
     )
-    claims = stub(*decide("approve", 420.0, call("pay_claim", amount=420.0)), *decide())
+    claims = stub(*decide("approve", 420.0), *decide())
     summary = main.work_queue(llm=queue, claim_llm=claims)
 
     assert summary == "Worked 2 claims: 1 approved and paid, 1 referred."
@@ -226,23 +224,6 @@ def test_a_claim_still_missed_after_two_reminders_is_named(client, waiting, caps
     assert len(reminders) == 3
     assert note in capsys.readouterr().out
     assert client.get("/api/runs/latest").json()["summary"] == summary
-
-
-def test_a_run_after_one_that_stopped(client, waiting):
-    waiting("CLM-1001", "CLM-1003")
-    client.post("/api/claims/CLM-1001/start", json={"thread_id": "stopped"})
-    queue = stub(
-        call("list_claims"), work("CLM-1001"), work("CLM-1003"), AIMessage("Done.")
-    )
-    main.work_queue(llm=queue, claim_llm=stub(*decide(), *decide()))
-
-    listed = results(queue, "list_claims")[0]
-    assert '"claim_id":"CLM-1001"' in listed
-    assert '"status":"in_progress"' not in listed
-    recovered = claim(client, "CLM-1001")
-    assert (recovered["status"], recovered["failures"]) == ("decided", 1)
-    assert recovered["failure"] == "The run working it stopped partway"
-    assert client.get("/api/runs/latest").json()["cap"] == 2
 
 
 def test_a_looping_queue_agent_is_stopped(client, waiting, capsys):
