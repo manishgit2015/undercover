@@ -1,7 +1,17 @@
-import type { Claim } from "../api";
+import type { Claim, Status } from "../api";
 import { money, time } from "../format";
 import { DecisionChip } from "./Chips";
 import { SignOffForm } from "./SignOffForm";
+
+// What the panel says while a claim has no decision.
+const waiting: Record<Status, string> = {
+  waiting: "The agent hasn't started on this claim.",
+  in_progress: "The agent is working on this claim.",
+  left_for_handler:
+    "The agent couldn't decide this claim, so it's left for a handler to decide outside the dashboard.",
+  waiting_for_sign_off: "",
+  decided: "",
+};
 
 export function DecisionPanel({
   claim,
@@ -12,13 +22,7 @@ export function DecisionPanel({
   return (
     <section className="panel" aria-labelledby="decision-title">
       <h2 id="decision-title">Decision</h2>
-      {!decision && (
-        <p className="muted">
-          {claim.status === "in_progress"
-            ? "The agent is working on this claim."
-            : "The agent hasn't started on this claim."}
-        </p>
-      )}
+      {!decision && <p className="muted">{waiting[claim.status]}</p>}
       {decision && (
         <>
           <div className="decision-line">

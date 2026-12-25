@@ -1,15 +1,14 @@
-import { useCallback } from "react";
-import { api, type Step } from "../api";
+import type { Step } from "../api";
 import { time } from "../format";
-import { REFRESH_MS, useLoad } from "../useLoad";
+import { sectionRead } from "../sections";
 import { Message } from "./Message";
 
 const SUMMARY_LENGTH = 90;
 
-export function StepList({ claimId }: Readonly<{ claimId: string }>) {
-  const load = useCallback(() => api.listSteps(claimId), [claimId]);
-  const { data: steps, error } = useLoad(load, REFRESH_MS);
-
+export function StepList({
+  steps,
+  error,
+}: Readonly<{ steps?: Step[]; error?: Error }>) {
   return (
     <section className="panel" aria-labelledby="steps-title">
       <h2 id="steps-title">Agent at work</h2>
@@ -43,6 +42,17 @@ function StepBody({ step }: Readonly<{ step: Step }>) {
         <code className="mono">{step.content}</code>
       </p>
     );
+  if (step.kind === "read") {
+    const section = sectionRead(step.content);
+    return (
+      <details>
+        <summary>
+          <span className="step-label">Read</span> {section.heading}
+        </summary>
+        <pre className="step-result">{section.text}</pre>
+      </details>
+    );
+  }
   if (step.kind === "tool_result") {
     const summary =
       step.content.length > SUMMARY_LENGTH

@@ -112,3 +112,81 @@ test("a handler signs off with the keyboard alone", async ({
     page.getByText("Paid $1,200.00, signed off by Dana Whitfield"),
   ).toBeVisible();
 });
+
+test("the claim page lists the sections the agent read", async ({
+  page,
+  request,
+}) => {
+  await send(request, "/api/claims/CLM-1005/start", { thread_id: "e2e-4" });
+  await page.goto("/claims/CLM-1005");
+  const panel = page.locator("section", {
+    has: page.getByRole("heading", { name: "What the agent read" }),
+  });
+  await expect(panel.getByText(/No sections yet/)).toBeVisible();
+
+  await send(request, "/api/claims/CLM-1005/steps", {
+    kind: "read",
+    content: "Manual section 9: Repeat claims\n\nCheck the claim history.",
+  });
+  await expect(
+    panel.getByText("Manual section 9: Repeat claims"),
+  ).toBeVisible();
+  await panel.getByText("Manual section 9: Repeat claims").click();
+  await expect(panel.getByText("Check the claim history.")).toBeVisible();
+  await expect(
+    page.locator(".steps").getByText("Manual section 9: Repeat claims"),
+  ).toBeVisible();
+
+  await send(request, "/api/claims/CLM-1005/decision", {
+    decision: "refer",
+    payout: 0,
+    section: "Section 5, Baggage and Personal Effects",
+    reason: "A third claim in 12 months. Manual section 9.",
+  });
+});
+
+// Starting a run fails any claim left in progress, so this runs last, after
+// every claim the tests above started is decided.
+test("the queue page follows a run and its to-do list", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  const panel = page.locator("section", {
+    has: page.getByRole("heading", { name: "Current run" }),
+  });
+  await expect(panel).toBeVisible();
+
+  const started = await request.post("/api/runs", {
+    data: { cap: 2, model: "e2e-model" },
+  });
+  expect(started.ok()).toBe(true);
+  const { run_id: runId } = (await started.json()) as { run_id: number };
+  await expect(panel.getByText("Running")).toBeVisible();
+  await expect(panel.getByText("e2e-model")).toBeVisible();
+
+  await send(request, `/api/runs/${String(runId)}/todos`, {
+    todos: [
+      { content: "Work CLM-1006", status: "in_progress" },
+      { content: "Check for missed claims", status: "to_do" },
+    ],
+  });
+  const items = panel.getByRole("list", { name: "To-do list" });
+  await expect(items.getByText("Work CLM-1006")).toBeVisible();
+  await expect(items.getByText("In progress")).toBeVisible();
+
+  await send(request, `/api/runs/${String(runId)}/todos`, {
+    todos: [
+      { content: "Work CLM-1006", status: "done" },
+      { content: "Check for missed claims", status: "done" },
+    ],
+  });
+  await expect(panel.getByText("2 of 2 done")).toBeVisible();
+  await expect(items.getByText("In progress")).toHaveCount(0);
+
+  await send(request, `/api/runs/${String(runId)}/finish`, {
+    summary: "Worked 1 claim: 1 approved.",
+  });
+  await expect(panel.getByText("Worked 1 claim: 1 approved.")).toBeVisible();
+  await expect(panel.getByText("Finished")).toBeVisible();
+});

@@ -5,8 +5,9 @@ import { StatusChip } from "../components/Chips";
 import { DecisionPanel } from "../components/DecisionPanel";
 import { Message } from "../components/Message";
 import { HistoryPanel, PolicyPanel } from "../components/PolicyPanels";
+import { ReadPanel } from "../components/ReadPanel";
 import { StepList } from "../components/StepList";
-import { date, label, money } from "../format";
+import { date, failures, label, money } from "../format";
 import { REFRESH_MS, useLoad } from "../useLoad";
 
 export function ClaimPage() {
@@ -19,6 +20,17 @@ export function ClaimPage() {
       return <p className="message">Claim not found</p>;
     return <Message error={error} />;
   }
+  return <ClaimView claim={claim} reload={reload} />;
+}
+
+// The claim's steps load only once the claim is found.
+function ClaimView({
+  claim,
+  reload,
+}: Readonly<{ claim: Claim; reload: () => void }>) {
+  const claimId = claim.claim_id;
+  const loadSteps = useCallback(() => api.listSteps(claimId), [claimId]);
+  const steps = useLoad(loadSteps, REFRESH_MS);
 
   return (
     <>
@@ -35,7 +47,8 @@ export function ClaimPage() {
         </div>
         <div className="column">
           <DecisionPanel claim={claim} onSignedOff={reload} />
-          <StepList claimId={claim.claim_id} />
+          <StepList steps={steps.data} error={steps.error} />
+          <ReadPanel steps={steps.data} error={steps.error} />
           <PolicyPanel policyId={claim.policy_id} />
           <HistoryPanel customerId={claim.customer_id} />
         </div>
@@ -71,6 +84,12 @@ function ClaimDetails({ claim }: Readonly<{ claim: Claim }>) {
           <dt>Amount claimed</dt>
           <dd className="mono">{money(claim.amount_claimed)}</dd>
         </div>
+        {claim.failures > 0 && (
+          <div className="wide">
+            <dt>Failures</dt>
+            <dd>{failures(claim.failures, claim.failure)}</dd>
+          </div>
+        )}
       </dl>
       <h3>The customer's story</h3>
       <p className="story">{claim.story}</p>

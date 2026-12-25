@@ -20,6 +20,15 @@ test("the queue follows the brand in dark mode", async ({ page }) => {
     () => getComputedStyle(document.body).backgroundColor,
   );
   expect(background).toBe("rgb(4, 35, 46)");
+  const run = page.locator("section", {
+    has: page.getByRole("heading", { name: "Current run" }),
+  });
+  await expect(run).toBeVisible();
+  const panel = await run.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return [style.backgroundColor, style.color, style.borderRadius];
+  });
+  expect(panel).toEqual(["rgb(0, 0, 0)", "rgb(205, 216, 219)", "16px"]);
 });
 
 test("a claim opens from the queue", async ({ page }) => {
@@ -37,6 +46,14 @@ test("the header opens the instructions", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Instructions" }).click();
   await expect(page).toHaveURL("/instructions");
-  await expect(page.getByText(/You are the UnderCover Agent/)).toBeVisible();
-  await expect(page.getByText(/How we work out your payment/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Running the queue" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Working a claim" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/hand each claim to a claim agent/),
+  ).toBeVisible();
+  await expect(page.getByText(/Use `list_sections`/)).toBeVisible();
 });

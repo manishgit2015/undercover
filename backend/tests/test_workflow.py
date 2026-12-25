@@ -34,6 +34,48 @@ def give_back(client, claim_id):
     return client.post(f"/api/claims/{claim_id}/return")
 
 
+def fail(client, claim_id, reason="Timed out"):
+    return client.post(f"/api/claims/{claim_id}/fail", json={"reason": reason})
+
+
+def left(client, claim_id):
+    for _ in range(2):
+        start(client, claim_id)
+        fail(client, claim_id)
+
+
+def test_a_failed_claim_goes_back_to_the_queue_with_its_steps(client):
+    start(client, "CLM-1001")
+    client.post("/api/claims/CLM-1001/steps", json={"kind": "message", "content": "Hi"})
+    claim = fail(client, "CLM-1001", "The model timed out").json()
+    assert (claim["status"], claim["failures"], claim["failure"]) == (
+        "waiting",
+        1,
+        "The model timed out",
+    )
+    assert claim["thread_id"] is None
+    late = client.post(
+        "/api/claims/CLM-1001/steps", json={"kind": "message", "content": "Late"}
+    )
+    assert late.status_code == 409
+    assert len(client.get("/api/claims/CLM-1001/steps").json()) == 1
+    assert start(client, "CLM-1001").status_code == 200
+
+
+def test_a_claim_that_fails_twice_is_left_for_a_handler(client):
+    left(client, "CLM-1001")
+    claim = client.get("/api/claims/CLM-1001").json()
+    assert (claim["status"], claim["failures"]) == ("left_for_handler", 2)
+    queue = {c["claim_id"]: c["status"] for c in client.get("/api/claims").json()}
+    assert queue["CLM-1001"] == "left_for_handler"
+
+
+def test_a_failure_needs_a_reason_and_a_known_claim(client):
+    start(client, "CLM-1001")
+    assert fail(client, "CLM-1001", "").status_code == 422
+    assert fail(client, "CLM-9999").status_code == 404
+
+
 def test_a_stuck_claim_returns_to_the_queue_with_its_steps(client):
     start(client, "CLM-1001")
     client.post("/api/claims/CLM-1001/steps", json={"kind": "message", "content": "Hi"})
@@ -257,6 +299,7 @@ STATES = {
     "approved_and_unpaid": approved,
     "paid": paid,
     "declined": declined,
+    "left_for_handler": left,
 }
 
 OPERATIONS = {
@@ -265,12 +308,14 @@ OPERATIONS = {
     "pay": lambda client, claim_id: pay(client, claim_id, 420.0),
     "sign_off": lambda client, claim_id: sign_off(client, claim_id, "HND-01"),
     "return": give_back,
+    "fail": fail,
 }
 
 ALLOWED = {
     ("waiting", "start"),
     ("in_progress", "decide"),
     ("in_progress", "return"),
+    ("in_progress", "fail"),
     ("waiting_for_sign_off", "sign_off"),
     ("approved_and_unpaid", "pay"),
 }

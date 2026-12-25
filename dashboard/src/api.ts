@@ -1,7 +1,13 @@
 export type Status =
-  "waiting" | "in_progress" | "waiting_for_sign_off" | "decided";
+  | "waiting"
+  | "in_progress"
+  | "waiting_for_sign_off"
+  | "decided"
+  | "left_for_handler";
 export type DecisionKind = "approve" | "decline" | "refer";
-export type StepKind = "tool_call" | "tool_result" | "message";
+export type StepKind = "tool_call" | "tool_result" | "message" | "read";
+export type TodoStatus = "to_do" | "in_progress" | "done" | "left_for_handler";
+export type RunStatus = "running" | "finished" | "stopped";
 
 export interface ClaimSummary {
   claim_id: string;
@@ -57,6 +63,8 @@ export interface Claim {
   documents: ClaimDocument[];
   status: Status;
   thread_id: string | null;
+  failures: number;
+  failure: string | null;
   decision: Decision | null;
   payment: Payment | null;
 }
@@ -103,6 +111,27 @@ export interface Step {
   created_at: string;
 }
 
+export interface Instructions {
+  queue: string;
+  claim: string;
+}
+
+export interface Todo {
+  content: string;
+  status: TodoStatus;
+}
+
+export interface Run {
+  run_id: number;
+  started_at: string;
+  cap: number;
+  model: string;
+  status: RunStatus;
+  summary: string | null;
+  finished_at: string | null;
+  todos: Todo[];
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -145,7 +174,13 @@ export const api = {
     request<PreviousClaim[]>(
       `/api/customers/${encodeURIComponent(customerId)}/claims`,
     ),
-  getInstructions: () => request<{ text: string }>("/api/instructions"),
+  getInstructions: () => request<Instructions>("/api/instructions"),
+  // The latest run, or null before the first run.
+  getLatestRun: () =>
+    request<Run>("/api/runs/latest").catch((error: unknown) => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }),
   listHandlers: () => request<Handler[]>("/api/handlers"),
   signOff: (claimId: string, handlerId: string) =>
     post<Claim>(`${claimPath(claimId)}/sign-off`, { handler_id: handlerId }),
