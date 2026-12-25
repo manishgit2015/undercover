@@ -14,7 +14,9 @@ SCHEMA = """
 CREATE TABLE settings (
     payout_approval_limit REAL NOT NULL,
     policy_wording TEXT NOT NULL,
-    claims_manual TEXT NOT NULL
+    claims_manual TEXT NOT NULL,
+    plans TEXT NOT NULL,
+    meal_allowance REAL NOT NULL
 );
 CREATE TABLE handlers (
     handler_id TEXT PRIMARY KEY,
@@ -117,14 +119,21 @@ def seed(path: Path) -> dict[str, int]:
     customers = load("customers.json")
     policies = load("policies.json")
     claims = load("claims.json")
+    plans = load("plans.json")
     wording = (DATA / "policy_wording.md").read_text(encoding="utf-8")
     manual = (DATA / "claims_manual.md").read_text(encoding="utf-8")
     path.unlink(missing_ok=True)
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.executescript(SCHEMA)
         connection.execute(
-            "INSERT INTO settings VALUES (?, ?, ?)",
-            (company["payout_approval_limit"], wording, manual),
+            "INSERT INTO settings VALUES (?, ?, ?, ?, ?)",
+            (
+                company["payout_approval_limit"],
+                wording,
+                manual,
+                json.dumps(plans),
+                company["meal_allowance_without_receipts"]["amount"],
+            ),
         )
         connection.executemany(
             "INSERT INTO handlers VALUES (?, ?, ?, ?)",

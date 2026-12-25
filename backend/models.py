@@ -11,6 +11,18 @@ DecisionKind = Literal["approve", "decline", "refer"]
 StepKind = Literal["tool_call", "tool_result", "message", "read"]
 TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
 RunStatus = Literal["running", "finished", "stopped"]
+Benefit = Literal[
+    "trip_cancellation",
+    "trip_interruption",
+    "trip_delay",
+    "baggage_delay",
+    "baggage",
+    "passport",
+    "emergency_medical",
+]
+LineKind = Literal[
+    "item", "electronics", "cash", "expense", "hotel", "meals_without_receipts"
+]
 
 
 class Item(BaseModel):
@@ -148,6 +160,17 @@ class Section(SectionRef):
     text: str
 
 
+class PayoutStep(BaseModel):
+    step: str
+    amount: float
+
+
+class Payout(BaseModel):
+    calculation: list[PayoutStep]
+    payout: float
+    needs_sign_off: bool
+
+
 class StartRequest(BaseModel):
     thread_id: str = Field(min_length=1)
 
@@ -177,6 +200,23 @@ class DecisionRequest(BaseModel):
         if self.decision != "approve" and self.payout != 0:
             raise ValueError("A decline or a referral has a payout of zero")
         return self
+
+
+class CoveredLine(BaseModel):
+    description: str = Field(min_length=1)
+    amount: float = Field(ge=0, description="The total claimed for the line")
+    quantity: int = Field(ge=1, description="How many separate items it holds")
+    kind: LineKind
+    nights: int = Field(ge=0, description="For a hotel, or 0")
+    hours: float = Field(ge=0, description="For meals without receipts, or 0")
+
+
+class PayoutRequest(BaseModel):
+    benefit: Benefit
+    lines: list[CoveredLine] = Field(min_length=1)
+    paid_by_others: float = Field(
+        ge=0, description="What others have paid or refunded for the same loss"
+    )
 
 
 class PaymentRequest(BaseModel):

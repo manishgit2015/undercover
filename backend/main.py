@@ -23,6 +23,8 @@ from backend.models import (
     Instructions,
     Payment,
     PaymentRequest,
+    Payout,
+    PayoutRequest,
     Policy,
     PreviousClaim,
     Run,
@@ -36,6 +38,7 @@ from backend.models import (
     Todo,
     TodosRequest,
 )
+from backend.payout import Terms, work_out_payout
 
 INSTRUCTIONS = Path(__file__).parent / "instructions"
 # A claim that fails this many times is left for a handler.
@@ -308,6 +311,19 @@ def list_steps(claim_id: str, db: Database) -> list[Step]:
         "SELECT * FROM steps WHERE claim_id = ? ORDER BY step_id", (claim_id,)
     ).fetchall()
     return [Step(**dict(row)) for row in rows]
+
+
+@app.post("/api/claims/{claim_id}/payout", operation_id="calculate_payout")
+def calculate_payout(claim_id: str, request: PayoutRequest, db: Database) -> Payout:
+    """Work out the payout on an approved claim with UnderCover's payout rules."""
+    claim = to_claim(find_claim(db, claim_id))
+    settings = db.execute("SELECT * FROM settings").fetchone()
+    terms = Terms(
+        plans=json.loads(settings["plans"]),
+        meal_allowance=settings["meal_allowance"],
+        approval_limit=settings["payout_approval_limit"],
+    )
+    return work_out_payout(request, get_policy(claim.policy_id, db), terms)
 
 
 @app.post("/api/claims/{claim_id}/decision", operation_id="record_decision")

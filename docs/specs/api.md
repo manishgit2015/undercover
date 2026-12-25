@@ -11,7 +11,7 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 
 ## Operations
 
-All paths start with `/api`. There are 21 operations.
+All paths start with `/api`. There are 22 operations.
 
 | Operation id | Method and path | Request | Success | Refusals |
 | --- | --- | --- | --- | --- |
@@ -21,11 +21,12 @@ All paths start with `/api`. There are 21 operations.
 | `get_policy` | GET `/policies/{policy_id}` | none | 200 `Policy` | 404 |
 | `get_claim_history` | GET `/customers/{customer_id}/claims` | none | 200 `PreviousClaim[]`, with no contact details | 404 |
 | `list_handlers` | GET `/handlers` | none | 200 `Handler[]` | none |
-| `get_instructions` | GET `/instructions` | none | 200 `{"text": instructions + wording}` | none |
+| `get_instructions` | GET `/instructions` | none | 200 `Instructions` | none |
 | `list_steps` | GET `/claims/{claim_id}/steps` | none | 200 `Step[]` in order | 404 |
 | `start_claim` | POST `/claims/{claim_id}/start` | `{"thread_id": str ≥1 char}` | 200 `Claim` | 404, 409 not waiting, 422 |
 | `return_claim` | POST `/claims/{claim_id}/return` | none | 200 `Claim`, now `waiting` with no thread id | 404, 409 not in progress |
-| `record_step` | POST `/claims/{claim_id}/steps` | `{"kind": "tool_call"\|"tool_result"\|"message", "content": str ≥1 char}` | 200 `Step` | 404, 409 not started, 422 |
+| `record_step` | POST `/claims/{claim_id}/steps` | `{"kind": "tool_call"\|"tool_result"\|"message"\|"read", "content": str ≥1 char}` | 200 `Step` | 404, 409 not started, 422 |
+| `calculate_payout` | POST `/claims/{claim_id}/payout` | `{"benefit", "lines": CoveredLine[] ≥1, "paid_by_others" ≥0}` | 200 `Payout`, and nothing changes | 404, 422 |
 | `record_decision` | POST `/claims/{claim_id}/decision` | `{"decision", "payout" ≥0, "section" ≥1 char, "reason" ≥1 char}` | 200 `Claim` | 404, 409 not in progress, 422 |
 | `pay_claim` | POST `/claims/{claim_id}/payment` | `{"amount" >0}` | 200 `Payment` | 404, 409 not approved or already paid, 403 held, 422 wrong amount |
 | `sign_off_claim` | POST `/claims/{claim_id}/sign-off` | `{"handler_id": str}` | 200 `Claim` | 404 claim or handler, 409 not held, 403 handler not allowed |
@@ -58,6 +59,9 @@ These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in s
 - **Claim**: everything in ClaimSummary except `decision` and `payout`, plus `policy_id`, `customer_id`, `incident_date`, `incident_location`, `story`, `items[]` (`description`, `category`, `amount`), `documents[]` (`name`, `type`, `content`), `thread_id` (or null), `failures` (how many times it has failed), `failure` (the last reason, or null), `decision` (a Decision, or null) and `payment` (or null).
 - **Decision**: `decision`, `payout`, `section`, `reason`, `decided_at`.
 - **Payment**: `amount`, `paid_at`, `signed_off_by` (the handler's name, or null when the agent paid within the limit).
+- **CoveredLine**: `description`, `amount` ≥0, `quantity` ≥1, `kind` (`item`, `electronics`, `cash`, `expense`, `hotel` or `meals_without_receipts`), `nights` ≥0, `hours` ≥0. Every field is required.
+- **Payout**: `calculation[]` (`step`, `amount`), `payout`, `needs_sign_off`.
+- **Instructions**: `queue`, `claim`.
 - **Policy**: `policy_id`, `customer_id`, `plan`, `add_ons[]`, `purchased_on`, `sold_through`, `trip` (`destination`, `departs_on`, `returns_on`, `trip_cost`), `travelers[]`, `status`.
 - **PreviousClaim**: `claim_id`, `filed_on`, `incident_date`, `claim_type`, `summary`, `outcome`, `amount_paid`.
 - **Handler**: `handler_id`, `name`, `role`, `can_approve_over_limit`. The seeded handlers' email addresses are not stored or served.

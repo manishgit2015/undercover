@@ -5,6 +5,7 @@ from langchain_core.messages import AIMessage
 
 from agent import main
 from agent.tests.test_agent import StubModel, call
+from agent.tools import tools_for
 
 
 class FlakyModel(StubModel):
@@ -153,3 +154,25 @@ def test_a_failure_after_the_decision_keeps_the_decision(client):
     assert main.work_claim("CLM-1001", model) == "CLM-1001  approve  $420.00  paid"
     claim = client.get("/api/claims/CLM-1001").json()
     assert (claim["status"], claim["failures"]) == ("decided", 0)
+
+
+def test_the_agent_works_out_the_payout_with_the_payout_tool(client):
+    lines = [
+        {"description": "Hotel, meals and taxis", "amount": 420, "kind": "expense"}
+    ]
+    model = stub(
+        call("calculate_payout", benefit="trip_delay", lines=lines),
+        *decide("approve", 420.0, call("pay_claim", amount=420.0)),
+    )
+    assert main.work_claim("CLM-1001", model) == "CLM-1001  approve  $420.00  paid"
+    steps = client.get("/api/claims/CLM-1001/steps").json()
+    result = next(s["content"] for s in steps if s["kind"] == "tool_result")
+    assert result == (
+        'calculate_payout: {"calculation":[{"step":"Hotel, meals and taxis",'
+        '"amount":420.0}],"payout":420.0,"needs_sign_off":false}'
+    )
+
+
+def test_the_payout_tool_takes_no_claim_or_policy_id():
+    [tool] = [t for t in tools_for("CLM-1001") if t.name == "calculate_payout"]
+    assert set(tool.args) == {"benefit", "lines", "paid_by_others"}

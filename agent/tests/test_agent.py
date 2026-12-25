@@ -64,6 +64,7 @@ def test_tools_are_named_after_backend_operations(client):
         "get_claim_history",
         "list_sections",
         "read_section",
+        "calculate_payout",
         "record_decision",
         "pay_claim",
     ]

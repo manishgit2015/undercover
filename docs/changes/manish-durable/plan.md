@@ -118,12 +118,12 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 
 **Why first:** the intent asks for it, it stands alone, and it's the change that most affects accuracy.
 
-- [ ] Tests cover each rule against amounts worked out by hand from the wording and the manual: per-item limits, Electronics Plus, cash, hotel nights and rooms, meals without receipts, what others have paid, the deductible, the benefit maximum, the trip cost cap, and nothing left to pay
-- [ ] The lab's example, a suitcase and three T-shirts on Economy with $100 paid by the airline, gives the same payout as the lab's own function
-- [ ] Changing `payout_approval_limit` and reseeding changes `needs_sign_off`, and no limit for sign-off is in code
-- [ ] A calculation leaves the claim unchanged. An unknown claim gets 404, and a negative amount or an unknown benefit gets 422
-- [ ] The tool has the operation's name and takes no claim or policy id
-- [ ] Specification: `api.md`, `data.md`, `agent.md` and `claims.md`. This also corrects two rows in `api.md` that are already out of date, `get_instructions` and `record_step`
+- [x] Tests cover each rule against amounts worked out by hand from the wording and the manual: per-item limits, Electronics Plus, cash, hotel nights and rooms, meals without receipts, what others have paid, the deductible, the benefit maximum, the trip cost cap, and nothing left to pay
+- [x] The lab's example, a suitcase and three T-shirts on Economy with $100 paid by the airline, gives the same payout as the lab's own function
+- [x] Changing `payout_approval_limit` and reseeding changes `needs_sign_off`, and no limit for sign-off is in code
+- [x] A calculation leaves the claim unchanged. An unknown claim gets 404, and a negative amount or an unknown benefit gets 422
+- [x] The tool has the operation's name and takes no claim or policy id
+- [x] Specification: `api.md`, `data.md`, `agent.md` and `claims.md`. This also corrects two rows in `api.md` that are already out of date, `get_instructions` and `record_step`
 
 ### Phase 2: tracing in Langfuse
 

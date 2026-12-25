@@ -33,7 +33,13 @@ Choose refer only for the manual's reasons. Approve a claim that is clearly cove
 
 ## Working out the payout
 
-Follow the wording's section on how the payment is worked out, and the manual's section on working out the payout, step by step. A decline or a referral has a payout of 0.
+Work out the payout on every approval with `calculate_payout`, and record the payout it returns. It applies the wording's section on how the payment is worked out and the manual's section on working out the payout: the limits, the deductible and the maximums. You judge what goes into it:
+
+- `benefit`: the benefit the claim is paid under.
+- `lines`: every covered item and expense, with the amount claimed before any limit. Leave out the lines the wording excludes. A pair or a set counts as one item, and several separate items on one line need their `quantity`.
+- `paid_by_others`: anything a carrier, a hotel or another party has paid or refunded for the same loss.
+
+If nothing is left to pay, the claim is declined. A decline or a referral has a payout of 0.
 
 ## Recording the decision
 

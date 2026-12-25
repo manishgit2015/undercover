@@ -59,6 +59,39 @@ def read_section(document: Literal["wording", "manual"], number: int) -> str:
     return f"{name} section {number}: {section['title']}\n\n{section['text']}"
 
 
+class CoveredLine(BaseModel):
+    """One covered item or expense on the claim."""
+
+    description: str = Field(min_length=1, description="What the item or expense is")
+    amount: float = Field(
+        ge=0,
+        description="The total claimed for the line in US dollars, before any limits."
+        " For several items, the total for all of them",
+    )
+    kind: Literal[
+        "item", "electronics", "cash", "expense", "hotel", "meals_without_receipts"
+    ] = Field(
+        description="item: a belonging, or a pair or set that counts as one item."
+        " electronics: only a phone, tablet, laptop, camera or its lens, e-reader or"
+        " smartwatch; any other device is an item. cash: cash that was lost or stolen."
+        " expense: any other cost with a receipt, such as a medical bill, a meal, a"
+        " taxi, a fee or a prepaid trip cost. hotel: a hotel during a trip delay."
+        " meals_without_receipts: meals during a trip delay with no receipts."
+    )
+    quantity: int = Field(
+        default=1,
+        ge=1,
+        description="How many separate items the line holds, such as 3 for three"
+        " shirts. A pair or a set is one item",
+    )
+    nights: int = Field(default=0, ge=0, description="For a hotel, the nights")
+    hours: float = Field(
+        default=0,
+        ge=0,
+        description="For meals without receipts, the length of the delay in hours",
+    )
+
+
 class TodoItem(BaseModel):
     """One item on the queue agent's to-do list."""
 
@@ -104,6 +137,36 @@ def tools_for(claim_id: str) -> list[BaseTool]:
         """Get one claim in full: the story, the items claimed and the documents."""
         return reply(request("GET", f"/api/claims/{claim_id}"))
 
+    @tool(parse_docstring=True)
+    def calculate_payout(
+        benefit: Literal[
+            "trip_cancellation",
+            "trip_interruption",
+            "trip_delay",
+            "baggage_delay",
+            "baggage",
+            "passport",
+            "emergency_medical",
+        ],
+        lines: list[CoveredLine],
+        paid_by_others: float = 0,
+    ) -> str:
+        """Work out the payout on an approved claim with UnderCover's payout rules.
+
+        Args:
+            benefit: The benefit the claim is paid under
+            lines: The covered items and expenses, one for each line of the claim,
+                with any excluded ones left out. A pair or a set counts as one item
+            paid_by_others: Anything a carrier, hotel or other party has paid or
+                refunded for the same loss, in US dollars
+        """
+        body = {
+            "benefit": benefit,
+            "lines": [line.model_dump() for line in lines],
+            "paid_by_others": paid_by_others,
+        }
+        return reply(request("POST", f"/api/claims/{claim_id}/payout", body))
+
     @tool
     def record_decision(
         decision: Literal["approve", "decline", "refer"],
@@ -132,6 +195,7 @@ def tools_for(claim_id: str) -> list[BaseTool]:
         get_claim_history,
         list_sections,
         read_section,
+        calculate_payout,
         record_decision,
         pay_claim,
     ]
