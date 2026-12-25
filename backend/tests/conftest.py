@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.database import seed
+from backend.database import open_sqlite, seed
 from backend.main import app
 
 # Settings that would send a test to a real service.
@@ -21,7 +21,7 @@ def database(tmp_path, monkeypatch):
         monkeypatch.delenv(name, raising=False)
     path = tmp_path / "undercover.db"
     monkeypatch.setenv("UNDERCOVER_DB", str(path))
-    seed(path)
+    seed(open_sqlite(path))
     return path
 
 

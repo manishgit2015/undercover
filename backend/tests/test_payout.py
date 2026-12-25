@@ -143,7 +143,7 @@ def test_the_sign_off_limit_comes_from_the_company_settings(
         "needs_sign_off"
     ]
     monkeypatch.setattr(store, "load", load)
-    store.seed(database)
+    store.seed(store.open_sqlite(database))
     assert calculate(client, "passport", line(250, "expense")).json()["needs_sign_off"]
 
 

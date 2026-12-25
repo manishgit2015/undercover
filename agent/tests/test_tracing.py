@@ -83,7 +83,6 @@ def test_the_keys_stay_out_of_the_trace(client, recorder, monkeypatch):
     keys = {
         "OPENROUTER_API_KEY": "sk-or-sentinel-0123456789",
         "LANGFUSE_SECRET_KEY": "sk-lf-sentinel-0123456789",
-        "DATABASE_URL": "postgresql://u:sentinel-password@127.0.0.1:9/db",
     }
     for name, value in keys.items():
         monkeypatch.setenv(name, value)

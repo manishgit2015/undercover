@@ -63,11 +63,12 @@ class ClaimSummary(BaseModel):
     payout: float | None
 
 
-class Claim(BaseModel):
+class ClaimRecord(BaseModel):
+    """A claim as the customer sent it in."""
+
     claim_id: str
     policy_id: str
     customer_id: str
-    customer_name: str
     claim_type: str
     submitted_on: str
     incident_date: str
@@ -77,6 +78,10 @@ class Claim(BaseModel):
     items: list[Item]
     amount_claimed: float
     documents: list[Document]
+
+
+class Claim(ClaimRecord):
+    customer_name: str
     status: Status
     thread_id: str | None
     failures: int

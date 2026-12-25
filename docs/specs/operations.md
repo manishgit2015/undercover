@@ -18,8 +18,9 @@ The runbook in `STATUS.md` tells the operator what to do for F-01 to F-05.
 | F-13 | A claim fails twice | "Left for a handler" on the queue, with the failure on the claim page | It isn't worked again | A handler decides it outside the product |
 | F-06 | A refused tool call (403, 409, 422) | The tool result says "Refused with status ..." | The model reads the reason and carries on. A 403 on pay is expected (FR-AGT-07) | None needed |
 | F-07 | Two requests change the same claim at once | One gets 409 | Exactly one change happens (FR-LC-09) | None needed |
-| F-08 | The database file is deleted while the backend runs | Requests fail with 500 | No silent re-creation mid-run | Restart the backend, which reseeds |
-| F-09 | A seed file is malformed | The seed raises | Invalid JSON is read before the old store is deleted, so the old store survives. **[GAP]** A record missing a field fails after the old store is deleted, which leaves an empty store. **[PROPOSED]**: build the new store under a temporary name and swap it in when complete | Fix the file and reseed |
+| F-08 | The SQLite file or the `undercover` schema is deleted while the backend runs | Requests fail with 500 | No silent re-creation mid-run | Restart the backend, which reseeds |
+| F-15 | Supabase can't be reached, for example because a free project paused after a week without use | Requests fail with 500 after up to 10 seconds, and the dashboard shows an error | Nothing changes | Restore the project from Supabase's dashboard, then refresh |
+| F-09 | A seed file is malformed, or the seed fails partway | The seed raises | Every record is checked first, and the store is replaced in one transaction, so the old store survives (VC-67) | Fix the file and reseed |
 | F-10 | The dashboard can't reach the backend | The fetch fails | The page shows an error and keeps the last data shown. Refreshing carries on | Start the backend |
 
 ## Observability
@@ -44,8 +45,8 @@ The product runs on a developer's machine. Nothing is deployed (OOS-06).
 | --- | --- |
 | OPS-01 | `uv sync` and `npm install` install everything, including the pre-commit hook (`PROCESS.md`) |
 | OPS-02 | `npm run dev` starts the backend on 8000 and the dashboard on 5173. `uv run -m agent`, with `--cap N` for a short run, runs the queue against that backend |
-| OPS-03 | `uv run -m backend.seed` resets the product. It destroys every decision, payment and step, so it's an operator action, never automatic |
-| OPS-04 | `.env` holds `OPENROUTER_API_KEY`, and optionally `MODEL_NAME` and Langfuse's keys. It isn't in git. `uv run -m agent` loads it when it starts, and importing the agent's modules never does, so the tests can't reach a real service |
+| OPS-03 | `npm run seed` resets the product on Supabase, and `uv run -m backend.seed` the SQLite file. It destroys every decision, payment and step, so it's an operator action, never automatic |
+| OPS-04 | `.env` holds `OPENROUTER_API_KEY`, and optionally `DATABASE_URL` for Supabase, `MODEL_NAME` and Langfuse's keys. It isn't in git. `npm run dev` and `npm run seed` pass it to the backend, which loads nothing itself. `uv run -m agent` loads it when it starts, and importing the agent's modules never does, so the tests can't reach a real service |
 | OPS-05 | `STATUS.md` must list every command and be kept current with each change |
 | OPS-06 | `STATUS.md` must have a runbook for F-01 to F-05 and F-11 to F-13: what the operator sees and what to do |
 | OPS-07 | **[PROPOSED]** Before a live queue run: reseed, confirm the backend is healthy (`GET /api/health`), confirm credit with the model provider, try a short run with `--cap 5` first, and keep the run's console output |

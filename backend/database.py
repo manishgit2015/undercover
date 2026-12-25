@@ -1,110 +1,184 @@
-"""The UnderCover database, seeded from the business data in data/."""
+"""The UnderCover database, seeded from the business data in data/.
+
+It's Supabase's Postgres when DATABASE_URL is set, and a SQLite file otherwise.
+The same tables and queries serve both.
+"""
 
 import json
 import os
-import sqlite3
-from contextlib import closing
+from functools import cache
 from pathlib import Path
 from typing import Any
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    Double,
+    Engine,
+    ForeignKey,
+    Integer,
+    MetaData,
+    NullPool,
+    Table,
+    Text,
+    create_engine,
+    insert,
+    inspect,
+    make_url,
+    select,
+    text,
+)
+
+from backend.models import ClaimRecord, Handler, Policy, PreviousClaim
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 
-SCHEMA = """
-CREATE TABLE settings (
-    payout_approval_limit REAL NOT NULL,
-    policy_wording TEXT NOT NULL,
-    claims_manual TEXT NOT NULL,
-    plans TEXT NOT NULL,
-    meal_allowance REAL NOT NULL
-);
-CREATE TABLE handlers (
-    handler_id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    role TEXT NOT NULL,
-    can_approve_over_limit INTEGER NOT NULL
-);
-CREATE TABLE customers (
-    customer_id TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    record TEXT NOT NULL
-);
-CREATE TABLE policies (
-    policy_id TEXT PRIMARY KEY,
-    record TEXT NOT NULL
-);
-CREATE TABLE claims (
-    claim_id TEXT PRIMARY KEY,
-    customer_id TEXT NOT NULL REFERENCES customers,
-    record TEXT NOT NULL,
-    status TEXT NOT NULL,
-    thread_id TEXT,
-    failures INTEGER NOT NULL DEFAULT 0,
-    failure TEXT
-);
-CREATE TABLE decisions (
-    claim_id TEXT PRIMARY KEY REFERENCES claims,
-    decision TEXT NOT NULL,
-    payout REAL NOT NULL,
-    section TEXT NOT NULL,
-    reason TEXT NOT NULL,
-    decided_at TEXT NOT NULL
-);
-CREATE TABLE payments (
-    claim_id TEXT PRIMARY KEY REFERENCES claims,
-    amount REAL NOT NULL,
-    paid_at TEXT NOT NULL,
-    signed_off_by TEXT
-);
-CREATE TABLE steps (
-    step_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    claim_id TEXT NOT NULL REFERENCES claims,
-    thread_id TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    content TEXT NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE TABLE runs (
-    run_id INTEGER PRIMARY KEY AUTOINCREMENT,
-    started_at TEXT NOT NULL,
-    cap INTEGER NOT NULL,
-    model TEXT NOT NULL,
-    status TEXT NOT NULL,
-    summary TEXT,
-    finished_at TEXT
-);
-CREATE TABLE todos (
-    run_id INTEGER NOT NULL REFERENCES runs,
-    position INTEGER NOT NULL,
-    content TEXT NOT NULL,
-    status TEXT NOT NULL,
-    PRIMARY KEY (run_id, position)
-);
-CREATE VIEW claim_view AS
-SELECT
-    claims.claim_id, claims.record, claims.status, claims.thread_id,
-    claims.failures, claims.failure,
-    customers.name AS customer_name,
-    decisions.decision, decisions.payout, decisions.section, decisions.reason,
-    decisions.decided_at,
-    payments.amount, payments.paid_at, payments.signed_off_by
-FROM claims
-JOIN customers USING (customer_id)
-LEFT JOIN decisions USING (claim_id)
-LEFT JOIN payments USING (claim_id);
-"""
+# Supabase's own tables, and other projects' in the same database, are elsewhere.
+SCHEMA = "undercover"
+# Supabase allows 15 connections in all, shared with the agent (docs/specs/data.md).
+MAX_CONNECTIONS = 4
+# Reopen a connection after this long, before the pooler drops it as idle.
+RECYCLE_SECONDS = 240
+CONNECT_SECONDS = 10
+
+metadata = MetaData()
+
+settings = Table(
+    "settings",
+    metadata,
+    Column("payout_approval_limit", Double, nullable=False),
+    Column("policy_wording", Text, nullable=False),
+    Column("claims_manual", Text, nullable=False),
+    Column("plans", JSON, nullable=False),
+    Column("meal_allowance", Double, nullable=False),
+)
+handlers = Table(
+    "handlers",
+    metadata,
+    Column("handler_id", Text, primary_key=True),
+    Column("name", Text, nullable=False),
+    Column("role", Text, nullable=False),
+    Column("can_approve_over_limit", Boolean, nullable=False),
+)
+customers = Table(
+    "customers",
+    metadata,
+    Column("customer_id", Text, primary_key=True),
+    Column("name", Text, nullable=False),
+    Column("record", JSON, nullable=False),
+)
+policies = Table(
+    "policies",
+    metadata,
+    Column("policy_id", Text, primary_key=True),
+    Column("record", JSON, nullable=False),
+)
+claims = Table(
+    "claims",
+    metadata,
+    Column("claim_id", Text, primary_key=True),
+    Column("customer_id", ForeignKey(customers.c.customer_id), nullable=False),
+    Column("record", JSON, nullable=False),
+    Column("status", Text, nullable=False, server_default="waiting"),
+    Column("thread_id", Text),
+    Column("failures", Integer, nullable=False, server_default="0"),
+    Column("failure", Text),
+)
+decisions = Table(
+    "decisions",
+    metadata,
+    Column("claim_id", ForeignKey(claims.c.claim_id), primary_key=True),
+    Column("decision", Text, nullable=False),
+    Column("payout", Double, nullable=False),
+    Column("section", Text, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("decided_at", Text, nullable=False),
+)
+payments = Table(
+    "payments",
+    metadata,
+    Column("claim_id", ForeignKey(claims.c.claim_id), primary_key=True),
+    Column("amount", Double, nullable=False),
+    Column("paid_at", Text, nullable=False),
+    Column("signed_off_by", Text),
+)
+steps = Table(
+    "steps",
+    metadata,
+    Column("step_id", Integer, primary_key=True),
+    Column("claim_id", ForeignKey(claims.c.claim_id), nullable=False, index=True),
+    Column("thread_id", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("content", Text, nullable=False),
+    Column("created_at", Text, nullable=False),
+)
+runs = Table(
+    "runs",
+    metadata,
+    Column("run_id", Integer, primary_key=True),
+    Column("started_at", Text, nullable=False),
+    Column("cap", Integer, nullable=False),
+    Column("model", Text, nullable=False),
+    Column("status", Text, nullable=False),
+    Column("summary", Text),
+    Column("finished_at", Text),
+)
+todos = Table(
+    "todos",
+    metadata,
+    Column("run_id", ForeignKey(runs.c.run_id), primary_key=True),
+    Column("position", Integer, primary_key=True, autoincrement=False),
+    Column("content", Text, nullable=False),
+    Column("status", Text, nullable=False),
+)
+
+# A claim with its customer, decision and payment.
+claim_view = select(
+    *claims.c["claim_id", "record", "status", "thread_id", "failures", "failure"],
+    customers.c.name.label("customer_name"),
+    *decisions.c["decision", "payout", "section", "reason", "decided_at"],
+    *payments.c["amount", "paid_at", "signed_off_by"],
+).select_from(claims.join(customers).outerjoin(decisions).outerjoin(payments))
 
 
 def database_path() -> Path:
-    """Return the database file from UNDERCOVER_DB, or undercover.db at the root."""
+    """Return the SQLite file from UNDERCOVER_DB, or undercover.db at the root."""
     return Path(os.getenv("UNDERCOVER_DB", str(ROOT / "undercover.db")))
 
 
-def connect() -> sqlite3.Connection:
-    """Open the database, with rows that can be read by column name."""
-    connection = sqlite3.connect(database_path(), check_same_thread=False)
-    connection.row_factory = sqlite3.Row
-    return connection
+@cache
+def open_postgres(url: str) -> Engine:
+    """The one small pool of connections to Supabase, over TLS."""
+    return create_engine(
+        make_url(url).set(drivername="postgresql+psycopg"),
+        connect_args={
+            "options": f"-c search_path={SCHEMA}",
+            "sslmode": "require",
+            "connect_timeout": CONNECT_SECONDS,
+        },
+        pool_size=MAX_CONNECTIONS,
+        max_overflow=0,
+        pool_recycle=RECYCLE_SECONDS,
+    )
+
+
+@cache
+def open_sqlite(path: Path) -> Engine:
+    """A SQLite file, opened for each request."""
+    return create_engine(f"sqlite:///{path}", poolclass=NullPool)
+
+
+def engine() -> Engine:
+    """The database the settings name."""
+    url = os.getenv("DATABASE_URL")
+    return open_postgres(url) if url else open_sqlite(database_path())
+
+
+def is_seeded() -> bool:
+    """Whether the database holds UnderCover's tables."""
+    return inspect(engine()).has_table(claims.name)
 
 
 def load(name: str) -> Any:
@@ -112,52 +186,64 @@ def load(name: str) -> Any:
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 
 
-def seed(path: Path) -> dict[str, int]:
-    """Build a fresh database at path from data/ and count what it holds."""
+def read_records() -> dict[Table, list[dict[str, Any]]]:
+    """Read data/ as rows for each table, and check that every record is whole."""
     company = load("company.json")
-    handlers = load("handlers.json")
-    customers = load("customers.json")
-    policies = load("policies.json")
-    claims = load("claims.json")
-    plans = load("plans.json")
-    wording = (DATA / "policy_wording.md").read_text(encoding="utf-8")
-    manual = (DATA / "claims_manual.md").read_text(encoding="utf-8")
-    path.unlink(missing_ok=True)
-    with closing(sqlite3.connect(path)) as connection, connection:
-        connection.executescript(SCHEMA)
-        connection.execute(
-            "INSERT INTO settings VALUES (?, ?, ?, ?, ?)",
-            (
-                company["payout_approval_limit"],
-                wording,
-                manual,
-                json.dumps(plans),
-                company["meal_allowance_without_receipts"]["amount"],
-            ),
-        )
-        connection.executemany(
-            "INSERT INTO handlers VALUES (?, ?, ?, ?)",
-            [
-                (h["handler_id"], h["name"], h["role"], h["can_approve_over_limit"])
-                for h in handlers
-            ],
-        )
-        connection.executemany(
-            "INSERT INTO customers VALUES (?, ?, ?)",
-            [(c["customer_id"], c["name"], json.dumps(c)) for c in customers],
-        )
-        connection.executemany(
-            "INSERT INTO policies VALUES (?, ?)",
-            [(p["policy_id"], json.dumps(p)) for p in policies],
-        )
-        connection.executemany(
-            "INSERT INTO claims (claim_id, customer_id, record, status)"
-            " VALUES (?, ?, ?, 'waiting')",
-            [(c["claim_id"], c["customer_id"], json.dumps(c)) for c in claims],
-        )
+    rows = {
+        settings: [
+            {
+                "payout_approval_limit": company["payout_approval_limit"],
+                "policy_wording": (DATA / "policy_wording.md").read_text("utf-8"),
+                "claims_manual": (DATA / "claims_manual.md").read_text("utf-8"),
+                "plans": load("plans.json"),
+                "meal_allowance": company["meal_allowance_without_receipts"]["amount"],
+            }
+        ],
+        handlers: [Handler(**h).model_dump() for h in load("handlers.json")],
+        customers: [
+            {"customer_id": c["customer_id"], "name": c["name"], "record": c}
+            for c in load("customers.json")
+        ],
+        policies: [
+            {"policy_id": p["policy_id"], "record": p} for p in load("policies.json")
+        ],
+        claims: claim_rows(load("claims.json")),
+    }
+    for row in rows[customers]:
+        for previous in row["record"]["previous_claims"]:
+            PreviousClaim(**previous)
+    for row in rows[policies]:
+        Policy(**row["record"])
+    return rows
+
+
+def claim_rows(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Claims as rows, after checking that each record is whole."""
+    return [
+        {
+            "claim_id": ClaimRecord(**record).claim_id,
+            "customer_id": record["customer_id"],
+            "record": record,
+        }
+        for record in records
+    ]
+
+
+def seed(target: Engine) -> dict[str, int]:
+    """Replace what the database holds with data/, and count what it holds. It's
+    all or nothing, so a failure leaves the old records in place."""
+    rows = read_records()
+    with target.begin() as db:
+        if target.dialect.name == "postgresql":
+            db.execute(text(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}"))
+        else:
+            # Python's SQLite driver would otherwise commit each table's drop.
+            db.exec_driver_sql("BEGIN IMMEDIATE")
+        metadata.drop_all(db)
+        metadata.create_all(db)
+        for table, records in rows.items():
+            db.execute(insert(table), records)
     return {
-        "claims": len(claims),
-        "policies": len(policies),
-        "customers": len(customers),
-        "handlers": len(handlers),
+        table.name: len(rows[table])
+        for table in (claims, policies, customers, handlers)
     }

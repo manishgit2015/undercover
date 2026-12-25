@@ -44,6 +44,7 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 - Every person in `data/` is invented (`data/README.md`). `customers.json` is still treated as personal data: only the customer's name leaves the backend.
 - Claim stories and documents, including names, go to the model provider through OpenRouter. **[OPEN] Q-13**: UnderCover hasn't stated a policy on sending claim data to an outside model provider. That's acceptable with invented data, but must be decided before real claims.
 - The same content goes to Langfuse when its keys are set: the claim's story and documents, the policy, the earlier claims and the agent's decision. Accepted for the course, because every record is invented (change `manish-durable`, decision D-18). It's part of Q-13.
+- UnderCover's records, contact details included, are on Supabase when `DATABASE_URL` is set. The connection requires TLS. The records are in the `undercover` schema, which Supabase's web API roles have no right to use: checked on December 25, 2026. Accepted for the course as above (D-18).
 - Steps keep the full tool results, which include the claim's content. They're cleared by a reseed. No retention rule is set (Q-13).
 
 ## Verification cases

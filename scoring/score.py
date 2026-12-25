@@ -5,17 +5,16 @@ Only this package reads data/evals/. The backend and the agent never import it.
 
 import json
 import re
-import sqlite3
 from collections import defaultdict
 from collections.abc import Mapping
-from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import httpx
+from sqlalchemy import delete, insert
 
-from backend.database import DATA, seed
+from backend.database import DATA, claim_rows, claims, open_sqlite, seed
 
 BACKEND_URL = "http://localhost:8000"
 EVALS = DATA / "evals"
@@ -179,13 +178,10 @@ def fetch_decisions(
 def build_held_out(path: Path, claims_file: Path) -> int:
     """Build a store at path with the held-out claims in place of the queue.
     The held-out decisions are never loaded."""
-    seed(path)
-    claims = json.loads(claims_file.read_text(encoding="utf-8"))
-    with closing(sqlite3.connect(path)) as db, db:
-        db.execute("DELETE FROM claims")
-        db.executemany(
-            "INSERT INTO claims (claim_id, customer_id, record, status)"
-            " VALUES (?, ?, ?, 'waiting')",
-            [(c["claim_id"], c["customer_id"], json.dumps(c)) for c in claims],
-        )
-    return len(claims)
+    store = open_sqlite(path)
+    seed(store)
+    held_out = claim_rows(json.loads(claims_file.read_text(encoding="utf-8")))
+    with store.begin() as db:
+        db.execute(delete(claims))
+        db.execute(insert(claims), held_out)
+    return len(held_out)

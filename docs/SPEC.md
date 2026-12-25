@@ -35,7 +35,7 @@ A change updates this file and the area files it affects to describe the product
 | Change | Folder | What it did |
 | --- | --- | --- |
 | `manish-mvp` | `docs/changes/manish-mvp/` | The claims pilot: the backend, the dashboard and the first agent, then the specification's gaps closed: concurrent requests, scoring, the turn limit, the tools bound to their claim, returning a stuck claim, and the runbook |
-| `manish-durable` | `docs/changes/manish-durable/` | Being built: the payout rules in the backend, with a payout tool for the claim agent, and tracing in Langfuse |
+| `manish-durable` | `docs/changes/manish-durable/` | Being built: the payout rules in the backend, with a payout tool for the claim agent, tracing in Langfuse, and the records on Supabase |
 | `manish-harness` | `docs/changes/manish-harness/` | Getting ready for harder claims: one run works the queue with a queue agent and a to-do list, a fresh claim agent for each claim, the claims manual and the wording looked up a section at a time, failed claims retried or left for a handler, a cap for trials, and DeepSeek V4.1 Flash as the default model |
 
 ---
@@ -84,6 +84,7 @@ Handlers watch the run's to-do list and the agent's work on each claim in a dash
 | BN-22 | The default model is DeepSeek V4.1 Flash with low reasoning effort, and `MODEL_NAME` overrides it |
 | BN-23 | The payout rules are part of our systems, and the claim agent works out payouts with them |
 | BN-24 | Everything the agent does on one claim is traced and easy to find together, including work that carries on after a pause |
+| BN-25 | UnderCover's records are on Supabase, in a schema of their own, and the checks need no Supabase |
 
 These replace the `INT-` statements of earlier versions, with the same numbers.
 
@@ -141,6 +142,7 @@ Out of scope:
 | BN-22 | FR-AGT-09 | VC-26 |
 | BN-23 | FR-PAY-07, FR-AGT-24, FR-DATA-06 | VC-63, VC-64 |
 | BN-24 | OBS-07 | VC-65 |
+| BN-25 | FR-DATA-02, FR-DATA-07 | VC-66, VC-67 |
 | OOS-02 to OOS-04 | FR-PAY-06 | VC-14 |
 
 The requirement and verification IDs are defined in the area files in section 2.
@@ -157,7 +159,7 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 | [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The queue agent that runs the queue and keeps its to-do list, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures, retries and the cap, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21 to EC-25, VC-20 to VC-27, VC-33 to VC-38, VC-64 |
 | [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | The queue and the current run, a claim and what the agent read, sign-off and the instructions on screen | FR-UI, W-03 to W-05, W-08, VC-40 to VC-49 |
 | [`specs/scoring.md`](specs/scoring.md) | Scoring | Scoring against the handlers' decisions, and the held-out store | FR-EVAL, W-06, EC-16, VC-30 to VC-32 |
-| [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the SQLite store | FR-DATA, VC-01, VC-02 |
+| [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the store on Supabase or SQLite | FR-DATA, VC-01, VC-02, VC-66 to VC-68 |
 | [`specs/api.md`](specs/api.md) | API and data contracts | The API's rules, operations, status codes and data shapes | API-R, EC-11, VC-03, VC-04, VC-61 |
 | [`specs/security.md`](specs/security.md) | Security and privacy | Payment controls, the answer key's isolation, the agent's limits, privacy | SEC, NEG, VC-50 to VC-58 |
 | [`specs/quality.md`](specs/quality.md) | Quality | Non-functional requirements, verification levels and acceptance criteria | NFR, VC-60, acceptance criteria |

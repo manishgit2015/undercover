@@ -141,15 +141,15 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 
 **Why before the graph:** the graph's checkpoints go in the same schema, and later phases build on these queries.
 
-- [ ] Every existing backend, scoring and race test passes on SQLite, and any assertion that changes is listed here with its reason
-- [ ] The tables compile for Postgres in a test with no network, with double precision money columns
-- [ ] A test proves that a request's change is saved before its background task runs
-- [ ] The tests pass with `DATABASE_URL` set in the shell to an address that doesn't exist, which proves they never use it
-- [ ] `npm run seed` prints 25 claims, 50 policies, 49 customers and 3 handlers on Supabase, twice in a row, and the second time with `npm run dev` running
-- [ ] On Supabase, the tables are in `undercover`, `lab` is unchanged, and Supabase's web API doesn't serve `undercover`
-- [ ] A seed file with a missing field leaves the old records in place, on both databases
-- [ ] The queue, a claim and a sign-off work in the browser on Supabase, and `uv run -m scoring.latency` is recorded for both databases
-- [ ] Specification: `data.md`, `architecture.md` (ADR-02 replaced), `operations.md` (F-08, F-09 and running it), `quality.md` and `security.md`
+- [x] Every existing backend, scoring and race test passes on SQLite, and any assertion that changes is listed here with its reason. None changed: only the fixtures that seed a store now pass it an engine
+- [x] The tables compile for Postgres in a test with no network, with double precision money columns
+- [x] A test proves that a request's change is saved before its background task runs
+- [x] The tests pass with `DATABASE_URL` set in the shell to an address that doesn't exist, which proves they never use it
+- [x] `npm run seed` prints 25 claims, 50 policies, 49 customers and 3 handlers on Supabase, twice in a row, and the second time with `npm run dev` running
+- [x] On Supabase, the tables are in `undercover`, `lab` is unchanged, and Supabase's web API doesn't serve `undercover`
+- [x] A seed file with a missing field leaves the old records in place, on both databases
+- [x] The queue, a claim and a sign-off work in the browser on Supabase, and `uv run -m scoring.latency` is recorded for both databases
+- [x] Specification: `data.md`, `architecture.md` (ADR-02 replaced), `operations.md` (F-08, F-09 and running it), `quality.md` and `security.md`
 
 ### Phase 4: the claim agent as a graph that carries on
 

@@ -1,16 +1,23 @@
-"""Rebuild the database from data/, with: uv run -m backend.seed"""
+"""Rebuild the database from data/.
 
-from backend.database import database_path, seed
+`npm run seed` rebuilds the one in .env, and `uv run -m backend.seed` the SQLite file.
+"""
+
+from pathlib import Path
+
+from backend.database import engine, seed
 
 
 def main() -> None:
     """Rebuild the database and say what it holds."""
-    path = database_path()
-    counts = seed(path)
+    target = engine()
+    counts = seed(target)
+    on_sqlite = target.dialect.name == "sqlite"
+    name = Path(str(target.url.database)).name if on_sqlite else "Supabase"
     print(
         f"Seeded {counts['claims']} claims, {counts['policies']} policies, "
         f"{counts['customers']} customers and {counts['handlers']} handlers "
-        f"into {path.name}"
+        f"into {name}"
     )
 
 

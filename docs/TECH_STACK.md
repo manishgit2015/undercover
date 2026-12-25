@@ -1,6 +1,6 @@
 # Tech stack
 
-- `backend/`: FastAPI and SQLite. Every API operation has an `operation_id`, a one-line docstring and no optional inputs. Paying a claim is a separate operation that takes the amount.
+- `backend/`: FastAPI, with SQLAlchemy Core on Supabase's Postgres, or on SQLite for the tests. Every API operation has an `operation_id`, a one-line docstring and no optional inputs. Paying a claim is a separate operation that takes the amount.
 - `agent/`: LangChain's `create_agent` on OpenRouter, with our own tools and LangChain's model-call limit and retry middleware, and no other agent framework. A claim agent works one claim, from an entry point that takes a claim id and a thread id. It reaches claims, the wording, the manual and its instructions only through the backend's API. It uses `deepseek/deepseek-v4.1-flash` with low reasoning effort by default, or the model in the environment variable `MODEL_NAME` if set, such as `openrouter/free`.
 - `dashboard/`: React, Vite and TypeScript.
 - `e2e/`: Playwright tests.
