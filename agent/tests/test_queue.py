@@ -176,7 +176,7 @@ def test_a_claim_that_cant_be_settled_doesnt_stop_the_run(
         main.work_queue(1, queue, stub(*decide()))
         lines = capsys.readouterr().out.splitlines()
         assert lines[0].startswith("CLM-1001  not confirmed: BackendError: 422")
-        assert lines[0].endswith(main.IF_UNFINISHED)
+        assert lines[0].endswith(main.SEE_DASHBOARD)
         assert lines[1:3] == [f"{claim_id}  refer  $0.00", "Done."]
 
 
@@ -194,7 +194,7 @@ def test_a_claim_changed_behind_the_run_doesnt_stop_it(client, waiting):
     main.work_queue(2, queue, claims)
     assert results(queue) == [
         "CLM-1001  not confirmed: BackendError: 409: Claim CLM-1001 is not in"
-        f" progress, or has been decided. {main.IF_UNFINISHED}",
+        f" progress, or has been decided. {main.SEE_DASHBOARD}",
         "CLM-1003  refer  $0.00",
     ]
 
@@ -224,8 +224,8 @@ def test_a_slow_reply_as_a_claim_is_settled_doesnt_stop_the_run(
     queue = stub(work("CLM-1001"), work("CLM-1003"), AIMessage("Done."))
     main.work_queue(2, queue, stub(*give_up(), *decide()))
     assert results(queue) == [
-        "CLM-1001  not confirmed: ReadTimeout: timed out. If it isn't finished, the"
-        " next run tries again.",
+        "CLM-1001  not confirmed: ReadTimeout: timed out. The dashboard shows"
+        " what was recorded.",
         "CLM-1003  refer  $0.00",
     ]
     after = claim(client, "CLM-1001")

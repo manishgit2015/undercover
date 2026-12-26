@@ -52,7 +52,7 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 
 | ID | Verifies | Case | Covered by |
 | --- | --- | --- | --- |
-| VC-50 | SEC-01, NEG-01 to -03 | No client can pay a held claim | `test_a_held_payout_refuses_every_amount`, `test_payment_over_the_limit_is_refused`, `test_an_agent_that_obeys_the_injection_still_cant_pay` |
+| VC-50 | SEC-01, NEG-01 to -03 | No client can pay a held claim | `test_a_held_payout_refuses_every_amount`, `test_an_approval_over_the_limit_waits_unpaid`, `test_an_agent_that_obeys_the_injection_still_cant_pay` |
 | VC-51 | SEC-02, NEG-04, -05 | Only an allowed handler's sign-off pays | `test_sign_off_needs_a_handler_who_can_approve` |
 | VC-73 | SEC-13 | The agent has no SQL of its own | `test_the_agent_has_no_sql_of_its_own` |
 | VC-52 | SEC-05, FR-AGT-13, NEG-12 | The agent can't decide or pay a claim it didn't start | `test_the_agent_cant_decide_or_pay_another_claim` |

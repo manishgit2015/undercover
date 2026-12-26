@@ -5,7 +5,7 @@
 | Change | `manish-durable`, on the branch of the same name |
 | Intent | `docs/changes/manish-durable/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and the area files it touches: `claims.md`, `agent.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day. Reviewed on December 26, 2026, and its findings answered that day (section 9). The engineer approved D-21 that day. Two decisions wait for the engineer: D-22, and whether the old text in the git history matters (F-14) |
+| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day. Reviewed on December 26, 2026, and its findings answered that day (section 9). The engineer approved D-21 that day. Four things wait for the engineer: D-22, whether the old text in the git history matters (F-14), the changes to the specification made after the first review, and confirming the live run's score |
 | Written | December 25, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day3.ipynb` and build the solution in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -284,5 +284,18 @@ The third review, of commit 9869d41 on the same day, found no blockers and asked
 | F-20 | Three small inconsistencies in the specification | Corrected |
 
 It also asked for the evidence that was missing, an API diff and a table from requirements to tests. Both are in `evidence.md`.
+
+The fourth review, of commit b71b882 on the same day, found no blockers and no fault in the code, and asked for changes:
+
+| Finding | What was wrong | What changed |
+| --- | --- | --- |
+| F-21 | VC-50, the proof that no client can pay a held claim, named a test that phase 4 had replaced | It names the replacement, `test_an_approval_over_the_limit_waits_unpaid` |
+| F-22 | "If it isn't finished" could be misread for a claim that a handler must deal with | The line points to the dashboard instead |
+| F-23 | Three small gaps in `evidence.md` | Filled |
+
+It also needs two things from the engineer. **Both wait:**
+
+- Approval of the changes to `docs/specs/` and `docs/SPEC.md` made after the first review, for F-12 to F-22.
+- Confirmation of the live run's score, by running `uv run -m scoring` while Supabase still holds that run, or by accepting `live-run.md` as the record. A review agent can't do live runs.
 
 The fixes to F-1, F-2, F-5 and F-9 were also checked on a local Postgres 17, which was deleted afterwards. The results are in `docs/STATUS.md`.

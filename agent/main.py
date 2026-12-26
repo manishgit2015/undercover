@@ -38,7 +38,7 @@ NO_DECISION = "The agent ended without a decision"
 QUEUE_CALLS = 20
 CALLS_PER_PLACE = 5
 REMINDERS = 2
-IF_UNFINISHED = "If it isn't finished, the next run tries again."
+SEE_DASHBOARD = "The dashboard shows what was recorded."
 NOTHING_WAITING = "No claims are waiting."
 CARRIED_ON = "Carried on with the claims left unfinished:"
 NO_SUMMARY = "The queue agent finished without a summary."
@@ -192,7 +192,7 @@ def settle(claim_id: str, problem: str) -> str:
     try:
         line = fail_or_pay(claim_id, problem)
     except (BackendError, httpx.ReadTimeout) as error:
-        line = f"{claim_id}  not confirmed: {describe(error)}. {IF_UNFINISHED}"
+        line = f"{claim_id}  not confirmed: {describe(error)}. {SEE_DASHBOARD}"
     tracing.send()
     return line
 
