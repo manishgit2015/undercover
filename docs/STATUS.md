@@ -1,6 +1,6 @@
 # Status
 
-The product is built as `docs/SPEC.md` describes it. The latest change, `manish-durable`, is built from `docs/changes/manish-durable/plan.md`, all six phases. The reviews of December 26, 2026 found problems, which are fixed, apart from what waits for the engineer, which `docs/specs/governance.md` lists as Pending. Section 9 of the plan has the details. It added:
+The product is built as `docs/SPEC.md` describes it. The latest change, `manish-durable`, is built from `docs/changes/manish-durable/plan.md`, all six phases. The reviews of December 26, 2026 found faults in the product and its documents. They're fixed, except for three things the engineer decided to leave: a line of several items can hide one over the limit, so a claim could be overpaid (D-22, accepted for now), paying a signed-off claim saves once and not after every step (D-21), and old commits still hold some of the handlers' decisions (F-14). Section 9 of the plan has the details, and the known limits are listed below. It added:
 
 - the payout rules in the backend, with a tool that lets the claim agent use them
 - traces of the agent's work on each claim in Langfuse, when its keys are in `.env`

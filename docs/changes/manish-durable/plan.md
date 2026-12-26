@@ -275,7 +275,7 @@ The second review, of commit caede26 on the same day, found the code fixes sound
 | --- | --- | --- |
 | F-12 | D-21 is built, and only proposed | The engineer approved D-21 on December 26, 2026 |
 | F-13 | `governance.md` listed D-22 as approved, which it wasn't, and `STATUS.md` said every finding was fixed | Both corrected |
-| F-14 | `STATUS.md` named the claims the agent got wrong and what the handler decided. With `live-run.md`, that gave away every handler's decision | `STATUS.md` gives the misses by difficulty only. The old text is still in the git history, on GitHub too. The engineer decided on December 26, 2026 to leave it there, because removing it means rewriting pushed history |
+| F-14 | `STATUS.md` named the claims the agent got wrong and what the handler decided. With `live-run.md`, that gave away every handler's decision | `STATUS.md` gives the misses by difficulty only. The old text is still in the git history, on GitHub too. The engineer decided on December 26, 2026 to leave it there. Removing it would mean rewriting pushed history |
 | F-15 | One slow reply from the backend as a claim was settled still stopped the run | It's reported in the claim's line, like a refusal |
 | F-16 | The agent isn't told that a line's items are counted at one price | Part of D-22 |
 
@@ -318,6 +318,14 @@ Following `docs/IMPROVE.md`, the engineer approved three improvements, for mista
 | The documents recorded an approval that wasn't given, then left out an open decision (F-13, F-17) | A rule in `AGENTS.md`: record only what the student decided |
 | The documents gave away handlers' decisions, on this change and an earlier one (F-14) | A rule in `AGENTS.md`: keep them out |
 
-`docs/IMPROVE.md` now says to run it before the last review, and the list of changes in `AGENTS.md` has its two missing rows.
+Two more edits were made while following `docs/IMPROVE.md`, and weren't part of that approval, although the message of commit 483f2e9 says so of the first: `docs/IMPROVE.md` now says to run it before the last review, and the list of changes in `AGENTS.md` has its two missing rows.
+
+The sixth review, of commit 483f2e9 on the same day, found no blockers and asked for changes:
+
+| Finding | What was wrong | What changed |
+| --- | --- | --- |
+| F-26 | `STATUS.md` said the reviews' problems were fixed, when the risk with a line of several items is accepted and still there | It names what the engineer decided to leave |
+| F-27 | A commit message said the engineer had approved an edit that wasn't in the approval | Corrected above |
+| F-28 | The check on test names missed some forms, and would fail on a quoted command or API path | It finds Python names in any form, searches subfolders, and skips commands and API requests |
 
 The fixes to F-1, F-2, F-5 and F-9 were also checked on a local Postgres 17, which was deleted afterwards. The results are in `docs/STATUS.md`.
