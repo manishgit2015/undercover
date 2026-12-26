@@ -5,7 +5,7 @@
 | Change | `manish-durable`, on the branch of the same name |
 | Intent | `docs/changes/manish-durable/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and the area files it touches: `claims.md`, `agent.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day. Reviewed on December 26, 2026, and its findings answered that day (section 9). The engineer approved D-21 that day. The engineer approved the changes to the specification made after the first review that day too. Three things wait for the engineer: D-22, whether the old text in the git history matters (F-14), and confirming the live run's score |
+| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day. Reviewed on December 26, 2026, and its findings answered that day (section 9). The engineer approved D-21 that day. The engineer approved the changes to the specification made after the first review that day too. The engineer also accepted `live-run.md` as the record of the live run and its score. Two things wait for the engineer: D-22, and whether the old text in the git history matters (F-14) |
 | Written | December 25, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day3.ipynb` and build the solution in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -109,6 +109,7 @@ Approved later:
 - December 26, 2026: fixing every finding of the review, with the changes to `docs/SPEC.md` and `docs/specs/` that the fixes need (section 9). D-22 leaves part of a finding as it is, so it needs the engineer's own approval, and doesn't have it yet.
 - December 26, 2026: D-21, keeping one save when only the payment of a signed-off claim is left, where the intent asks for a save after every step.
 - December 26, 2026: the changes to `docs/SPEC.md` and `docs/specs/` made after the first review, for F-12 to F-22 (section 9).
+- December 26, 2026: `live-run.md`, accepted as the record of the full live run and its score.
 
 ### What I need from you before phase 6
 
@@ -297,6 +298,6 @@ The fourth review, of commit b71b882 on the same day, found no blockers and no f
 It also needs two things from the engineer:
 
 - Approval of the changes to `docs/specs/` and `docs/SPEC.md` made after the first review, for F-12 to F-22. Approved on December 26, 2026.
-- Confirmation of the live run's score, by running `uv run -m scoring` while Supabase still holds that run, or by accepting `live-run.md` as the record. **This waits.** A review agent can't do live runs.
+- Confirmation of the live run's score, by running `uv run -m scoring` while Supabase still holds that run, or by accepting `live-run.md` as the record. The engineer accepted the record on December 26, 2026, and the score wasn't run again. A review agent can't do live runs.
 
 The fixes to F-1, F-2, F-5 and F-9 were also checked on a local Postgres 17, which was deleted afterwards. The results are in `docs/STATUS.md`.
