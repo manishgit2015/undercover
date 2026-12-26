@@ -1,4 +1,6 @@
+import errno
 import io
+import socket
 import sys
 import threading
 import time
@@ -265,6 +267,31 @@ def test_ctrl_c_stops_the_command_at_once(monkeypatch, capsys):
     assert time.monotonic() - started < 2
     assert exits == [130]
     assert capsys.readouterr().err == f"{cli.STOPPED}\n"
+
+
+def test_a_second_command_is_refused_while_one_runs(monkeypatch, capsys):
+    """It would carry on with the claim the first is working, and could fail it."""
+    worked = []
+    monkeypatch.setattr(cli, "work_claim", worked.append)
+    with socket.socket() as first:
+        first.bind(("127.0.0.1", 0))
+        monkeypatch.setattr(cli, "LOCK_PORT", first.getsockname()[1])
+        with pytest.raises(SystemExit) as stopped:
+            cli.main(["CLM-1001"])
+    assert (stopped.value.code, worked) == (1, [])
+    assert capsys.readouterr().err == f"{cli.RUNNING}\n"
+    cli.main(["CLM-1001"])
+    assert worked == ["CLM-1001"]
+
+
+def test_a_port_the_system_refuses_isnt_called_a_running_agent(monkeypatch):
+    class Refused(socket.socket):
+        def bind(self, address):
+            raise PermissionError(errno.EACCES, "Not permitted")
+
+    monkeypatch.setattr(cli.socket, "socket", Refused)
+    with pytest.raises(PermissionError):
+        cli.main(["CLM-1001"])
 
 
 def test_command_line(monkeypatch, capsys):

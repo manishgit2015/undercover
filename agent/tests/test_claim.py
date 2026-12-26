@@ -1,11 +1,12 @@
 """The claim agent looks up what it needs, and work_claim handles its failures."""
 
+import httpx
 import pytest
 from langchain_core.messages import AIMessage
 
-from agent import graph, main
+from agent import graph, main, tools
 from agent.tests.test_agent import StubModel, call
-from agent.tools import tools_for
+from agent.tools import BackendError, call_backend, tools_for
 
 
 class FlakyModel(StubModel):
@@ -154,6 +155,14 @@ def test_a_failure_after_the_decision_keeps_the_decision(client, monkeypatch, ca
     claim = client.get("/api/claims/CLM-1001").json()
     assert (claim["status"], claim["failures"]) == ("decided", 0)
     assert "CLM-1001 failed after its decision: BackendError: 503" in caplog.text
+
+
+def test_a_backend_that_breaks_is_reported_in_its_own_words(monkeypatch):
+    """A 500 is plain text, not the JSON of a refusal."""
+    broken = httpx.Response(500, text="Internal Server Error")
+    monkeypatch.setattr(tools, "request", lambda *_: broken)
+    with pytest.raises(BackendError, match="^500: Internal Server Error$"):
+        call_backend("GET", "/api/claims")
 
 
 def test_the_agent_works_out_the_payout_with_the_payout_tool(client):

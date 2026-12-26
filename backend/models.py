@@ -1,8 +1,8 @@
 """The shapes of the backend's requests and responses."""
 
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 Status = Literal[
     "waiting", "in_progress", "waiting_for_sign_off", "decided", "left_for_handler"
@@ -22,6 +22,33 @@ Benefit = Literal[
 ]
 LineKind = Literal[
     "item", "electronics", "cash", "expense", "hotel", "meals_without_receipts"
+]
+
+# Far more than any claim could hold, so the sums stay finite and can be stored.
+MOST_DOLLARS = 10_000_000
+MOST = 10_000
+# The largest whole number Postgres keeps in an integer column.
+LARGEST_ID = 2**31 - 1
+
+
+def storable(text: str) -> str:
+    """Refuse a NUL character, which Postgres can't store."""
+    if "\0" in text:
+        raise ValueError("Text can't hold a NUL character")
+    return text
+
+
+def to_cents(amount: float) -> float:
+    """Round an amount to the cent, before anything is checked or stored."""
+    return round(amount, 2)
+
+
+Id = Annotated[str, AfterValidator(storable)]
+Words = Annotated[str, Field(min_length=1), AfterValidator(storable)]
+Dollars = Annotated[
+    float,
+    Field(ge=0, le=MOST_DOLLARS, allow_inf_nan=False),
+    AfterValidator(to_cents),
 ]
 
 
@@ -147,7 +174,7 @@ class Instructions(BaseModel):
 
 
 class Todo(BaseModel):
-    content: str = Field(min_length=1)
+    content: Words
     status: TodoStatus
 
 
@@ -184,25 +211,19 @@ class Payout(BaseModel):
 
 
 class StartRequest(BaseModel):
-    thread_id: str = Field(min_length=1)
+    thread_id: Words
 
 
 class StepRequest(BaseModel):
     kind: StepKind
-    content: str = Field(min_length=1)
+    content: Words
 
 
 class DecisionRequest(BaseModel):
     decision: DecisionKind
-    payout: float = Field(
-        ge=0, description="In US dollars, 0 for a decline or referral"
-    )
-    section: str = Field(
-        min_length=1, description="The section of the policy wording relied on"
-    )
-    reason: str = Field(
-        min_length=1, description="Two or three sentences explaining the decision"
-    )
+    payout: Dollars = Field(description="In US dollars, 0 for a decline or referral")
+    section: Words = Field(description="The section of the policy wording relied on")
+    reason: Words = Field(description="Two or three sentences explaining the decision")
 
     @model_validator(mode="after")
     def check_payout(self) -> Self:
@@ -215,37 +236,55 @@ class DecisionRequest(BaseModel):
 
 
 class CoveredLine(BaseModel):
-    description: str = Field(min_length=1)
-    amount: float = Field(ge=0, description="The total claimed for the line")
-    quantity: int = Field(ge=1, description="How many separate items it holds")
+    description: Words
+    amount: Dollars = Field(description="The total claimed for the line")
+    quantity: int = Field(
+        ge=1,
+        le=MOST,
+        description="How many separate items it holds, counted at the same price each",
+    )
     kind: LineKind
-    nights: int = Field(ge=0, description="For a hotel, or 0")
-    hours: float = Field(ge=0, description="For meals without receipts, or 0")
+    nights: int = Field(ge=0, le=MOST, description="For a hotel, or 0")
+    hours: float = Field(
+        ge=0,
+        le=MOST,
+        allow_inf_nan=False,
+        description="For meals without receipts, or 0",
+    )
+
+    @model_validator(mode="after")
+    def check_length(self) -> Self:
+        """A line limited by time needs its length, or its limit would be $0."""
+        if self.kind == "hotel" and not self.nights:
+            raise ValueError("A hotel needs its number of nights")
+        if self.kind == "meals_without_receipts" and not self.hours:
+            raise ValueError("Meals without receipts need the delay's hours")
+        return self
 
 
 class PayoutRequest(BaseModel):
     benefit: Benefit
     lines: list[CoveredLine] = Field(min_length=1)
-    paid_by_others: float = Field(
-        ge=0, description="What others have paid or refunded for the same loss"
+    paid_by_others: Dollars = Field(
+        description="What others have paid or refunded for the same loss"
     )
 
 
 class PaymentRequest(BaseModel):
-    amount: float = Field(gt=0, description="The approved payout in US dollars")
+    amount: Dollars = Field(gt=0, description="The approved payout in US dollars")
 
 
 class SignOffRequest(BaseModel):
-    handler_id: str
+    handler_id: Words
 
 
 class FailRequest(BaseModel):
-    reason: str = Field(min_length=1, description="What went wrong")
+    reason: Words = Field(description="What went wrong")
 
 
 class StartRunRequest(BaseModel):
-    cap: int = Field(ge=1, description="The most claims the run may start")
-    model: str = Field(min_length=1)
+    cap: int = Field(ge=1, le=MOST, description="The most claims the run may start")
+    model: Words
 
 
 class TodosRequest(BaseModel):
@@ -253,4 +292,4 @@ class TodosRequest(BaseModel):
 
 
 class FinishRunRequest(BaseModel):
-    summary: str = Field(min_length=1, description="A short summary for the handlers")
+    summary: Words = Field(description="A short summary for the handlers")

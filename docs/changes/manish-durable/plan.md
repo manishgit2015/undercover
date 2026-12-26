@@ -5,7 +5,7 @@
 | Change | `manish-durable`, on the branch of the same name |
 | Intent | `docs/changes/manish-durable/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and the area files it touches: `claims.md`, `agent.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day |
+| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day. Reviewed on December 26, 2026, and its findings fixed that day (section 9). D-21 waits for the engineer's decision |
 | Written | December 25, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day3.ipynb` and build the solution in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -102,6 +102,11 @@ Approved with this plan:
 - `docs/REVIEW.md`: R-RULE-01, R-RULE-02, R-RULE-05, R-AGT-01, R-AGT-03 and section 6.2's concurrency evidence, which describe sign-off paying, the losing request always getting 409, and the agent having no database.
 - New outbound connections to Supabase and Langfuse, and a new local port, 8002 (RB-12).
 - The live runs in phase 6: two runs capped at five claims, one run stopped on purpose, and one full, scored run (D-03).
+
+Approved later:
+
+- December 25, 2026: `package-lock.json`, changed by `npm audit fix` for a new high-severity advisory on `parse5` (GHSA-wp8c-jm64-5g84).
+- December 26, 2026: fixing every finding of the review, with the changes to `docs/SPEC.md` and `docs/specs/` that the fixes need (section 9).
 
 ### What I need from you before phase 6
 
@@ -233,3 +238,29 @@ Every run uses the default model and starts with a reseed of Supabase.
 | The tests never run on Postgres, by the intent's design | One set of queries, a compile test, and phase 3's checks on the real database |
 | The agent now holds a password to the database that has our records | The graph uses it only for checkpoints, and a test checks that `agent/` has no SQL of its own. A separate database user would enforce it, and suits the move to the cloud |
 | An old `undercover.db` lacks the new tables | `STATUS.md` says to reseed once after updating |
+
+## 9. After the review
+
+The review of commit a076f7b, on December 26, 2026, blocked the change with 11 findings. The engineer asked for all of them to be fixed. Each fix to the code has a test that fails without it.
+
+| Finding | What was wrong | What changed |
+| --- | --- | --- |
+| F-1 | Two to-do lists written at once gave a 500 on Postgres | `write_todos` locks its run first, so the second list waits and then replaces the first |
+| F-2 | Values such as infinity, a 400-digit quantity or a NUL character gave a 500 | Every value has limits (API-R5), and a 422 no longer repeats the value it refuses |
+| F-3 | One claim that couldn't be settled stopped every run | Its line says so, and the run goes on (F-16). An approval is checked after rounding, so one of $0.00 can't be recorded |
+| F-4 | The specification had old results, and said every requirement was met | Corrected. The shortfall in the length of the reasons is stated |
+| F-5 | A payment didn't check again that the claim was approved | It's one conditional update, for an approval of that amount that isn't held |
+| F-6 | The full run's output wasn't kept | It's in `live-run.md`, without the handlers' decisions |
+| F-7 | Paying after a sign-off saves once at the end, and no decision said so | D-21, below |
+| F-8 | An approval was missing from this plan | Section 4 |
+| F-9 | On a new database, the agent's service connected before the schema existed | It connects once the backend is up, tries again when two processes set up at once, and closes its connections when it fails |
+| F-10 | A second command could fail the claim that a run was working | D-20, below |
+| F-11 | A hotel with no nights paid $0, and a line of several items could hide one over the limit | The first is refused. The second is D-22, below |
+
+| ID | Decision | Choice | Alternatives and trade-offs |
+| --- | --- | --- | --- |
+| D-20 | A second agent command while one runs | **Refuse it.** The command holds port 8004 on localhost while it runs, and nothing listens there. The system frees the port however the command ends, a kill included | A lock file would be left behind by a kill. Asking whether the claim's last step was recent would make people wait before they could carry on with a stopped claim |
+| D-21 | Saving when only the payment is left | **Proposed: keep one save, at the end (`durability="exit"`).** The intent asks for `"sync"`, which every other piece of work uses. Nothing can be lost: if the agent stops before the save, the next run pays again and the backend counts it as done. On a local Postgres with 146 ms added to each trip, a claim was paid 2.3 seconds after the agent picked it up, against 3.2 with `"sync"`. The page takes up to a second more. On Supabase the whole wait was 3.4 to 3.5 seconds, against the intent's 5 | Use `"sync"` here too, as the intent says. By that measurement the wait would be about 4.4 seconds, which leaves little to spare. It would need timing again on Supabase |
+| D-22 | A line with several items at different prices | **Keep the rule, and write it down (FR-PAY-07).** The claims give one amount for lines such as "Four shirts", so the backend can't see each price. The limit counts each at the same price | Tell the agent in the tool's description to give items with prices of their own a line each. That changes what the model reads, so it needs a new scoring run |
+
+The fixes to F-1, F-2, F-5 and F-9 were also checked on a local Postgres 17, which was deleted afterwards. The results are in `docs/STATUS.md`.

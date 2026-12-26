@@ -162,3 +162,17 @@ def test_a_calculation_needs_a_known_claim_and_valid_lines(client):
     assert calculate(client, "trip_delay", line(-1)).status_code == 422
     assert calculate(client, "trip_delay", good, paid_by_others=-1).status_code == 422
     assert calculate(client, "trip_delay", line(1, "jewels")).status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("kind", "needs"),
+    [
+        ("hotel", "A hotel needs its number of nights"),
+        ("meals_without_receipts", "Meals without receipts need the delay's hours"),
+    ],
+)
+def test_a_line_paid_by_time_needs_its_length(client, kind, needs):
+    """With none, its limit would be $0, and a covered line would pay nothing."""
+    response = calculate(client, "trip_delay", line(500, kind))
+    assert response.status_code == 422
+    assert needs in response.json()["detail"][0]["msg"]

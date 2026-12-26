@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 from langchain_core.messages import AIMessage
+from psycopg import OperationalError
+from psycopg.errors import DeadlockDetected, InvalidSchemaName, UniqueViolation
 
 from agent import checkpoints, graph, main, tools
 from agent.tests.test_agent import StubModel, call
@@ -270,6 +272,54 @@ def test_supabase_gets_a_small_pool_over_tls_in_our_schema(monkeypatch):
     assert seen["kwargs"]["options"] == "-c search_path=undercover"
     assert seen["kwargs"]["sslmode"] == "require"
     assert seen["kwargs"]["autocommit"]
+
+
+@pytest.fixture
+def saver(monkeypatch):
+    """A saver whose set-up fails this many times, then works, and its pool."""
+
+    def arrange(failures, error):
+        calls = []
+
+        class Pool:
+            def __init__(self, url, **options):
+                """Nothing is opened."""
+
+            def close(self):
+                calls.append("closed")
+
+        class Saver:
+            def __init__(self, pool):
+                """Nothing is opened."""
+
+            def setup(self):
+                calls.append("set up")
+                if calls.count("set up") <= failures:
+                    raise error
+
+        monkeypatch.setattr(checkpoints, "ConnectionPool", Pool)
+        monkeypatch.setattr(checkpoints, "PostgresSaver", Saver)
+        monkeypatch.setattr(checkpoints, "SETUP_SECONDS", 0)
+        return calls
+
+    return arrange
+
+
+@pytest.mark.parametrize("error", [UniqueViolation(), DeadlockDetected()])
+def test_two_processes_that_set_up_at_once_both_succeed(saver, error):
+    calls = saver(2, error)
+    checkpoints.on_supabase.__wrapped__("postgresql://127.0.0.1:9/postgres")
+    assert calls == ["set up"] * 3
+
+
+@pytest.mark.parametrize(
+    ("error", "tries"), [(InvalidSchemaName(), 5), (OperationalError(), 1)]
+)
+def test_a_set_up_that_fails_closes_its_connections(saver, error, tries):
+    calls = saver(99, error)
+    with pytest.raises(type(error)):
+        checkpoints.on_supabase.__wrapped__("postgresql://127.0.0.1:9/postgres")
+    assert calls == [*["set up"] * tries, "closed"]
 
 
 def test_the_agent_has_no_sql_of_its_own():

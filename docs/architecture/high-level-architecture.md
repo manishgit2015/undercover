@@ -222,14 +222,14 @@ Money is a floating-point number rounded to cents (ADR-06). Switching to integer
 
 ## 7. Reliability and scalability
 
-- **One process per component and one database** (AP-5, ADR-19). One agent runs at a time against one backend (NFR-CONC-01). The dashboard and scoring are read-mostly clients.
+- **One process per component and one database** (AP-5, ADR-19). One agent command runs at a time against one backend, and a second is refused (NFR-CONC-01, FR-AGT-29). The dashboard and scoring are read-mostly clients.
 - **Concurrent requests are safe** for the pilot's one backend. Each state change is one conditional SQL update, and a lost race returns 409, or the claim as it stands for a repeat, rather than a 500 or a double start. Tests cover two starts, decisions, payments and sign-offs at once.
 - **Bounded runs.** A claim agent stops after 30 model calls, and the queue agent after 20 plus 5 for each place. Each model call times out after 120 seconds and is tried again twice, and each backend request times out after 30 seconds. A run is capped, at the number waiting when it starts unless `--cap` says fewer.
 - **Failures put right.** A claim that fails goes back in the queue with its steps and is retried later in the run, without taking a new place. Its second failure leaves it for a handler. Failures are counted in the backend, so they survive the agent's process (ADR-14).
 - **Work survives a restart.** A claim or a run that's stopped by a crash, a kill or Ctrl+C carries on in the next run from its last saved step, with no failure counted (ADR-20).
 - **Connections are bounded.** The backend uses at most 4 of Supabase's connections, and each process of the agent 2, against a pool of 15.
 - **Measured on December 25, 2026:** API reads had a p95 of 2.2 ms on SQLite, against a 200 ms target, and 438 ms on Supabase, where each query is a trip over the internet (NFR-PERF-02). A live run of 25 claims took 21 minutes. 95% of claims took 53 seconds or less (NFR-PERF-01). A sign-off showed as paid within 3.5 seconds. Supabase had at most 8 connections open.
-- **Limits to scaling.** The fixed localhost URLs (Q-11), the polling dashboard and one run at a time all suit one machine. The records and the claim agent's progress are already on a server database, so what several runs at once still need is a way to share the unfinished claims: today a second run would carry on with a claim the first is still working.
+- **Limits to scaling.** The fixed localhost URLs (Q-11), the polling dashboard and one run at a time all suit one machine. The records and the claim agent's progress are already on a server database, so what several runs at once still need is a way to share the unfinished claims: without one, a second run would carry on with a claim the first is still working, so it's refused.
 
 ## 8. Extensibility
 

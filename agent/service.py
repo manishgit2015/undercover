@@ -31,7 +31,9 @@ def resume(claim_id: str) -> None:
 
 
 def pick_up() -> None:
-    """Carry on with the claims signed off while the service was away."""
+    """Carry on with the claims signed off while the service was away. Connect to
+    where progress is saved first, so the next sign-off doesn't wait for that. The
+    backend makes the schema it's in, so that waits for the backend."""
     for _ in range(BACKEND_TRIES):
         try:
             claims = unfinished()
@@ -41,6 +43,7 @@ def pick_up() -> None:
     else:
         logger.warning("The backend can't be reached, so no claims were picked up")
         return
+    submit(checkpointer)
     for claim in claims:
         if claim["sign_off"]:
             submit(resume, claim["claim_id"])
@@ -61,9 +64,7 @@ def submit(work: Callable[..., object], *args: str) -> None:
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Connect to where progress is saved, so the first sign-off doesn't wait for
-    that, and pick up what was signed off while the service was away."""
-    submit(checkpointer)
+    """Pick up what was signed off while the service was away."""
     submit(pick_up)
     yield
 

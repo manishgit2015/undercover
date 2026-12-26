@@ -153,6 +153,22 @@ def test_the_service_logs_a_failure_and_carries_on(agent, caplog):
     assert agent.get("/health").status_code == 200
 
 
+def test_the_service_connects_once_the_backend_has_made_the_schema(monkeypatch):
+    """Progress is saved in a schema that the backend makes when it starts."""
+    done = []
+
+    def unfinished():
+        done.append("backend up")
+        return []
+
+    monkeypatch.setattr(service, "unfinished", unfinished)
+    monkeypatch.setattr(service, "checkpointer", lambda: done.append("connected"))
+    with TestClient(service.app):
+        wait()
+        wait()  # as above
+    assert done == ["backend up", "connected"]
+
+
 @pytest.mark.parametrize(("refusals", "picked_up"), [(2, True), (3, False)])
 def test_the_service_waits_for_the_backend_to_start(
     monkeypatch, caplog, refusals, picked_up

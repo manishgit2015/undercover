@@ -1,6 +1,6 @@
 # Status
 
-The product is built as `docs/SPEC.md` describes it. The latest change, `manish-durable`, is built from `docs/changes/manish-durable/plan.md`, all six phases, and waits for its review. It added:
+The product is built as `docs/SPEC.md` describes it. The latest change, `manish-durable`, is built from `docs/changes/manish-durable/plan.md`, all six phases. Its first review, on December 26, 2026, blocked it with 11 findings, which are fixed (section 9 of the plan). It waits for its second review. It added:
 
 - the payout rules in the backend, with a tool that lets the claim agent use them
 - traces of the agent's work on each claim in Langfuse, when its keys are in `.env`
@@ -15,7 +15,7 @@ The pilot's held-out run still waits for the engineer's clarification of SEC-03.
 - `npm run dev` starts the backend on port 8000, the agent's service on port 8002 and the dashboard on http://localhost:5173, and Ctrl+C stops all three. After updating to `manish-durable`, reseed once with `npm run seed`: the tables have changed. It needs `.env`, and uses the database in its `DATABASE_URL`, which is Supabase's session pooler, or SQLite when that's empty.
 - `npm run seed` rebuilds that database from `data/`, putting every claim back in the queue. It works while the app runs. If an older `undercover.db` lacks a table, reseed once.
 - `uv run -m backend.seed` does the same for the SQLite file, whatever `.env` says.
-- `uv run -m agent` runs the queue: a queue agent hands each waiting claim to a fresh claim agent, keeps a to-do list, and tries a failed claim again later in the run. It first carries on with any claim a stopped run left. It prints each claim's line as it's worked, then the run's summary. Ctrl+C stops it at once, and the next run carries on. The run is capped at the number of claims waiting when it starts. `uv run -m agent --cap 5` caps it at 5 new claims, for a short trial. `uv run -m agent CLM-1001` works one claim with `work_claim` and prints its line, such as `CLM-1001  approve  $420.00  paid`. A claim that fails goes back in the queue with its failure counted, or is left for a handler on its second failure. Both use the real model, `deepseek/deepseek-v4.1-flash` by default, through OpenRouter.
+- `uv run -m agent` runs the queue: a queue agent hands each waiting claim to a fresh claim agent, keeps a to-do list, and tries a failed claim again later in the run. It first carries on with any claim a stopped run left. It prints each claim's line as it's worked, then the run's summary. Ctrl+C stops it at once, and the next run carries on. The run is capped at the number of claims waiting when it starts. `uv run -m agent --cap 5` caps it at 5 new claims, for a short trial. `uv run -m agent CLM-1001` works one claim with `work_claim` and prints its line, such as `CLM-1001  approve  $420.00  paid`. A claim that fails goes back in the queue with its failure counted, or is left for a handler on its second failure. Only one of these commands runs at a time: a second says the agent is already running and exits with code 1. Both use the real model, `deepseek/deepseek-v4.1-flash` by default, through OpenRouter.
 - `uv run -m scoring` scores the decisions in the running backend against the handlers' decisions in `data/evals/decisions.json`. It prints one line per claim, totals by difficulty, and the headline over every claim, manual ones included, against the targets in `docs/specs/quality.md` (NFR-QUAL-01). A claim left for a handler counts as undecided. It exits 1 when a target is missed. Only `scoring/` reads `data/evals/`.
 - `uv run -m scoring build-held-out` builds `scoring/held_out.db`, with the held-out claims waiting in place of the queue and none of their decisions. Start the backend on it without `.env`, with `UNDERCOVER_DB=scoring/held_out.db` and `uv run -m uvicorn backend.main:app`, run the agent, then score it with `uv run -m scoring --held-out`. Serving held-out claims waits for the engineer's clarification of SEC-03 in `docs/specs/security.md` (plan decision D-03).
 
@@ -33,12 +33,13 @@ Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/claims/CLM-1001/return
 |---|---|---|
 | F-01: the backend is down when the agent starts | `uv run -m agent` stops with a connection error before it works any claim, and nothing changes | Start the backend with `npm run dev` and run the agent again |
 | F-02: the model provider errors, times out or runs out of credit | After a 120-second timeout and two retries, the line says the claim "failed once, back in the queue" with the reason, and the run moves on | The queue agent tries it again later in the run. If many claims fail, stop the run with Ctrl+C and check the OpenRouter key and credit |
-| F-03: a claim is stuck in progress, or approved and unpaid, because a run stopped partway | "In progress" on the queue, or an approval with no payment, and no new steps on the claim page | The next run carries on with it from its last saved step. To do it now, run `uv run -m agent <claim id>` |
+| F-03: a claim is stuck in progress, or approved and unpaid, because a run stopped partway | "In progress" on the queue, or an approval with no payment, and no new steps on the claim page | The next run carries on with it from its last saved step. To do it now, run `uv run -m agent <claim id>`, unless a run is going: it's refused while another command runs |
 | F-04: the claim agent ends without a decision | The line says "failed once, back in the queue: The agent ended without a decision" | Read its steps on the claim page to see why. The run tries it again |
 | F-05: a claim agent loops on tool calls | It stops after 30 model calls, and the line says "TooManyModelCalls" | As F-04 |
 | F-11: the queue agent loops, or its model fails | The summary starts "The run stopped:" with the reason | Every claim it handed out is decided or failed already. Start another run for the claims still waiting |
 | F-12: the queue agent misses claims | The summary and the console end "Missed:" with the claim ids, after two reminders | Start another run, or run the agent on each claim |
 | F-15: Supabase can't be reached | The dashboard shows an error, and requests take up to 10 seconds and fail with 500 | A free project pauses after a week without use. Restore it from Supabase's dashboard, then refresh |
+| F-16: the backend refuses to fail or pay a claim | Its line says "not settled, so the next run tries again", with the reason, and the run goes on | Usually nothing: each run tries it again. If it repeats, return the claim to the queue with the command above, or reseed if it has a decision |
 | F-13: a claim fails twice | Its line says "failed twice, left for a handler", and the queue shows "Left for a handler" | A handler decides it outside the product. The agent won't work it again |
 | F-14: the agent's service is down when a handler signs off | The claim page keeps saying "The agent is paying the claim.", and the backend's log has "The agent wasn't told" | The sign-off is saved. Start the service with `npm run dev`, which pays the claim when it starts. The next run pays it too |
 
@@ -52,6 +53,15 @@ Every change is reviewed against `docs/REVIEW.md`, the quality and governance co
 - **Protected paths:** a change to the spec, the brief, the data, the instructions, the build configuration or the course's folders needs its owner's recorded approval (R-PROC-03).
 
 On December 25, 2026, the section 9 checks passed on this branch, with `.env` moved away: `npm run check`, the answer-key, secrets and threshold checks, `uv lock --check`, `npm ls --all` and `npm audit --audit-level=high`. The audit first failed on a new high-severity advisory for `parse5` (GHSA-wp8c-jm64-5g84), which only the dashboard's tests use. The engineer approved `npm audit fix` that day, which changed `package-lock.json` only: `parse5` to 8.1.1, `entities` to 9.0.0 and `semver` to 6.3.2. All the checks then passed again. The audit still reports 3 moderate advisories in `vitest` 5.0.2 and its packages, which `npm audit fix` leaves. `vitest` 5.1.2 is out, and is outside the affected versions.
+
+On December 26, 2026, after the review's fixes, `npm run check` passed again: 298 Python tests with 98.80% coverage, 36 dashboard tests with every statement covered, and 9 end-to-end tests.
+
+The tests run on SQLite, so the fixes that depend on Postgres were also checked by hand that day, on a local Postgres 17 without TLS:
+
+- Two to-do lists written at once: both accepted, 30 times out of 30, with one whole list kept each time. Before the fix, the reviewer got a 500 every time.
+- Three payments of one claim at once: all answered 200 with one payment, 6 times out of 6. A payment at the same moment as a reseed left the claim waiting and unpaid, 6 times out of 6.
+- Two processes setting up the agent's tables at once: both succeeded, 25 times out of 25.
+- The tests of values, the workflow, runs and races: 131 passed. One can't run there because it writes to the SQLite file, and the reseed race was left out because Postgres makes the reseed wait.
 
 ## Non-functional checks
 
@@ -96,6 +106,8 @@ The other live checks that day, each on Supabase after a reseed:
 - **A kill:** `uv run -m agent CLM-1003` was killed after its first 4 steps. The next command carried on with the same thread and no failure counted, and decided once.
 - **Browser checks** used the browser in the coding agent's app, since the Playwright MCP server didn't start.
 
+The full run's console output and its score are in `docs/changes/manish-durable/live-run.md`.
+
 The live run also found that claims worked from the queue lost their session in Langfuse, because the claim's graph ran as part of the queue agent's. That's fixed, with a test that failed before.
 
 The pilot's live run, on December 8, 2026, scored 95% on decisions and 85% on payouts over the 20 claims that don't need the manual.
@@ -116,6 +128,8 @@ The gaps the specification marks, and what became of each:
 | EC-07: a payout above the amount claimed or the plan's maximum isn't refused | Open: Q-07, not in this plan. The $1,000 hold and scoring are the only checks. `calculate_payout` applies every limit, but a decision isn't held to it |
 | EC-08: a section that isn't in the wording isn't refused | Reported in scoring, as Q-08 (b) proposes: 25 of 25 named the wording in the last run |
 | OBS-04: no run record of model, time and tokens per claim | Open: G-05 not approved. With Langfuse's keys set, the traces give each claim's model, time and tokens |
-| NFR-CONC-01: one run at a time | Documented: a second run would carry on with a claim the first is still working. The backend still allows one decision and one payment |
+| NFR-CONC-01: one run at a time | Closed for one machine: a second command is refused (FR-AGT-29). Several runs at once stay out of scope |
+| FR-AGT-06: reasons of two or three sentences | Open: 10 of 25 in the last run. It's measured, not enforced (Q-09), and the head of claims operations hasn't accepted the shortfall |
+| FR-PAY-07: several items on one line | Open: the limit counts them at the same price each, so a line can hide an item over the limit. Telling the agent to split them changes what the model reads, so it needs a scoring run (D-22) |
 | SEC-13: the agent and the backend share one database user | Open: a user of its own is proposed for the move to the cloud |
 | OBS-06: the scoring report isn't saved | Open: G-06 not approved. Rerun `uv run -m scoring` against the backend to see it again |

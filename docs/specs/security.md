@@ -19,7 +19,7 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 | SEC-07 | `get_claim_history` must not return customers' contact details (email, phone, date of birth or address) | `test_get_claim_history_leaves_out_personal_details` |
 | SEC-08 | No API operation may change the instructions or the policy wording | VC-43 |
 | SEC-09 | Every key must come from `.env` or the environment, never from code, a log, a step, a trace or an API response | VC-57 |
-| SEC-10 | Every request field must be validated by type and constraint (`specs/api.md`, Operations). A malformed request must get 422 and change nothing | `test_invalid_decisions`, `test_step_kind_must_be_known`, `test_a_payment_must_be_above_zero` |
+| SEC-10 | Every request field must be validated by type and constraint (`specs/api.md`, Operations). A malformed request must get 422 and change nothing | `test_invalid_decisions`, `test_step_kind_must_be_known`, `test_a_payment_must_be_above_zero`, VC-77 |
 | SEC-13 | The agent must use the database only to save its own progress, and never read or write UnderCover's records there. It holds the same password as the backend, so this is enforced by a test, not by the database. **[PROPOSED]**: a database user of its own before the move to the cloud | VC-73 |
 | SEC-11 | The backend, the agent's service and the dashboard must listen on localhost only | VC-58 |
 

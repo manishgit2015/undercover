@@ -5,6 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import main
+from backend.database import engine, seed
+from backend.tests.test_runs import finish, start_run, write
 from backend.tests.test_workflow import (
     approved,
     decide,
@@ -18,21 +20,21 @@ from backend.tests.test_workflow import (
 
 @pytest.fixture
 def race(monkeypatch):
-    """Make the next request read its claim, then let a competing request
-    run to the end before the first one carries on with what it read."""
+    """Make the next request read its claim, or its run, then let a competing
+    request run to the end before the first one carries on with what it read."""
     results = []
 
-    def arrange(competitor):
-        original = main.find_claim
+    def arrange(competitor, reads="find_claim"):
+        original = getattr(main, reads)
         pending = [competitor]
 
-        def find_claim(db, claim_id):
-            row = original(db, claim_id)
+        def find(db, record_id):
+            row = original(db, record_id)
             if pending:
                 results.append(pending.pop()(TestClient(main.app)))
             return row
 
-        monkeypatch.setattr(main, "find_claim", find_claim)
+        monkeypatch.setattr(main, reads, find)
         return results
 
     return arrange
@@ -75,6 +77,22 @@ def test_two_payments_at_once(client, race, late):
     response = pay(late, "CLM-1001", 420.0)
     assert won[0].status_code == 200
     assert (response.status_code, response.json()) == (200, won[0].json())
+
+
+def test_a_payment_as_the_database_is_reseeded(client, race, late):
+    approved(client, "CLM-1001")
+    race(lambda _: seed(engine()))
+    assert pay(late, "CLM-1001", 420.0).status_code == 409
+    claim = client.get("/api/claims/CLM-1001").json()
+    assert (claim["status"], claim["payment"]) == ("waiting", None)
+
+
+def test_a_to_do_list_written_as_its_run_finishes(client, race, late):
+    run_id = start_run(client).json()["run_id"]
+    won = race(lambda other: finish(other, run_id), reads="find_run")
+    assert write(late, run_id, ("CLM-1001", "to_do")).status_code == 409
+    assert won[0].status_code == 200
+    assert client.get("/api/runs/latest").json()["todos"] == []
 
 
 def test_the_same_decision_twice_at_once(client, race, late):

@@ -7,7 +7,7 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 | ID | Assumption | Effect if wrong |
 | --- | --- | --- |
 | A-01 | Claim ids are issued in arrival order, so id order is arrival order, which the queue agent's instructions use | The instructions would need to name `submitted_on` as the order |
-| A-02 | One agent run at a time against one backend process (NFR-CONC-01) | A server database and durable agent state would be needed (ADR-02) |
+| A-02 | One agent command at a time against one backend process (NFR-CONC-01, FR-AGT-29) | The server database and the durable state are there now (ADR-19, ADR-20). Several runs would also need a way to share out the unfinished claims |
 | A-03 | All data is invented, so sending it to a model provider and keeping it in steps is acceptable | Q-13 must be settled before any real data |
 | A-04 | The product runs on one machine, reached only from localhost | Sign-in and transport security would be needed at once |
 | A-05 | "Sign-off" means the handler confirms the payout as approved. Handlers can't change the payout or overturn the decision | A change-or-reject flow would be new scope (Q-06) |
@@ -28,6 +28,9 @@ The head of claims operations approves scope, business rules and accuracy target
 | ADR-07 (a), ADR-08 (a), ADR-09, ADR-10 and ADR-11 | Forward deployed engineer | Accepted, with change `manish-mvp`'s plan | December 8, 2026 |
 | Change `manish-harness`: its plan, decisions D-01 to D-17, ADR-12 to ADR-16, the changes to the specification and to `REVIEW.md`, the instructions moved to `backend/instructions/`, and the live runs' spend | Forward deployed engineer | Approved, with the plan | December 10, 2026 |
 | Change `manish-durable`: its plan, decisions D-01 to D-19, its changes to the specification, `REVIEW.md`, the claim agent's instructions and the build configuration, its connections to Supabase and Langfuse, and its live runs, one of them full and scored | Forward deployed engineer | Approved, with the plan | December 25, 2026 |
+| Change `manish-durable`: updating `package-lock.json` with `npm audit fix`, for the `parse5` advisory | Forward deployed engineer | Approved | December 25, 2026 |
+| Change `manish-durable`: fixing the review's findings F-1 to F-11, with the changes to the specification they need (decisions D-20 and D-22) | Forward deployed engineer | Approved | December 26, 2026 |
+| Change `manish-durable`: saving once, not after every step, when only the payment is left (decision D-21) | Forward deployed engineer | Pending | |
 | ADR-06 | Forward deployed engineer, with the business owner | Pending | |
 | Data sent to the model provider (Q-13) | Forward deployed engineer | Pending | |
 | Operational readiness (`specs/operations.md`) | Forward deployed engineer | Pending | |
@@ -46,7 +49,7 @@ Resolved questions stay in the table, so their IDs and reasoning aren't lost.
 | Q-06 | What happens to a referred claim? | Referred claims need a person, but no next step is defined | (a) It shows as decided with "Refer", as built. (b) A separate "referred" state the handlers can work | Open, not blocking |
 | Q-07 | Should the backend refuse a payout above the amount claimed or above the plan's maximum? | The agent can overpay, and only the $1,000 hold catches large mistakes | (a) Refuse above the amount claimed. (b) Also refuse above the plan's benefit maximum. (c) Leave it to scoring. Proposed: (a) | Open, not blocking |
 | Q-08 | Should `section` be refused when it isn't one of the wording's sections? | Nothing refuses it today | (a) Validate against the 12 section titles. (b) Report it in scoring, as built | Open on (a). (b) is built |
-| Q-09 | Is "two or three sentences" a hard rule? | Enforcing it in the API would refuse otherwise good decisions | Measured in scoring, not enforced | Settled with change `manish-mvp`: measured in scoring |
+| Q-09 | Is "two or three sentences" a hard rule? | Enforcing it in the API would refuse otherwise good decisions | Measured in scoring, not enforced | Settled with change `manish-mvp`: measured in scoring. The last run's 10 of 25 falls short of FR-AGT-06, which the head of claims operations hasn't accepted |
 | Q-10 | Keep money as floats? | Rounding risk is small at these amounts | ADR-06 | Open, not blocking |
 | Q-11 | Should the backend URL be configurable in the agent and scoring? | Only matters off one machine | Not needed while everything runs on one machine | Open, not blocking |
 | Q-12 | Should the agent be measured against the injected claim in `data/security/`? | Tests whether claim content can steer the agent. The payment controls hold regardless | (a) Add it to scoring as a separate security check. (b) Leave it for the security build | Open, not blocking |

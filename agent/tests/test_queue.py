@@ -160,6 +160,45 @@ def test_a_failed_claim_doesnt_stop_the_run(client, waiting):
     assert client.get("/api/runs/latest").json()["status"] == "finished"
 
 
+def test_a_claim_that_cant_be_settled_doesnt_stop_the_run(
+    client, waiting, database, capsys
+):
+    """An approval of $0.00, which can't be paid or decided again, from before the
+    backend refused one. Every run finds it unfinished, and goes on."""
+    waiting("CLM-1001", "CLM-1003", "CLM-1004")
+    main.work_claim("CLM-1001", stub(*decide("approve", 420.0)))
+    with closing(sqlite3.connect(database)) as db, db:
+        db.execute("DELETE FROM payments")
+        db.execute("UPDATE decisions SET payout = 0")
+    for claim_id in ("CLM-1003", "CLM-1004"):
+        queue = stub(work(claim_id), AIMessage("Done."), AIMessage("Done."))
+        main.work_queue(1, queue, stub(*decide()))
+        lines = capsys.readouterr().out.splitlines()
+        assert lines[0].startswith(
+            "CLM-1001  not settled, so the next run tries again: BackendError: 422"
+        )
+        assert lines[1:3] == [f"{claim_id}  refer  $0.00", "Done."]
+
+
+def test_a_claim_changed_behind_the_run_doesnt_stop_it(client, waiting):
+    """Someone returns a claim to the queue while the run is working it."""
+    waiting("CLM-1001", "CLM-1003")
+    queue = stub(work("CLM-1001"), work("CLM-1003"), AIMessage("Done."))
+
+    class Interrupted(StubModel):
+        def _generate(self, *args, **kwargs):
+            client.post("/api/claims/CLM-1001/return")
+            return super()._generate(*args, **kwargs)
+
+    claims = Interrupted(messages=iter([AIMessage("Hmm."), *decide()]))
+    main.work_queue(2, queue, claims)
+    assert results(queue) == [
+        "CLM-1001  not settled, so the next run tries again: BackendError: 409:"
+        " Claim CLM-1001 is not in progress, or has been decided",
+        "CLM-1003  refer  $0.00",
+    ]
+
+
 def test_a_retry_takes_no_new_place(client, waiting):
     waiting("CLM-1001", "CLM-1003")
     queue = stub(

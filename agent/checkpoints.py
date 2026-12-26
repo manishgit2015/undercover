@@ -3,12 +3,14 @@ Supabase, or in this process's memory when DATABASE_URL isn't set."""
 
 import atexit
 import os
+import time
 from functools import cache
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.postgres import PostgresSaver
-from psycopg import Connection
+from psycopg import Connection, IntegrityError, ProgrammingError
+from psycopg.errors import DeadlockDetected
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import ConnectionPool
 
@@ -18,6 +20,10 @@ SCHEMA = "undercover"
 MAX_CONNECTIONS = 2
 IDLE_SECONDS = 240
 CONNECT_SECONDS = 10
+# Two processes that set up a new schema at once get in each other's way, so try
+# this many times.
+SETUP_TRIES = 5
+SETUP_SECONDS = 1.0
 
 memory = InMemorySaver()
 
@@ -42,8 +48,23 @@ def on_supabase(url: str) -> BaseCheckpointSaver:
     )
     atexit.register(pool.close)
     saver = PostgresSaver(pool)
-    saver.setup()
+    try:
+        set_up(saver)
+    except Exception:
+        pool.close()
+        raise
     return saver
+
+
+def set_up(saver: PostgresSaver) -> None:
+    """Create the tables that progress is saved in, unless they're there."""
+    for tries_left in reversed(range(SETUP_TRIES)):
+        try:
+            return saver.setup()
+        except (DeadlockDetected, IntegrityError, ProgrammingError):
+            if not tries_left:
+                raise
+            time.sleep(SETUP_SECONDS)
 
 
 def checkpointer() -> BaseCheckpointSaver:

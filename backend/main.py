@@ -6,11 +6,12 @@ import re
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Annotated
 
 import httpx
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Path, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from sqlalchemy import (
     Connection,
     RowMapping,
@@ -26,6 +27,7 @@ from sqlalchemy import (
 )
 
 from backend.database import (
+    ROOT,
     claim_view,
     claims,
     customers,
@@ -43,6 +45,7 @@ from backend.database import (
     todos,
 )
 from backend.models import (
+    LARGEST_ID,
     Claim,
     ClaimSummary,
     Decision,
@@ -50,6 +53,7 @@ from backend.models import (
     FailRequest,
     FinishRunRequest,
     Handler,
+    Id,
     Instructions,
     Payment,
     PaymentRequest,
@@ -72,7 +76,7 @@ from backend.models import (
 from backend.payout import Terms, work_out_payout
 
 logger = logging.getLogger(__name__)
-INSTRUCTIONS = Path(__file__).parent / "instructions"
+INSTRUCTIONS = ROOT / "backend" / "instructions"
 # A claim that fails this many times is left for a handler.
 MAX_FAILURES = 2
 NOT_IN_PROGRESS = "is not in progress, or has been decided"
@@ -95,6 +99,16 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="UnderCover", lifespan=lifespan)
 
 
+@app.exception_handler(RequestValidationError)
+def refuse(_: Request, error: RequestValidationError) -> JSONResponse:
+    """Say what's wrong with a request without repeating its values, because some,
+    such as NaN, can't be written in the reply."""
+    problems = [
+        {name: e[name] for name in ("type", "loc", "msg")} for e in error.errors()
+    ]
+    return JSONResponse({"detail": problems}, 422)
+
+
 def database() -> Iterator[Connection]:
     """Open the database for one request and commit if the request succeeds."""
     with engine().begin() as connection:
@@ -112,6 +126,7 @@ def reader() -> Iterator[Connection]:
 # before any background task runs.
 Database = Annotated[Connection, Depends(database, scope="function")]
 Reader = Annotated[Connection, Depends(reader, scope="function")]
+RunId = Annotated[int, Path(ge=1, le=LARGEST_ID)]
 
 
 def tell_agent(claim_id: str) -> None:
@@ -219,19 +234,32 @@ def set_thread(db: Connection, claim_id: str, thread_id: str | None) -> None:
 
 
 def pay(db: Connection, claim_id: str, amount: float) -> None:
-    """Record a payment on an approved claim, which decides it. Paying the same
-    amount again changes nothing, and any other amount raises a 409."""
+    """Record a payment on a claim approved for this amount and not held, which
+    decides it, or raise a 409. Paying it again changes nothing."""
+    approved = exists().where(
+        decisions.c.claim_id == claims.c.claim_id,
+        decisions.c.decision == "approve",
+        decisions.c.payout == amount,
+    )
     # The update locks the claim, so a second payment waits here and then finds
     # the first.
-    this_claim = update(claims).where(claims.c.claim_id == claim_id)
-    db.execute(this_claim.values(status="decided"))
-    query = select(payments.c.amount).where(payments.c.claim_id == claim_id)
-    paid = db.execute(query).scalar_one_or_none()
-    if paid is None:
+    changed = db.execute(
+        update(claims)
+        .where(
+            claims.c.claim_id == claim_id,
+            claims.c.status != "waiting_for_sign_off",
+            approved,
+        )
+        .values(status="decided")
+    ).rowcount
+    if not changed:
+        raise HTTPException(
+            409, f"Claim {claim_id} is not approved for {dollars(amount)}"
+        )
+    query = select(payments.c.claim_id).where(payments.c.claim_id == claim_id)
+    if db.execute(query).first() is None:
         payment = insert(payments).values(claim_id=claim_id, amount=amount)
         db.execute(payment.values(paid_at=now()))
-    elif paid != amount:
-        raise HTTPException(409, f"Claim {claim_id} has already been paid")
 
 
 def fail(db: Connection, claim_id: str, reason: str) -> None:
@@ -317,13 +345,13 @@ def list_unfinished_claims(db: Reader) -> list[Claim]:
 
 
 @app.get("/api/claims/{claim_id}", operation_id="get_claim")
-def get_claim(claim_id: str, db: Reader) -> Claim:
+def get_claim(claim_id: Id, db: Reader) -> Claim:
     """Get one claim in full: the story, the items claimed and the documents."""
     return to_claim(find_claim(db, claim_id))
 
 
 @app.get("/api/policies/{policy_id}", operation_id="get_policy")
-def get_policy(policy_id: str, db: Reader) -> Policy:
+def get_policy(policy_id: Id, db: Reader) -> Policy:
     """Get a policy: the plan, add-ons, purchase date, trip and travelers."""
     query = select(policies.c.record).where(policies.c.policy_id == policy_id)
     record = db.execute(query).scalar_one_or_none()
@@ -333,7 +361,7 @@ def get_policy(policy_id: str, db: Reader) -> Policy:
 
 
 @app.get("/api/customers/{customer_id}/claims", operation_id="get_claim_history")
-def get_claim_history(customer_id: str, db: Reader) -> list[PreviousClaim]:
+def get_claim_history(customer_id: Id, db: Reader) -> list[PreviousClaim]:
     """Get a customer's earlier claims, with the outcome and the amount paid."""
     query = select(customers.c.record).where(customers.c.customer_id == customer_id)
     record = db.execute(query).scalar_one_or_none()
@@ -359,7 +387,7 @@ def list_handlers(db: Reader) -> list[Handler]:
 
 
 @app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
-def start_claim(claim_id: str, request: StartRequest, db: Database) -> Claim:
+def start_claim(claim_id: Id, request: StartRequest, db: Database) -> Claim:
     """Start work on a waiting claim, which moves it to in progress."""
     find_claim(db, claim_id)
     move(db, claim_id, "waiting", "in_progress", "is not waiting")
@@ -368,7 +396,7 @@ def start_claim(claim_id: str, request: StartRequest, db: Database) -> Claim:
 
 
 @app.post("/api/claims/{claim_id}/return", operation_id="return_claim")
-def return_claim(claim_id: str, db: Database) -> Claim:
+def return_claim(claim_id: Id, db: Database) -> Claim:
     """Return a claim stuck in progress to the queue, keeping its steps."""
     find_claim(db, claim_id)
     move(db, claim_id, "in_progress", "waiting", NOT_IN_PROGRESS)
@@ -377,7 +405,7 @@ def return_claim(claim_id: str, db: Database) -> Claim:
 
 
 @app.post("/api/claims/{claim_id}/fail", operation_id="fail_claim")
-def fail_claim(claim_id: str, request: FailRequest, db: Database) -> Claim:
+def fail_claim(claim_id: Id, request: FailRequest, db: Database) -> Claim:
     """Count a failure on a claim in progress; a second leaves it for a handler."""
     find_claim(db, claim_id)
     fail(db, claim_id, request.reason)
@@ -385,7 +413,7 @@ def fail_claim(claim_id: str, request: FailRequest, db: Database) -> Claim:
 
 
 @app.post("/api/claims/{claim_id}/steps", operation_id="record_step")
-def record_step(claim_id: str, request: StepRequest, db: Database) -> Step:
+def record_step(claim_id: Id, request: StepRequest, db: Database) -> Step:
     """Record one step of the agent's work on a claim."""
     thread_id = find_claim(db, claim_id)["thread_id"]
     if thread_id is None:
@@ -397,7 +425,7 @@ def record_step(claim_id: str, request: StepRequest, db: Database) -> Step:
 
 
 @app.get("/api/claims/{claim_id}/steps", operation_id="list_steps")
-def list_steps(claim_id: str, db: Reader) -> list[Step]:
+def list_steps(claim_id: Id, db: Reader) -> list[Step]:
     """List the steps of the agent's work on a claim, in order."""
     find_claim(db, claim_id)
     query = select(steps).where(steps.c.claim_id == claim_id).order_by(steps.c.step_id)
@@ -405,7 +433,7 @@ def list_steps(claim_id: str, db: Reader) -> list[Step]:
 
 
 @app.post("/api/claims/{claim_id}/payout", operation_id="calculate_payout")
-def calculate_payout(claim_id: str, request: PayoutRequest, db: Reader) -> Payout:
+def calculate_payout(claim_id: Id, request: PayoutRequest, db: Reader) -> Payout:
     """Work out the payout on an approved claim with UnderCover's payout rules."""
     claim = to_claim(find_claim(db, claim_id))
     amounts = settings.c["plans", "meal_allowance", "payout_approval_limit"]
@@ -414,13 +442,12 @@ def calculate_payout(claim_id: str, request: PayoutRequest, db: Reader) -> Payou
 
 
 @app.post("/api/claims/{claim_id}/decision", operation_id="record_decision")
-def record_decision(claim_id: str, request: DecisionRequest, db: Database) -> Claim:
+def record_decision(claim_id: Id, request: DecisionRequest, db: Database) -> Claim:
     """Record the decision on a claim; an approval over the limit waits for sign-off."""
     find_claim(db, claim_id)
-    payout = round(request.payout, 2)
-    held = request.decision == "approve" and payout > approval_limit(db)
+    held = request.decision == "approve" and request.payout > approval_limit(db)
     status = "waiting_for_sign_off" if held else "decided"
-    values = request.model_dump() | {"payout": payout}
+    values = request.model_dump()
     if moved(db, claim_id, "in_progress", status):
         decision = insert(decisions).values(claim_id=claim_id, decided_at=now())
         db.execute(decision.values(**values))
@@ -433,7 +460,7 @@ def record_decision(claim_id: str, request: DecisionRequest, db: Database) -> Cl
 
 
 @app.post("/api/claims/{claim_id}/payment", operation_id="pay_claim")
-def pay_claim(claim_id: str, request: PaymentRequest, db: Database) -> Claim:
+def pay_claim(claim_id: Id, request: PaymentRequest, db: Database) -> Claim:
     """Pay an approved claim its payout, unless it needs a handler's sign-off."""
     claim = find_claim(db, claim_id)
     if claim["decision"] != "approve":
@@ -443,18 +470,19 @@ def pay_claim(claim_id: str, request: PaymentRequest, db: Database) -> Claim:
             403,
             f"A payout over {dollars(approval_limit(db))} needs a handler's sign-off",
         )
-    amount = round(request.amount, 2)
-    if claim["paid_at"] is None and amount != claim["payout"]:
+    if request.amount != claim["payout"]:
+        if claim["paid_at"] is not None:
+            raise HTTPException(409, f"Claim {claim_id} has already been paid")
         raise HTTPException(
             422, f"The amount must be the approved payout of {dollars(claim['payout'])}"
         )
-    pay(db, claim_id, amount)
+    pay(db, claim_id, request.amount)
     return to_claim(find_claim(db, claim_id))
 
 
 @app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
 def sign_off_claim(
-    claim_id: str, request: SignOffRequest, db: Database, tasks: BackgroundTasks
+    claim_id: Id, request: SignOffRequest, db: Database, tasks: BackgroundTasks
 ) -> Claim:
     """Sign off a held payout as a handler, and tell the agent to pay the claim."""
     claim = find_claim(db, claim_id)
@@ -503,9 +531,13 @@ def get_latest_run(db: Reader) -> Run:
 
 
 @app.post("/api/runs/{run_id}/todos", operation_id="write_todos")
-def write_todos(run_id: int, request: TodosRequest, db: Database) -> Run:
+def write_todos(run_id: RunId, request: TodosRequest, db: Database) -> Run:
     """Replace a running run's to-do list with a new one, in order."""
-    if find_run(db, run_id).status != "running":
+    find_run(db, run_id)
+    # This update changes nothing. It locks the run, so a second list waits here
+    # and then replaces the first.
+    running = update(runs).where(runs.c.run_id == run_id, runs.c.status == "running")
+    if not db.execute(running.values(status="running")).rowcount:
         raise HTTPException(409, f"Run {run_id} is not running")
     db.execute(delete(todos).where(todos.c.run_id == run_id))
     items = [
@@ -518,7 +550,7 @@ def write_todos(run_id: int, request: TodosRequest, db: Database) -> Run:
 
 
 @app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
-def finish_run(run_id: int, request: FinishRunRequest, db: Database) -> Run:
+def finish_run(run_id: RunId, request: FinishRunRequest, db: Database) -> Run:
     """Finish a running run with a short summary for the handlers."""
     find_run(db, run_id)
     changed = db.execute(

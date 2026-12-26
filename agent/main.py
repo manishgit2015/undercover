@@ -37,6 +37,7 @@ NO_DECISION = "The agent ended without a decision"
 QUEUE_CALLS = 20
 CALLS_PER_PLACE = 5
 REMINDERS = 2
+NOT_SETTLED = "not settled, so the next run tries again"
 NOTHING_WAITING = "No claims are waiting."
 CARRIED_ON = "Carried on with the claims left unfinished:"
 NO_SUMMARY = "The queue agent finished without a summary."
@@ -184,17 +185,24 @@ def finish(claim: dict[str, Any], llm: BaseChatModel | None = None) -> str:
 
 
 def settle(claim_id: str, problem: str) -> str:
-    """Finish a claim once its agent has ended: fail it if it's undecided, or
-    pay an approval that wasn't paid. Then send its trace."""
-    claim = call_backend("GET", f"/api/claims/{claim_id}")
-    if claim["decision"] is None:
-        line = fail(claim_id, problem)
-    else:
-        if problem != NO_DECISION:
-            logger.warning("%s failed after its decision: %s", claim_id, problem)
-        line = outcome(pay_if_due(claim))
+    """Finish a claim once its agent has ended, and send its trace. If the backend
+    refuses, say so in the claim's line, so one claim never stops a run."""
+    try:
+        line = fail_or_pay(claim_id, problem)
+    except BackendError as error:
+        line = f"{claim_id}  {NOT_SETTLED}: {describe(error)}"
     tracing.send()
     return line
+
+
+def fail_or_pay(claim_id: str, problem: str) -> str:
+    """Fail a claim left undecided, or pay an approval that wasn't paid."""
+    claim = call_backend("GET", f"/api/claims/{claim_id}")
+    if claim["decision"] is None:
+        return fail(claim_id, problem)
+    if problem != NO_DECISION:
+        logger.warning("%s failed after its decision: %s", claim_id, problem)
+    return outcome(pay_if_due(claim))
 
 
 def pay_if_due(claim: dict[str, Any]) -> dict[str, Any]:

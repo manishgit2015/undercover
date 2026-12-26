@@ -141,12 +141,12 @@ Out of scope:
 | BN-18 | FR-AGT-18, FR-UI-09, W-08 | VC-24, VC-49, VC-61 |
 | BN-19 | FR-AGT-01, FR-AGT-05, FR-AGT-13, FR-AGT-15 | VC-20, VC-22, VC-34, VC-52 |
 | BN-20 | FR-AGT-05, FR-AGT-10, FR-UI-03, FR-UI-10 | VC-33, VC-47 |
-| BN-21 | FR-AGT-12, FR-AGT-14, FR-AGT-15, FR-AGT-19 to FR-AGT-21, FR-LC-09 to FR-LC-12 | VC-19, VC-25, VC-27, VC-29, VC-34, VC-36 to VC-38, VC-62 |
+| BN-21 | FR-AGT-12, FR-AGT-14, FR-AGT-15, FR-AGT-19 to FR-AGT-21, FR-LC-09 to FR-LC-12 | VC-19, VC-25, VC-27, VC-29, VC-34, VC-36 to VC-38, VC-62, VC-77 |
 | BN-22 | FR-AGT-09 | VC-26 |
 | BN-23 | FR-PAY-07, FR-AGT-24, FR-DATA-06 | VC-63, VC-64 |
 | BN-24 | OBS-07 | VC-65, VC-76 |
 | BN-25 | FR-DATA-02, FR-DATA-07 | VC-66, VC-67 |
-| BN-26 | FR-AGT-25 to FR-AGT-27, FR-LC-12 | VC-62, VC-69 to VC-71 |
+| BN-26 | FR-AGT-25 to FR-AGT-27, FR-AGT-29, FR-LC-12 | VC-62, VC-69 to VC-71, VC-78 |
 | BN-27 | FR-LC-04, FR-LC-09, FR-PAY-06 | VC-14, VC-19, VC-69, VC-72 |
 | BN-28 | FR-PAY-05, FR-PAY-08, FR-AGT-28, FR-UI-04 | VC-18, VC-45, VC-74, VC-75 |
 | OOS-02 to OOS-04 | FR-PAY-06 | VC-14 |
@@ -162,11 +162,11 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 | File | Area | What it covers | IDs |
 | --- | --- | --- | --- |
 | [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, working out a payout, deciding, paying, signing off, failing and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, EC-19, EC-20, VC-10 to VC-19, VC-28, VC-29, VC-62, VC-63, VC-72, VC-75 |
-| [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The queue agent that runs the queue and keeps its to-do list, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures, retries and the cap, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21 to EC-25, VC-20 to VC-27, VC-33 to VC-38, VC-64, VC-69 to VC-71, VC-74, VC-76 |
+| [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The queue agent that runs the queue and keeps its to-do list, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures, retries and the cap, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21 to EC-30, VC-20 to VC-27, VC-33 to VC-38, VC-64, VC-69 to VC-71, VC-74, VC-76, VC-78 |
 | [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | The queue and the current run, a claim and what the agent read, sign-off and the instructions on screen | FR-UI, W-03 to W-05, W-08, VC-40 to VC-49 |
 | [`specs/scoring.md`](specs/scoring.md) | Scoring | Scoring against the handlers' decisions, and the held-out store | FR-EVAL, W-06, EC-16, VC-30 to VC-32 |
 | [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the store on Supabase or SQLite | FR-DATA, VC-01, VC-02, VC-66 to VC-68 |
-| [`specs/api.md`](specs/api.md) | API and data contracts | The API's rules, operations, status codes and data shapes | API-R, EC-11, VC-03, VC-04, VC-61 |
+| [`specs/api.md`](specs/api.md) | API and data contracts | The API's rules, operations, status codes and data shapes | API-R, EC-11, VC-03, VC-04, VC-61, VC-77 |
 | [`specs/security.md`](specs/security.md) | Security and privacy | Payment controls, the answer key's isolation, the agent's limits, privacy | SEC, NEG, VC-50 to VC-58 |
 | [`specs/quality.md`](specs/quality.md) | Quality | Non-functional requirements, verification levels and acceptance criteria | NFR, VC-60, acceptance criteria |
 | [`specs/operations.md`](specs/operations.md) | Operations | Failure handling, observability, deployment and running the product | F, OBS, OPS, VC-65 |
