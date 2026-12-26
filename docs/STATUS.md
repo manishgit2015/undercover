@@ -1,6 +1,6 @@
 # Status
 
-The product is built as `docs/SPEC.md` describes it. The latest change, `manish-durable`, is built from `docs/changes/manish-durable/plan.md`, all six phases. Two reviews on December 26, 2026 blocked it. Their findings are fixed, apart from two decisions that wait for the engineer: how progress is saved when a signed-off claim is paid (D-21), and lines that hold several items (D-22). Section 9 of the plan has both. It added:
+The product is built as `docs/SPEC.md` describes it. The latest change, `manish-durable`, is built from `docs/changes/manish-durable/plan.md`, all six phases. Two reviews on December 26, 2026 blocked it. Their findings are settled, apart from one decision that waits for the engineer: lines that hold several items (D-22). Section 9 of the plan has the details. It added:
 
 - the payout rules in the backend, with a tool that lets the claim agent use them
 - traces of the agent's work on each claim in Langfuse, when its keys are in `.env`

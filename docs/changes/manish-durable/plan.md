@@ -5,7 +5,7 @@
 | Change | `manish-durable`, on the branch of the same name |
 | Intent | `docs/changes/manish-durable/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and the area files it touches: `claims.md`, `agent.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day. Reviewed on December 26, 2026, and its findings answered that day (section 9). D-21 and D-22 wait for the engineer's decision |
+| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day. Reviewed on December 26, 2026, and its findings answered that day (section 9). The engineer approved D-21 that day. D-22 waits for the engineer's decision |
 | Written | December 25, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day3.ipynb` and build the solution in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -106,7 +106,8 @@ Approved with this plan:
 Approved later:
 
 - December 25, 2026: `package-lock.json`, changed by `npm audit fix` for a new high-severity advisory on `parse5` (GHSA-wp8c-jm64-5g84).
-- December 26, 2026: fixing every finding of the review, with the changes to `docs/SPEC.md` and `docs/specs/` that the fixes need (section 9). D-21 and D-22 leave part of a finding as it is, so they need the engineer's own approval, and don't have it yet.
+- December 26, 2026: fixing every finding of the review, with the changes to `docs/SPEC.md` and `docs/specs/` that the fixes need (section 9). D-22 leaves part of a finding as it is, so it needs the engineer's own approval, and doesn't have it yet.
+- December 26, 2026: D-21, keeping one save when only the payment of a signed-off claim is left, where the intent asks for a save after every step.
 
 ### What I need from you before phase 6
 
@@ -260,14 +261,14 @@ The review of commit a076f7b, on December 26, 2026, blocked the change with 11 f
 | ID | Decision | Choice | Alternatives and trade-offs |
 | --- | --- | --- | --- |
 | D-20 | A second agent command while one runs | **Refuse it.** The command holds port 8004 on localhost while it runs, and nothing listens there. The system frees the port however the command ends, a kill included | A lock file would be left behind by a kill. Asking whether the claim's last step was recent would make people wait before they could carry on with a stopped claim |
-| D-21 | Saving when only the payment is left | **Proposed: keep one save, at the end (`durability="exit"`).** The intent asks for `"sync"`, which every other piece of work uses. Nothing can be lost: if the agent stops before the save, the next run pays again and the backend counts it as done. On a local Postgres with 146 ms added to each trip, a claim was paid 2.3 seconds after the agent picked it up, against 3.2 with `"sync"`. The page takes up to a second more. On Supabase the whole wait was 3.4 to 3.5 seconds, against the intent's 5 | Use `"sync"` here too, as the intent says. By that measurement the wait would be about 4.4 seconds, which leaves little to spare. It would need timing again on Supabase |
+| D-21 | Saving when only the payment is left | **Keep one save, at the end (`durability="exit"`).** Approved by the engineer on December 26, 2026. The intent asks for `"sync"`, which every other piece of work uses. Nothing can be lost: if the agent stops before the save, the next run pays again and the backend counts it as done. On a local Postgres with 146 ms added to each trip, a claim was paid 2.3 seconds after the agent picked it up, against 3.2 with `"sync"`. The page takes up to a second more. On Supabase the whole wait was 3.4 to 3.5 seconds, against the intent's 5 | Use `"sync"` here too, as the intent says. By that measurement the wait would be about 4.4 seconds, which leaves little to spare. It would need timing again on Supabase |
 | D-22 | A line with several items at different prices | **Proposed: keep the rule, and write it down (FR-PAY-07).** The claims give one amount for lines such as "Four shirts", so the backend can't see each price. The limit counts each at the same price | Tell the agent in the tool's description to give items with prices of their own a line each. That changes what the model reads, so it needs a new scoring run |
 
 The second review, of commit caede26 on the same day, found the code fixes sound, and blocked the change because D-21 is built and not approved. It also found:
 
 | Finding | What was wrong | What changed |
 | --- | --- | --- |
-| F-12 | D-21 is built, and only proposed | Waits for the engineer |
+| F-12 | D-21 is built, and only proposed | The engineer approved D-21 on December 26, 2026 |
 | F-13 | `governance.md` listed D-22 as approved, which it wasn't, and `STATUS.md` said every finding was fixed | Both corrected |
 | F-14 | `STATUS.md` named the claims the agent got wrong and what the handler decided. With `live-run.md`, that gave away every handler's decision | `STATUS.md` gives the misses by difficulty only. The old text is still in the git history |
 | F-15 | One slow reply from the backend as a claim was settled still stopped the run | It's reported in the claim's line, like a refusal |
