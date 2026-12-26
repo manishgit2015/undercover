@@ -54,7 +54,7 @@ Every change is reviewed against `docs/REVIEW.md`, the quality and governance co
 
 On December 25, 2026, the section 9 checks passed on this branch, with `.env` moved away: `npm run check`, the answer-key, secrets and threshold checks, `uv lock --check`, `npm ls --all` and `npm audit --audit-level=high`. The audit first failed on a new high-severity advisory for `parse5` (GHSA-wp8c-jm64-5g84), which only the dashboard's tests use. The engineer approved `npm audit fix` that day, which changed `package-lock.json` only: `parse5` to 8.1.1, `entities` to 9.0.0 and `semver` to 6.3.2. All the checks then passed again. The audit still reports 3 moderate advisories in `vitest` 5.0.2 and its packages, which `npm audit fix` leaves. `vitest` 5.1.2 is out, and is outside the affected versions.
 
-On December 26, 2026, after the review's fixes, `npm run check` passed again: 300 Python tests with 98.80% coverage, 36 dashboard tests with every statement covered, and 9 end-to-end tests.
+On December 26, 2026, after the review's fixes, `npm run check` passed again: 302 Python tests with 98.80% coverage, 36 dashboard tests with every statement covered, and 9 end-to-end tests.
 
 The tests run on SQLite, so the fixes that depend on Postgres were also checked by hand that day, on a local Postgres 17 without TLS:
 

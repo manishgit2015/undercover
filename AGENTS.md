@@ -35,9 +35,16 @@ Read only the current change's folder. The other folders are history: the specif
 
 Keep the specification up to date in the same change: in the same branch, update every area file in `docs/specs/` that the change affects, and `docs/SPEC.md` where the summary, the traceability matrix or the index changes, so the next change starts from an accurate specification. If the change adds an area that no file covers, add a file for it and list it in the index. Where the current change's `intent.md` and the specification disagree, the intent says what the change asks for, and the change updates the specification to match once the student approves it. Changes to `docs/SPEC.md` and `docs/specs/` are the student's to approve.
 
+Two rules for everything you write in `docs/`:
+
+- **Record only what the student decided.** Write an approval or a decision down only when the student gave it, for exactly what they were asked. An answer to one question doesn't settle another. List everything else that waits for them as Pending in `docs/specs/governance.md`, and never say that everything is settled while something there is Pending.
+- **Keep the handlers' decisions out.** Never write what a handler decided or paid on a claim, or which claims the agent got wrong. Coding agents read these files, so that would give away the answer key in `data/evals/` (SEC-03). Give scores as totals, or by difficulty.
+
 | Change | Folder | What it built |
 |---|---|---|
 | `manish-mvp` | `docs/changes/manish-mvp/` | The pilot: the backend, the dashboard and the first agent, taken to the specification |
+| `manish-harness` | `docs/changes/manish-harness/` | The agent's harness: its tools, middleware and instructions |
+| `manish-durable` | `docs/changes/manish-durable/` | Durable state: Supabase and the claim agent as a LangGraph graph |
 
 ### Your role in the build
 

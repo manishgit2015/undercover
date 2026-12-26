@@ -5,7 +5,7 @@
 | Change | `manish-durable`, on the branch of the same name |
 | Intent | `docs/changes/manish-durable/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and the area files it touches: `claims.md`, `agent.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day. Reviewed on December 26, 2026, and its findings answered that day (section 9). The engineer approved D-21 that day. The engineer approved the changes to the specification made after the first review that day too. The engineer also accepted `live-run.md` as the record of the live run and its score. The engineer accepted D-22 for now, also that day. The engineer decided to leave the old text in the git history (F-14). One thing waits for the engineer: the runbook's line for F-24 |
+| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day. Reviewed on December 26, 2026, and its findings answered that day (section 9). The engineer approved D-21 that day. The engineer approved the changes to the specification made after the first review that day too. The engineer also accepted `live-run.md` as the record of the live run and its score. The engineer accepted D-22 for now, also that day. The engineer decided to leave the old text in the git history (F-14). The engineer also approved the runbook's line for F-24, and three improvements to the harness (section 9) |
 | Written | December 25, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day3.ipynb` and build the solution in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -111,6 +111,7 @@ Approved later:
 - December 26, 2026: the changes to `docs/SPEC.md` and `docs/specs/` made after the first review, for F-12 to F-22 (section 9).
 - December 26, 2026: D-22, accepted for now: a line of several items can hide one over the limit.
 - December 26, 2026: F-14, leaving the handlers' decisions in earlier commits.
+- December 26, 2026: the runbook's line for F-24, and the three improvements to the harness (section 9).
 - December 26, 2026: `live-run.md`, accepted as the record of the full live run and its score.
 
 ### What I need from you before phase 6
@@ -306,7 +307,17 @@ The fifth review, of commit 0f738d2 on the same day, approved it, with two new f
 
 | Finding | What was wrong | What changed |
 | --- | --- | --- |
-| F-24 | The runbook didn't say that the next run pays an approved claim whose payment wasn't confirmed | It says so. This waits for the engineer's approval, because it changes the specification |
+| F-24 | The runbook didn't say that the next run pays an approved claim whose payment wasn't confirmed | It says so. The engineer approved the change to the specification on December 26, 2026 |
 | F-25 | The reviewer couldn't tell who pushed the branch to GitHub | The agent's session log has no push in it. The engineer can confirm it was them |
+
+Following `docs/IMPROVE.md`, the engineer approved three improvements, for mistakes the checks didn't catch:
+
+| Mistake | Improvement |
+| --- | --- |
+| The specification named a test that had been replaced, through three reviews (F-21) | `backend/tests/test_docs.py` fails when `docs/`, outside `docs/changes/`, names a test that doesn't exist |
+| The documents recorded an approval that wasn't given, then left out an open decision (F-13, F-17) | A rule in `AGENTS.md`: record only what the student decided |
+| The documents gave away handlers' decisions, on this change and an earlier one (F-14) | A rule in `AGENTS.md`: keep them out |
+
+`docs/IMPROVE.md` now says to run it before the last review, and the list of changes in `AGENTS.md` has its two missing rows.
 
 The fixes to F-1, F-2, F-5 and F-9 were also checked on a local Postgres 17, which was deleted afterwards. The results are in `docs/STATUS.md`.

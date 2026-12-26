@@ -33,7 +33,7 @@ The head of claims operations approves scope, business rules and accuracy target
 | Change `manish-durable`: saving once, not after every step, when only the payment of a signed-off claim is left (decision D-21) | Forward deployed engineer | Approved | December 26, 2026 |
 | Change `manish-durable`: documenting, not fixing, that a line of several items can hide one over the limit (decision D-22, half of finding F-11). The risk is accepted for now: a claim with such a line could be overpaid | Forward deployed engineer | Approved | December 26, 2026 |
 | Change `manish-durable`: leaving the handlers' decisions that earlier commits of its documents hold in the git history (finding F-14) | Forward deployed engineer | Approved | December 26, 2026 |
-| Change `manish-durable`: the runbook's line on a claim whose payment wasn't confirmed, in `operations.md` and FR-AGT-15 (finding F-24) | Forward deployed engineer | Pending | |
+| Change `manish-durable`: the runbook's line on a claim whose payment wasn't confirmed, in `operations.md` and FR-AGT-15 (finding F-24) | Forward deployed engineer | Approved | December 26, 2026 |
 | Change `manish-durable`: the changes to the specification made after its first review, for findings F-12 to F-22 | Forward deployed engineer | Approved | December 26, 2026 |
 | Change `manish-durable`: accepting `live-run.md` as the record of the full live run and its score, which the review agent can't rerun. The score wasn't run again | Forward deployed engineer | Approved | December 26, 2026 |
 | ADR-06 | Forward deployed engineer, with the business owner | Pending | |
