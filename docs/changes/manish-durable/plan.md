@@ -5,7 +5,7 @@
 | Change | `manish-durable`, on the branch of the same name |
 | Intent | `docs/changes/manish-durable/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and the area files it touches: `claims.md`, `agent.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day. Reviewed on December 26, 2026, and its findings answered that day (section 9). The engineer approved D-21 that day. The engineer approved the changes to the specification made after the first review that day too. The engineer also accepted `live-run.md` as the record of the live run and its score. Two things wait for the engineer: D-22, and whether the old text in the git history matters (F-14) |
+| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day. Reviewed on December 26, 2026, and its findings answered that day (section 9). The engineer approved D-21 that day. The engineer approved the changes to the specification made after the first review that day too. The engineer also accepted `live-run.md` as the record of the live run and its score. The engineer accepted D-22 for now, also that day. Two things wait for the engineer: whether the old text in the git history matters (F-14), and the runbook's line for F-24 |
 | Written | December 25, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day3.ipynb` and build the solution in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -106,9 +106,10 @@ Approved with this plan:
 Approved later:
 
 - December 25, 2026: `package-lock.json`, changed by `npm audit fix` for a new high-severity advisory on `parse5` (GHSA-wp8c-jm64-5g84).
-- December 26, 2026: fixing every finding of the review, with the changes to `docs/SPEC.md` and `docs/specs/` that the fixes need (section 9). D-22 leaves part of a finding as it is, so it needs the engineer's own approval, and doesn't have it yet.
+- December 26, 2026: fixing every finding of the review, with the changes to `docs/SPEC.md` and `docs/specs/` that the fixes need (section 9). D-22 leaves part of a finding as it is, so it needed the engineer's own approval, below.
 - December 26, 2026: D-21, keeping one save when only the payment of a signed-off claim is left, where the intent asks for a save after every step.
 - December 26, 2026: the changes to `docs/SPEC.md` and `docs/specs/` made after the first review, for F-12 to F-22 (section 9).
+- December 26, 2026: D-22, accepted for now: a line of several items can hide one over the limit.
 - December 26, 2026: `live-run.md`, accepted as the record of the full live run and its score.
 
 ### What I need from you before phase 6
@@ -264,7 +265,7 @@ The review of commit a076f7b, on December 26, 2026, blocked the change with 11 f
 | --- | --- | --- | --- |
 | D-20 | A second agent command while one runs | **Refuse it.** The command holds port 8004 on localhost while it runs, and nothing listens there. The system frees the port however the command ends, a kill included | A lock file would be left behind by a kill. Asking whether the claim's last step was recent would make people wait before they could carry on with a stopped claim |
 | D-21 | Saving when only the payment is left | **Keep one save, at the end (`durability="exit"`).** Approved by the engineer on December 26, 2026. The intent asks for `"sync"`, which every other piece of work uses. Nothing can be lost: if the agent stops before the save, the next run pays again and the backend counts it as done. On a local Postgres with 146 ms added to each trip, a claim was paid 2.3 seconds after the agent picked it up, against 3.2 with `"sync"`. The page takes up to a second more. On Supabase the whole wait was 3.4 to 3.5 seconds, against the intent's 5 | Use `"sync"` here too, as the intent says. By that measurement the wait would be about 4.4 seconds, which leaves little to spare. It would need timing again on Supabase |
-| D-22 | A line with several items at different prices | **Proposed: keep the rule, and write it down (FR-PAY-07).** The claims give one amount for lines such as "Four shirts", so the backend can't see each price. The limit counts each at the same price | Tell the agent in the tool's description to give items with prices of their own a line each. That changes what the model reads, so it needs a new scoring run |
+| D-22 | A line with several items at different prices | **Keep the rule, and write it down (FR-PAY-07).** Accepted for now by the engineer on December 26, 2026. The claims give one amount for lines such as "Four shirts", so the backend can't see each price. The limit counts each at the same price | Tell the agent in the tool's description to give items with prices of their own a line each. That changes what the model reads, so it needs a new scoring run |
 
 The second review, of commit caede26 on the same day, found the code fixes sound, and blocked the change because D-21 is built and not approved. It also found:
 
@@ -299,5 +300,12 @@ It also needs two things from the engineer:
 
 - Approval of the changes to `docs/specs/` and `docs/SPEC.md` made after the first review, for F-12 to F-22. Approved on December 26, 2026.
 - Confirmation of the live run's score, by running `uv run -m scoring` while Supabase still holds that run, or by accepting `live-run.md` as the record. The engineer accepted the record on December 26, 2026, and the score wasn't run again. A review agent can't do live runs.
+
+The fifth review, of commit 0f738d2 on the same day, approved it, with two new findings that don't block:
+
+| Finding | What was wrong | What changed |
+| --- | --- | --- |
+| F-24 | The runbook didn't say that the next run pays an approved claim whose payment wasn't confirmed | It says so. This waits for the engineer's approval, because it changes the specification |
+| F-25 | The reviewer couldn't tell who pushed the branch to GitHub | The agent's session log has no push in it. The engineer can confirm it was them |
 
 The fixes to F-1, F-2, F-5 and F-9 were also checked on a local Postgres 17, which was deleted afterwards. The results are in `docs/STATUS.md`.
