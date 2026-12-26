@@ -4,10 +4,11 @@ the check for missed claims. Each test scripts both agents with stub models."""
 import sqlite3
 from contextlib import closing
 
+import httpx
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from agent import graph, main
+from agent import graph, main, tools
 from agent.tests.test_agent import StubModel, call
 from agent.tests.test_claim import FlakyModel
 
@@ -197,6 +198,29 @@ def test_a_claim_changed_behind_the_run_doesnt_stop_it(client, waiting):
         " Claim CLM-1001 is not in progress, or has been decided",
         "CLM-1003  refer  $0.00",
     ]
+
+
+def test_a_slow_reply_as_a_claim_is_settled_doesnt_stop_the_run(
+    client, waiting, monkeypatch
+):
+    """The backend takes too long to answer once. The next run fails the claim."""
+    waiting("CLM-1001", "CLM-1003")
+    original = tools.request
+
+    def request(method, path, body=None):
+        if path.endswith("/fail"):
+            monkeypatch.setattr(tools, "request", original)
+            raise httpx.ReadTimeout("timed out")
+        return original(method, path, body)
+
+    monkeypatch.setattr(tools, "request", request)
+    queue = stub(work("CLM-1001"), work("CLM-1003"), AIMessage("Done."))
+    main.work_queue(2, queue, stub(*give_up(), *decide()))
+    assert results(queue) == [
+        "CLM-1001  not settled, so the next run tries again: ReadTimeout: timed out",
+        "CLM-1003  refer  $0.00",
+    ]
+    assert claim(client, "CLM-1001")["status"] == "in_progress"
 
 
 def test_a_retry_takes_no_new_place(client, waiting):

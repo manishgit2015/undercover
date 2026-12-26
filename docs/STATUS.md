@@ -1,6 +1,6 @@
 # Status
 
-The product is built as `docs/SPEC.md` describes it. The latest change, `manish-durable`, is built from `docs/changes/manish-durable/plan.md`, all six phases. Its first review, on December 26, 2026, blocked it with 11 findings, which are fixed (section 9 of the plan). It waits for its second review. It added:
+The product is built as `docs/SPEC.md` describes it. The latest change, `manish-durable`, is built from `docs/changes/manish-durable/plan.md`, all six phases. Two reviews on December 26, 2026 blocked it. Their findings are fixed, apart from two decisions that wait for the engineer: how progress is saved when a signed-off claim is paid (D-21), and lines that hold several items (D-22). Section 9 of the plan has both. It added:
 
 - the payout rules in the backend, with a tool that lets the claim agent use them
 - traces of the agent's work on each claim in Langfuse, when its keys are in `.env`
@@ -39,7 +39,7 @@ Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/claims/CLM-1001/return
 | F-11: the queue agent loops, or its model fails | The summary starts "The run stopped:" with the reason | Every claim it handed out is decided or failed already. Start another run for the claims still waiting |
 | F-12: the queue agent misses claims | The summary and the console end "Missed:" with the claim ids, after two reminders | Start another run, or run the agent on each claim |
 | F-15: Supabase can't be reached | The dashboard shows an error, and requests take up to 10 seconds and fail with 500 | A free project pauses after a week without use. Restore it from Supabase's dashboard, then refresh |
-| F-16: the backend refuses to fail or pay a claim | Its line says "not settled, so the next run tries again", with the reason, and the run goes on | Usually nothing: each run tries it again. If it repeats, return the claim to the queue with the command above, or reseed if it has a decision |
+| F-16: the backend refuses to fail or pay a claim, or is too slow | Its line says "not settled, so the next run tries again", with the reason, and the run goes on | Usually nothing: each run tries it again. If it repeats, return the claim to the queue with the command above, or reseed if it has a decision |
 | F-13: a claim fails twice | Its line says "failed twice, left for a handler", and the queue shows "Left for a handler" | A handler decides it outside the product. The agent won't work it again |
 | F-14: the agent's service is down when a handler signs off | The claim page keeps saying "The agent is paying the claim.", and the backend's log has "The agent wasn't told" | The sign-off is saved. Start the service with `npm run dev`, which pays the claim when it starts. The next run pays it too |
 
@@ -54,7 +54,7 @@ Every change is reviewed against `docs/REVIEW.md`, the quality and governance co
 
 On December 25, 2026, the section 9 checks passed on this branch, with `.env` moved away: `npm run check`, the answer-key, secrets and threshold checks, `uv lock --check`, `npm ls --all` and `npm audit --audit-level=high`. The audit first failed on a new high-severity advisory for `parse5` (GHSA-wp8c-jm64-5g84), which only the dashboard's tests use. The engineer approved `npm audit fix` that day, which changed `package-lock.json` only: `parse5` to 8.1.1, `entities` to 9.0.0 and `semver` to 6.3.2. All the checks then passed again. The audit still reports 3 moderate advisories in `vitest` 5.0.2 and its packages, which `npm audit fix` leaves. `vitest` 5.1.2 is out, and is outside the affected versions.
 
-On December 26, 2026, after the review's fixes, `npm run check` passed again: 298 Python tests with 98.80% coverage, 36 dashboard tests with every statement covered, and 9 end-to-end tests.
+On December 26, 2026, after the review's fixes, `npm run check` passed again: 299 Python tests with 98.80% coverage, 36 dashboard tests with every statement covered, and 9 end-to-end tests.
 
 The tests run on SQLite, so the fixes that depend on Postgres were also checked by hand that day, on a local Postgres 17 without TLS:
 
@@ -92,7 +92,7 @@ On December 25, 2026, on Supabase after a reseed, `uv run -m agent` with `deepse
 | Reasons of two or three sentences | 10 of 25 | None. In the pilot's run it was 25 of 25 |
 | Sections that name the wording | 25 of 25 | |
 
-Both misses were approved and paid within the limit, where the handler referred the claim: CLM-1019 (manual) at $210 and CLM-1025 (hard) at $71. The instructions weren't changed to chase the scores (D-03). This was one run, and the model's answers vary from run to run. Whether they're good enough is for the head of claims operations, who hasn't yet confirmed the targets.
+The agent missed one hard claim and one manual one. Which claims they were, and what the handlers decided, stays out of the documents, because agents that work on the product read them (SEC-03). `uv run -m scoring` shows them. The instructions weren't changed to chase the scores (D-03). This was one run, and the model's answers vary from run to run. Whether they're good enough is for the head of claims operations, who hasn't yet confirmed the targets.
 
 - **Time per claim (NFR-PERF-01):** from the traces, half the claims took 46 seconds or less, 95% took 53 seconds or less, and the longest took 61 seconds.
 - **Tokens (NFR-COST-01):** 734,378 in 148 model calls, about 29,400 a claim, from the traces. Langfuse has no price for this model, so it shows no cost in dollars.

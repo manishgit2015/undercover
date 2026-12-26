@@ -6,6 +6,7 @@ import uuid
 from contextvars import Context
 from typing import Any, NamedTuple
 
+import httpx
 from langchain.agents import create_agent
 from langchain.agents.middleware import (
     AgentMiddleware,
@@ -186,10 +187,10 @@ def finish(claim: dict[str, Any], llm: BaseChatModel | None = None) -> str:
 
 def settle(claim_id: str, problem: str) -> str:
     """Finish a claim once its agent has ended, and send its trace. If the backend
-    refuses, say so in the claim's line, so one claim never stops a run."""
+    refuses or is too slow, say so in the claim's line, so the run goes on."""
     try:
         line = fail_or_pay(claim_id, problem)
-    except BackendError as error:
+    except (BackendError, httpx.ReadTimeout) as error:
         line = f"{claim_id}  {NOT_SETTLED}: {describe(error)}"
     tracing.send()
     return line

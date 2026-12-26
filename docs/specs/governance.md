@@ -29,8 +29,9 @@ The head of claims operations approves scope, business rules and accuracy target
 | Change `manish-harness`: its plan, decisions D-01 to D-17, ADR-12 to ADR-16, the changes to the specification and to `REVIEW.md`, the instructions moved to `backend/instructions/`, and the live runs' spend | Forward deployed engineer | Approved, with the plan | December 10, 2026 |
 | Change `manish-durable`: its plan, decisions D-01 to D-19, its changes to the specification, `REVIEW.md`, the claim agent's instructions and the build configuration, its connections to Supabase and Langfuse, and its live runs, one of them full and scored | Forward deployed engineer | Approved, with the plan | December 25, 2026 |
 | Change `manish-durable`: updating `package-lock.json` with `npm audit fix`, for the `parse5` advisory | Forward deployed engineer | Approved | December 25, 2026 |
-| Change `manish-durable`: fixing the review's findings F-1 to F-11, with the changes to the specification they need (decisions D-20 and D-22) | Forward deployed engineer | Approved | December 26, 2026 |
+| Change `manish-durable`: fixing the review's findings F-1 to F-11, with the changes to the specification they need, and refusing a second agent command (decision D-20) | Forward deployed engineer | Approved | December 26, 2026 |
 | Change `manish-durable`: saving once, not after every step, when only the payment is left (decision D-21) | Forward deployed engineer | Pending | |
+| Change `manish-durable`: documenting, not fixing, that a line of several items can hide one over the limit (decision D-22, half of finding F-11) | Forward deployed engineer | Pending | |
 | ADR-06 | Forward deployed engineer, with the business owner | Pending | |
 | Data sent to the model provider (Q-13) | Forward deployed engineer | Pending | |
 | Operational readiness (`specs/operations.md`) | Forward deployed engineer | Pending | |
