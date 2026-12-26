@@ -32,6 +32,7 @@ The head of claims operations approves scope, business rules and accuracy target
 | Change `manish-durable`: fixing the review's findings F-1 to F-11, with the changes to the specification they need, and refusing a second agent command (decision D-20) | Forward deployed engineer | Approved | December 26, 2026 |
 | Change `manish-durable`: saving once, not after every step, when only the payment of a signed-off claim is left (decision D-21) | Forward deployed engineer | Approved | December 26, 2026 |
 | Change `manish-durable`: documenting, not fixing, that a line of several items can hide one over the limit (decision D-22, half of finding F-11) | Forward deployed engineer | Pending | |
+| Change `manish-durable`: whether handlers' decisions in the git history of its documents matter (finding F-14) | Forward deployed engineer | Pending | |
 | ADR-06 | Forward deployed engineer, with the business owner | Pending | |
 | Data sent to the model provider (Q-13) | Forward deployed engineer | Pending | |
 | Operational readiness (`specs/operations.md`) | Forward deployed engineer | Pending | |

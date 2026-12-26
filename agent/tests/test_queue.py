@@ -175,9 +175,8 @@ def test_a_claim_that_cant_be_settled_doesnt_stop_the_run(
         queue = stub(work(claim_id), AIMessage("Done."), AIMessage("Done."))
         main.work_queue(1, queue, stub(*decide()))
         lines = capsys.readouterr().out.splitlines()
-        assert lines[0].startswith(
-            "CLM-1001  not settled, so the next run tries again: BackendError: 422"
-        )
+        assert lines[0].startswith("CLM-1001  not confirmed: BackendError: 422")
+        assert lines[0].endswith(main.IF_UNFINISHED)
         assert lines[1:3] == [f"{claim_id}  refer  $0.00", "Done."]
 
 
@@ -194,22 +193,30 @@ def test_a_claim_changed_behind_the_run_doesnt_stop_it(client, waiting):
     claims = Interrupted(messages=iter([AIMessage("Hmm."), *decide()]))
     main.work_queue(2, queue, claims)
     assert results(queue) == [
-        "CLM-1001  not settled, so the next run tries again: BackendError: 409:"
-        " Claim CLM-1001 is not in progress, or has been decided",
+        "CLM-1001  not confirmed: BackendError: 409: Claim CLM-1001 is not in"
+        f" progress, or has been decided. {main.IF_UNFINISHED}",
         "CLM-1003  refer  $0.00",
     ]
 
 
+@pytest.mark.parametrize(
+    ("counted", "recorded"),
+    [(False, ("in_progress", 1)), (True, ("left_for_handler", 2))],
+)
 def test_a_slow_reply_as_a_claim_is_settled_doesnt_stop_the_run(
-    client, waiting, monkeypatch
+    client, waiting, monkeypatch, counted, recorded
 ):
-    """The backend takes too long to answer once. The next run fails the claim."""
+    """The claim's second failure gets no answer in time, whether or not the backend
+    counted it, so its line promises nothing about where the claim went."""
     waiting("CLM-1001", "CLM-1003")
+    main.work_claim("CLM-1001", stub(*give_up()))
     original = tools.request
 
     def request(method, path, body=None):
         if path.endswith("/fail"):
             monkeypatch.setattr(tools, "request", original)
+            if counted:
+                original(method, path, body)
             raise httpx.ReadTimeout("timed out")
         return original(method, path, body)
 
@@ -217,10 +224,12 @@ def test_a_slow_reply_as_a_claim_is_settled_doesnt_stop_the_run(
     queue = stub(work("CLM-1001"), work("CLM-1003"), AIMessage("Done."))
     main.work_queue(2, queue, stub(*give_up(), *decide()))
     assert results(queue) == [
-        "CLM-1001  not settled, so the next run tries again: ReadTimeout: timed out",
+        "CLM-1001  not confirmed: ReadTimeout: timed out. If it isn't finished, the"
+        " next run tries again.",
         "CLM-1003  refer  $0.00",
     ]
-    assert claim(client, "CLM-1001")["status"] == "in_progress"
+    after = claim(client, "CLM-1001")
+    assert (after["status"], after["failures"]) == recorded
 
 
 def test_a_retry_takes_no_new_place(client, waiting):

@@ -38,7 +38,7 @@ NO_DECISION = "The agent ended without a decision"
 QUEUE_CALLS = 20
 CALLS_PER_PLACE = 5
 REMINDERS = 2
-NOT_SETTLED = "not settled, so the next run tries again"
+IF_UNFINISHED = "If it isn't finished, the next run tries again."
 NOTHING_WAITING = "No claims are waiting."
 CARRIED_ON = "Carried on with the claims left unfinished:"
 NO_SUMMARY = "The queue agent finished without a summary."
@@ -187,11 +187,12 @@ def finish(claim: dict[str, Any], llm: BaseChatModel | None = None) -> str:
 
 def settle(claim_id: str, problem: str) -> str:
     """Finish a claim once its agent has ended, and send its trace. If the backend
-    refuses or is too slow, say so in the claim's line, so the run goes on."""
+    refuses or is too slow, say so in the claim's line, so the run goes on. A slow
+    backend may have done the work, so the line doesn't say where the claim went."""
     try:
         line = fail_or_pay(claim_id, problem)
     except (BackendError, httpx.ReadTimeout) as error:
-        line = f"{claim_id}  {NOT_SETTLED}: {describe(error)}"
+        line = f"{claim_id}  not confirmed: {describe(error)}. {IF_UNFINISHED}"
     tracing.send()
     return line
 

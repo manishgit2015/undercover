@@ -5,7 +5,7 @@
 | Change | `manish-durable`, on the branch of the same name |
 | Intent | `docs/changes/manish-durable/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and the area files it touches: `claims.md`, `agent.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day. Reviewed on December 26, 2026, and its findings answered that day (section 9). The engineer approved D-21 that day. D-22 waits for the engineer's decision |
+| Status | **Approved by the forward deployed engineer on December 25, 2026, as recommended:** decisions D-01 to D-19, the changes to the protected paths and the new connections in section 4, and the live runs in phase 6, including one full, scored run (D-03). Built, all six phases, on the same day. Reviewed on December 26, 2026, and its findings answered that day (section 9). The engineer approved D-21 that day. Two decisions wait for the engineer: D-22, and whether the old text in the git history matters (F-14) |
 | Written | December 25, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day3.ipynb` and build the solution in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -248,14 +248,14 @@ The review of commit a076f7b, on December 26, 2026, blocked the change with 11 f
 | --- | --- | --- |
 | F-1 | Two to-do lists written at once gave a 500 on Postgres | `write_todos` locks its run first, so the second list waits and then replaces the first |
 | F-2 | Values such as infinity, a 400-digit quantity or a NUL character gave a 500 | Every value has limits (API-R5), and a 422 no longer repeats the value it refuses |
-| F-3 | One claim that couldn't be settled stopped every run | Its line says so, and the run goes on (F-16). An approval is checked after rounding, so one of $0.00 can't be recorded |
+| F-3 | One claim that couldn't be settled stopped every run | Its line says so, and the run goes on (F-16 in the runbook). An approval is checked after rounding, so one of $0.00 can't be recorded |
 | F-4 | The specification had old results, and said every requirement was met | Corrected. The shortfall in the length of the reasons is stated |
 | F-5 | A payment didn't check again that the claim was approved | It's one conditional update, for an approval of that amount that isn't held |
 | F-6 | The full run's output wasn't kept | It's in `live-run.md`, without the handlers' decisions |
 | F-7 | Paying after a sign-off saves once at the end, and no decision said so | D-21, below |
 | F-8 | An approval was missing from this plan | Section 4 |
 | F-9 | On a new database, the agent's service connected before the schema existed | It connects once the backend is up, tries again when two processes set up at once, and closes its connections when it fails |
-| F-10 | A second command could fail the claim that a run was working | D-20, below |
+| F-10 | A second command could fail the claim that a run was working | D-20, below, approved with the rest of the fixes on December 26, 2026 |
 | F-11 | A hotel with no nights paid $0, and a line of several items could hide one over the limit | The first is refused. The second is D-22, below |
 
 | ID | Decision | Choice | Alternatives and trade-offs |
@@ -270,8 +270,19 @@ The second review, of commit caede26 on the same day, found the code fixes sound
 | --- | --- | --- |
 | F-12 | D-21 is built, and only proposed | The engineer approved D-21 on December 26, 2026 |
 | F-13 | `governance.md` listed D-22 as approved, which it wasn't, and `STATUS.md` said every finding was fixed | Both corrected |
-| F-14 | `STATUS.md` named the claims the agent got wrong and what the handler decided. With `live-run.md`, that gave away every handler's decision | `STATUS.md` gives the misses by difficulty only. The old text is still in the git history |
+| F-14 | `STATUS.md` named the claims the agent got wrong and what the handler decided. With `live-run.md`, that gave away every handler's decision | `STATUS.md` gives the misses by difficulty only. The old text is still in the git history, on GitHub too. **Waits for the engineer:** leave it there, as I recommend, or rewrite the branch's history |
 | F-15 | One slow reply from the backend as a claim was settled still stopped the run | It's reported in the claim's line, like a refusal |
 | F-16 | The agent isn't told that a line's items are counted at one price | Part of D-22 |
+
+The third review, of commit 9869d41 on the same day, found no blockers and asked for changes:
+
+| Finding | What was wrong | What changed |
+| --- | --- | --- |
+| F-17 | `STATUS.md` left out that the git history question waits for the engineer | Both open decisions are named there and in this plan |
+| F-18 | After a late reply, a claim's line promised that the next run would try again, even when the claim had been left for a handler | The line says the claim isn't confirmed, and that the next run tries again only if it isn't finished |
+| F-19 | This plan didn't say that D-20 was approved | It does, in the first table |
+| F-20 | Three small inconsistencies in the specification | Corrected |
+
+It also asked for the evidence that was missing, an API diff and a table from requirements to tests. Both are in `evidence.md`.
 
 The fixes to F-1, F-2, F-5 and F-9 were also checked on a local Postgres 17, which was deleted afterwards. The results are in `docs/STATUS.md`.
