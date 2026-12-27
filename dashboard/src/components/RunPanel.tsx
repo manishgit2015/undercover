@@ -4,10 +4,15 @@ import { cost, dateTime, duration } from "../format";
 import { REFRESH_MS, useLoad } from "../useLoad";
 import { DecisionChip, RunChip, StatusChip } from "./Chips";
 import { Message } from "./Message";
+import { StartForm } from "./StartForm";
 import { SummaryView } from "./SummaryView";
 
 export function RunPanel() {
-  const { data: run, error } = useLoad(api.getLatestDispatch, REFRESH_MS);
+  const {
+    data: run,
+    error,
+    reload,
+  } = useLoad(api.getLatestDispatch, REFRESH_MS);
 
   return (
     <section className="panel run" aria-labelledby="run-title">
@@ -15,6 +20,11 @@ export function RunPanel() {
         <h2 id="run-title">Latest dispatch</h2>
         {run && <RunChip status={run.status} />}
       </div>
+      <StartForm
+        action="Start a dispatch"
+        start={api.startDispatch}
+        onStarted={reload}
+      />
       {run === undefined && <Message error={error} />}
       {run === null && <p className="muted">No dispatch yet.</p>}
       {run && <RunDetails run={run} />}

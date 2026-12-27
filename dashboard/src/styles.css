@@ -444,14 +444,15 @@ p {
   font-weight: 600;
 }
 
-.sign-off {
+.sign-off,
+.start {
   margin-top: 16px;
   background: var(--inset);
   border-radius: 12px;
   padding: 14px 16px;
 }
 
-.sign-off-form {
+.form {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
@@ -459,15 +460,20 @@ p {
   margin-top: 12px;
 }
 
-.sign-off-form label {
+.start {
+  margin: 12px 0 16px;
+}
+
+.form label {
   display: grid;
   gap: 4px;
   font-size: 0.8rem;
   color: var(--muted);
 }
 
-.sign-off-form select,
-.sign-off-form button {
+.form select,
+.form input,
+.form button {
   font: inherit;
   font-size: 0.95rem;
   border-radius: 999px;
@@ -475,22 +481,35 @@ p {
   border: none;
 }
 
-.sign-off-form select {
+.form select,
+.form input {
   background: var(--panel);
   color: var(--ink);
+}
+
+.form select {
   min-width: 200px;
 }
 
-.sign-off-form button {
+.form input {
+  width: 100px;
+}
+
+.form button {
   background: var(--sea-green);
   color: var(--midnight);
   font-weight: 600;
   cursor: pointer;
 }
 
-.sign-off-form button:disabled {
+.form button:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.form-note {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .form-error {

@@ -1,4 +1,10 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -120,6 +126,51 @@ it("shows a finished dispatch's summary from the records", async () => {
     panel.getByRole("link", { name: "CLM-1006" }).getAttribute("href"),
   ).toBe("/claims/CLM-1006");
   expect(panel.queryByText("Still in progress")).toBeNull();
+});
+
+async function startDispatch(agents: string) {
+  const panel = await runPanel();
+  const field = panel.getByLabelText<HTMLInputElement>("Claim agents at once");
+  expect(field.value).toBe("3");
+  fireEvent.change(field, { target: { value: agents } });
+  fireEvent.click(panel.getByRole("button", { name: "Start a dispatch" }));
+  return panel;
+}
+
+it("starts a dispatch with the number of claim agents chosen", async () => {
+  const fetchMock = stubApi({
+    "GET /api/claims": [summary],
+    "POST /api/dispatches/start": { agents: 12 },
+  });
+  renderAt("/");
+  const panel = await startDispatch("12");
+  expect((await panel.findByRole("status")).textContent).toMatch(
+    /^Started at .+ Its claims appear here in a few seconds\.$/,
+  );
+  const call = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
+  expect(call?.[0]).toBe("/api/dispatches/start");
+  expect(call?.[1]?.body).toBe('{"agents":12}');
+});
+
+it("shows why a dispatch wasn't started", async () => {
+  stubApi({
+    "GET /api/claims": [summary],
+    "POST /api/dispatches/start": new Refusal(409, "The agent is busy."),
+  });
+  renderAt("/");
+  const panel = await startDispatch("3");
+  expect((await panel.findByRole("alert")).textContent).toBe(
+    "The agent is busy.",
+  );
+});
+
+it("starts no dispatch with more than 25 claim agents", async () => {
+  const fetchMock = stubApi({ "GET /api/claims": [summary] });
+  renderAt("/");
+  await startDispatch("26");
+  expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(
+    false,
+  );
 });
 
 it("says when there's no dispatch yet", async () => {

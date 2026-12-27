@@ -1,13 +1,11 @@
 """The UnderCover backend."""
 
 import logging
-import os
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-import httpx
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -23,6 +21,7 @@ from sqlalchemy import (
     update,
 )
 
+from backend.agent_service import tell_agent
 from backend.common import (
     Database,
     Statement,
@@ -82,10 +81,6 @@ NOT_IN_PROGRESS = "is not in progress, or has been decided"
 # The documents the agent can look up, and the setting that holds each.
 DOCUMENTS = {"wording": "policy_wording", "manual": "claims_manual"}
 
-# The agent's service, unless UNDERCOVER_AGENT names another address.
-AGENT_URL = "http://127.0.0.1:8002"
-AGENT_TIMEOUT = 5
-
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -108,19 +103,6 @@ def refuse(_: Request, error: RequestValidationError) -> JSONResponse:
         {name: e[name] for name in ("type", "loc", "msg")} for e in error.errors()
     ]
     return JSONResponse({"detail": problems}, 422)
-
-
-def tell_agent(claim_id: str) -> None:
-    """Tell the agent that a claim is signed off. If it can't be reached, the
-    sign-off stands, and the agent finds the claim when it next starts or runs."""
-    url = os.getenv("UNDERCOVER_AGENT") or AGENT_URL
-    try:
-        response = httpx.post(f"{url}/claims/{claim_id}/resume", timeout=AGENT_TIMEOUT)
-        response.raise_for_status()
-    except httpx.HTTPError as error:
-        logger.warning(
-            "The agent wasn't told that %s is signed off: %s", claim_id, error
-        )
 
 
 def approval_limit(db: Connection) -> float:

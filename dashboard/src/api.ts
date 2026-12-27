@@ -214,6 +214,8 @@ export const api = {
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     }),
+  startDispatch: (agents: number) =>
+    post<{ agents: number }>("/api/dispatches/start", { agents }),
   listHandlers: () => request<Handler[]>("/api/handlers"),
   signOff: (claimId: string, handlerId: string) =>
     post<Claim>(`${claimPath(claimId)}/sign-off`, { handler_id: handlerId }),

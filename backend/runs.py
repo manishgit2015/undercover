@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Path
 from sqlalchemy import Connection, RowMapping, func, insert, select, update
 
+from backend import agent_service
 from backend.common import Database, Statement, now
 from backend.database import claim_view, claims, model_calls, run_claims, runs, work
 from backend.models import (
@@ -17,6 +18,7 @@ from backend.models import (
     RunClaim,
     RunClaimsRequest,
     RunSummary,
+    StartDispatchRequest,
 )
 
 router = APIRouter(prefix="/api")
@@ -134,9 +136,17 @@ def create_run(db: Connection, **values: object) -> RowMapping:
     return db.execute(run.returning(runs)).mappings().one()
 
 
-def stop_running(db: Connection) -> None:
+def stop_running(db: Connection) -> list[Run]:
     """Mark every run that's still running as stopped."""
-    db.execute(update(runs).where(runs.c.status == "running").values(status="stopped"))
+    running = update(runs).where(runs.c.status == "running").values(status="stopped")
+    return [to_run(row) for row in db.execute(running.returning(runs)).mappings()]
+
+
+@router.post("/dispatches/start", status_code=202, operation_id="start_dispatch")
+def start_dispatch(request: StartDispatchRequest) -> StartDispatchRequest:
+    """Ask the agent to work the queue, with up to this many claim agents at once."""
+    agent_service.start("/dispatches", request.model_dump())
+    return request
 
 
 @router.post("/dispatches", operation_id="create_dispatch")
@@ -159,6 +169,12 @@ def get_latest_dispatch(db: Statement) -> Dispatch:
         cost=total(found, "cost"),
         summary=summarize(found),
     )
+
+
+@router.post("/runs/stop", operation_id="stop_runs")
+def stop_runs(db: Statement) -> list[Run]:
+    """Mark any run still running as stopped, as the agent's service starts."""
+    return stop_running(db)
 
 
 @router.post("/runs/{run_id}/claims", operation_id="record_run_claims")

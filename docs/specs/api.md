@@ -12,7 +12,7 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 
 ## Operations
 
-All paths start with `/api`. There are 26 operations.
+All paths start with `/api`. There are 28 operations.
 
 | Operation id | Method and path | Request | Success | Refusals |
 | --- | --- | --- | --- | --- |
@@ -36,7 +36,9 @@ All paths start with `/api`. There are 26 operations.
 | `start_work` | POST `/claims/{claim_id}/work` | `{"run_id": int \| null}` | 200 `Work`, on the claim's thread | 404 claim or run, 409 not started, 422 |
 | `record_model_call` | POST `/work/{work_id}/model-calls` | `{"input_tokens" ≥0, "output_tokens" ≥0, "cost" ≥0 \| null, "seconds" ≥0}` | 200 `ModelCall` | 404, 422 |
 | `finish_work` | POST `/work/{work_id}/finish` | `{"seconds" ≥0}` | 200 `Work` | 404, 422 |
+| `start_dispatch` | POST `/dispatches/start` | `{"agents": int 1 to 25}` | 202 with the same body. The backend writes nothing, and asks the agent's service, which creates the dispatch | 422, 409 a run is going, with the service's reason, 503 the service isn't running or doesn't answer |
 | `create_dispatch` | POST `/dispatches` | `{"agents": int 1 to 25, "model": str ≥1 char, "reasoning_effort": str ≥1 char}` | 200 `Run`, `running`. Any earlier run still running becomes `stopped` (FR-LC-12) | 422 |
+| `stop_runs` | POST `/runs/stop` | none | 200 `Run[]`, the ones that were still running, now `stopped` | none |
 | `get_latest_dispatch` | GET `/dispatches/latest` | none | 200 `Dispatch`, the newest | 404 no dispatch yet |
 | `record_run_claims` | POST `/runs/{run_id}/claims` | `{"claim_ids": str[]}` | 200 `Run`, with its claims kept in order | 404 run or claim, 409 not running, 422 |
 | `finish_run` | POST `/runs/{run_id}/finish` | none | 200 `Run`, `finished` | 404, 409 not running, 422 |
@@ -50,10 +52,12 @@ Request validation (422 for a malformed body, such as a zero or negative amount)
 | Code | Meaning in this API |
 | --- | --- |
 | 200 | Done |
+| 202 | The agent's service was asked, and works in the background |
 | 403 | Not allowed: a payment held for sign-off, or a handler without the right to sign off |
 | 404 | The claim, policy, customer, handler, run or section doesn't exist, or there's no run yet |
 | 409 | Not allowed in the claim's or the run's current state |
 | 422 | The request is malformed or breaks a rule about its values |
+| 503 | The agent's service can't be asked |
 | 500 | A fault in the backend. Never expected, and always a defect |
 
 ## Data shapes
@@ -93,6 +97,7 @@ These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in s
 | --- | --- | --- | --- |
 | VC-03 | Data shapes | Backend models and dashboard types have the same fields | `test_the_dashboards_types_match_the_backends_models` |
 | VC-61 | Operations | Dispatches: create, the latest with its claims in order, its cost, its time and its summary from the records, finish, and their refusals. Sections: the 12 of the wording and the 14 of the manual, one at a time | `test_create_a_dispatch`, `test_no_dispatch_yet`, `test_a_dispatch_has_from_1_to_25_agents`, `test_a_dispatch_shows_its_claims_in_order`, `test_the_summary_comes_from_the_records`, `test_each_run_has_its_own_cost_and_time`, `test_killed_work_has_its_time_up_to_its_last_call`, `test_a_run_takes_claims_only_while_it_runs`, `test_finish_run`, `test_a_run_removed_by_a_reseed_is_not_found`, `test_list_sections`, `test_read_section` |
+| VC-85 | Operations | Starting a dispatch asks the service with N and writes nothing. A 409 passes on the service's reason, and a service that's down, slow or broken gives a 503. `stop_runs` marks only what's still running | `test_starting_a_dispatch_asks_the_service_and_writes_nothing`, `test_a_second_start_is_refused_with_the_services_reason`, `test_a_start_says_when_the_service_cant_be_asked`, `test_a_service_that_breaks_is_not_an_error_in_the_backend`, `test_a_start_needs_from_1_to_25_agents`, `test_stop_runs_marks_what_is_still_running` |
 | VC-80 | Operations | Work on a claim is recorded on its thread, with its run or with none, and refused for a claim that isn't started and for ids that don't exist | `test_work_on_a_claim_is_recorded_on_its_thread`, `test_work_is_recorded_with_its_run`, `test_work_needs_a_started_claim_and_a_known_run`, `test_a_cost_or_a_time_that_makes_no_sense_is_refused` |
 | VC-04 | API-R1 | Every operation has an id, a one-line docstring and only required inputs | `test_every_operation_follows_the_api_rules` |
 | VC-77 | API-R3, API-R5, SEC-10 | A value out of range gets 422 and changes nothing, in a body or a path. December 26, 2026: these tests passed on Postgres too, for the operations of that day | `test_a_value_out_of_range_is_refused`, `test_an_id_with_a_nul_character_is_refused` |

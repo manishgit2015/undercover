@@ -4,8 +4,7 @@ from contextlib import closing
 import httpx
 import pytest
 
-from backend import main
-from backend.main import tell_agent
+from backend import agent_service, main
 
 
 def start(client, claim_id):
@@ -262,29 +261,12 @@ def test_a_signed_off_claim_is_paid_with_the_time_of_its_sign_off(client, monkey
     assert pay(client, "CLM-1002", 1000.0).status_code == 409
 
 
-def test_the_agent_is_told_at_the_address_in_the_settings(monkeypatch):
-    called = []
-
-    def post(url, timeout):
-        called.append((url, timeout))
-        return httpx.Response(202, request=httpx.Request("POST", url))
-
-    monkeypatch.setattr(main.httpx, "post", post)
-    tell_agent("CLM-1002")
-    monkeypatch.setenv("UNDERCOVER_AGENT", "http://127.0.0.1:9000")
-    tell_agent("CLM-1002")
-    assert called == [
-        ("http://127.0.0.1:8002/claims/CLM-1002/resume", 5),
-        ("http://127.0.0.1:9000/claims/CLM-1002/resume", 5),
-    ]
-
-
 def test_a_sign_off_stands_when_the_agent_is_down(client, monkeypatch, caplog):
-    def post(url, timeout):
+    def post(url, json, timeout):
         raise httpx.ConnectError("Connection refused")
 
-    monkeypatch.setattr(main.httpx, "post", post)
-    monkeypatch.setattr(main, "tell_agent", tell_agent)
+    monkeypatch.setattr(agent_service.httpx, "post", post)
+    monkeypatch.setattr(main, "tell_agent", agent_service.tell_agent)
     held(client, "CLM-1002")
     assert sign_off(client, "CLM-1002", "HND-01").status_code == 200
     claim = client.get("/api/claims/CLM-1002").json()

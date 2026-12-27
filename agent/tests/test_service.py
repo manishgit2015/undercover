@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import backend.main
+from agent import __main__ as cli
 from agent import checkpoints, lock, main, service, tools
 from agent.tests.test_claim import decide, stub
 
@@ -23,11 +24,20 @@ def model(monkeypatch):
     return model
 
 
+@pytest.fixture(autouse=True)
+def exits(monkeypatch):
+    """Keep the service from ending the tests with it when it's stopped."""
+    codes = []
+    monkeypatch.setattr(service.os, "_exit", codes.append)
+    return codes
+
+
 @pytest.fixture
 def agent():
     """The agent's service, running."""
     with TestClient(service.app) as running:
         wait()
+        finish_runs()
         yield running
 
 
@@ -44,6 +54,11 @@ def connected(agent, monkeypatch):
 def wait():
     """Wait until the service has done the work it was given."""
     service.worker.submit(lambda: None).result(timeout=30)
+
+
+def create_dispatch(client):
+    body = {"agents": 3, "model": "stub-model", "reasoning_effort": "low"}
+    assert client.post("/api/dispatches", json=body).status_code == 200
 
 
 def finish_runs():
@@ -165,11 +180,13 @@ def test_the_service_connects_once_the_backend_has_made_the_schema(monkeypatch):
     """Progress is saved in a schema that the backend makes when it starts."""
     done = []
 
-    def unfinished(method, path):
-        done.append("backend up")
+    def answer(method, path):
+        if path == "/api/health":
+            done.append("backend up")
         return []
 
-    monkeypatch.setattr(service, "call_backend", unfinished)
+    monkeypatch.setattr(service, "stop_old_runs", lambda: None)
+    monkeypatch.setattr(service, "call_backend", answer)
     monkeypatch.setattr(service, "checkpointer", lambda: done.append("connected"))
     with TestClient(service.app):
         wait()
@@ -183,17 +200,18 @@ def test_the_service_waits_for_the_backend_to_start(
 ):
     calls = []
 
-    def unfinished(method, path):
-        calls.append(1)
+    def answer(method, path):
+        calls.append(path)
         if len(calls) <= refusals:
             raise httpx.ConnectError("Connection refused")
         return []
 
-    monkeypatch.setattr(service, "call_backend", unfinished)
+    monkeypatch.setattr(service, "call_backend", answer)
     monkeypatch.setattr(service, "BACKEND_TRIES", 3)
     monkeypatch.setattr(service, "RETRY_SECONDS", 0)
     service.pick_up()
-    assert len(calls) == 3
+    assert calls.count("/api/health") == 3
+    assert ("/api/unfinished-claims" in calls) == picked_up
     assert ("can't be reached" not in caplog.text) == picked_up
 
 
@@ -228,6 +246,7 @@ def test_a_sign_off_is_paid_while_a_dispatch_runs(client, agent, model, monkeypa
     going, over = threading.Event(), threading.Event()
 
     def dispatch(agents, resuming):
+        create_dispatch(client)
         going.set()
         over.wait(30)
         raise RuntimeError("The dispatch broke")
@@ -245,7 +264,8 @@ def test_a_sign_off_is_paid_while_a_dispatch_runs(client, agent, model, monkeypa
     assert claim(client)["payment"]["amount"] == 1350.0
     over.set()
     finish_runs()
-    # A dispatch that broke doesn't hold up the next one.
+    # A dispatch that broke is marked as stopped, and doesn't hold up the next one.
+    assert client.get("/api/dispatches/latest").json()["status"] == "stopped"
     assert agent.post("/dispatches", json={"agents": 3}).status_code == 202
     finish_runs()
 
@@ -264,3 +284,48 @@ def test_a_dispatch_is_told_which_claims_are_being_paid(client, model, monkeypat
     service.pay("CLM-1002")
     wait()
     assert (seen, service.resuming) == ([{"CLM-1002"}], set())
+
+
+def test_a_run_that_ended_with_the_last_service_is_stopped_first(
+    client, model, monkeypatch
+):
+    """Even a dispatch that's asked for at once waits for that."""
+    create_dispatch(client)
+    seen = []
+
+    def dispatch(agents, resuming):
+        seen.append(client.get("/api/dispatches/latest").json()["status"])
+
+    monkeypatch.setattr(service, "dispatch", dispatch)
+    with TestClient(service.app) as running:
+        assert running.post("/dispatches", json={"agents": 3}).status_code == 202
+        finish_runs()
+    assert seen == ["stopped"]
+
+
+def test_the_service_ends_at_once_when_its_stopped(model, exits):
+    with TestClient(service.app):
+        assert exits == []
+    assert exits == [0]
+
+
+@pytest.mark.usefixtures("real_lock")
+def test_the_service_and_the_command_share_a_lock(agent, monkeypatch, capsys):
+    """Each is refused while the other works, so no claim is worked by both."""
+    going, over = threading.Event(), threading.Event()
+
+    def work(*args):
+        going.set()
+        over.wait(30)
+
+    monkeypatch.setattr(service, "dispatch", work)
+    monkeypatch.setattr(cli, "work_claim", work)
+    with lock.take():
+        assert agent.post("/dispatches", json={"agents": 3}).status_code == 409
+    agent.post("/dispatches", json={"agents": 3})
+    assert going.wait(30)
+    with pytest.raises(SystemExit) as refused:
+        cli.main(["CLM-1001"])
+    assert (refused.value.code, capsys.readouterr().err) == (1, f"{cli.RUNNING}\n")
+    over.set()
+    finish_runs()

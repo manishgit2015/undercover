@@ -5,7 +5,7 @@
 | Change | `manish-swarm`, on the branch of the same name |
 | Intent | `docs/changes/manish-swarm/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and every area file in `docs/specs/`: `claims.md`, `agent.md`, `scoring.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. Phases 1 and 2 are built |
+| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. Phases 1 to 3 are built |
 | Written | December 27, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day4.ipynb` and build the dispatcher in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -161,16 +161,16 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 
 **Builds:** `backend/agent_service.py`, which holds every call to the service; `start_dispatch`; the form on the queue page, with N from 1 to 25 and 3 to start with; the shared lock (D-06); marking old runs as stopped when the service starts; and a clean Ctrl+C during a run.
 
-- [ ] Starting a dispatch reaches the service with N, and the backend writes nothing first
-- [ ] A second start, of either kind, gets 409 with a reason the page shows. So does a start while the command is working, and the command while a run is going
-- [ ] With the service down, the start gets 503, and the page says the agent's service isn't running
-- [ ] N of 0, 26 or missing gets 422
-- [ ] When the service starts, a run still marked as running becomes stopped, before a new start is accepted
-- [ ] The run panel shows each claim with where it stands, the cost and the time, then the summary
-- [ ] End to end: starting a dispatch on the page reaches the stand-in for the service with N
-- [ ] The form works from the keyboard and passes the accessibility rules
-- [ ] On Windows, Ctrl+C during a dispatch with a slow stub model ends all three servers within 5 seconds, with no process left on port 8002
-- [ ] Specification: `api.md`, `dashboard.md`, `agent.md`, `architecture.md`, `security.md`, `operations.md`. OOS-05 comes into scope
+- [x] Starting a dispatch reaches the service with N, and the backend writes nothing first
+- [x] A second start, of either kind, gets 409 with a reason the page shows. So does a start while the command is working, and the command while a run is going
+- [x] With the service down, the start gets 503, and the page says the agent's service isn't running
+- [x] N of 0, 26 or missing gets 422
+- [x] When the service starts, a run still marked as running becomes stopped, before a new start is accepted
+- [x] The run panel shows each claim with where it stands, the cost and the time, then the summary
+- [x] End to end: starting a dispatch on the page reaches the stand-in for the service with N
+- [x] The form works from the keyboard and passes the accessibility rules
+- [x] On Windows, Ctrl+C during a dispatch with a slow stub model ends all three servers within 5 seconds, with no process left on port 8002. It took 1.3 seconds, with 3 model calls waiting
+- [x] Specification: `api.md`, `dashboard.md`, `agent.md`, `architecture.md`, `security.md`, `operations.md`. OOS-05 comes into scope
 
 ### Phase 4: evaluations
 

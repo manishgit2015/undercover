@@ -191,6 +191,16 @@ def test_a_new_run_marks_the_one_that_stopped_and_leaves_its_claim(client):
     )
 
 
+def test_stop_runs_marks_what_is_still_running(client):
+    first = create(client).json()["run_id"]
+    finish(client, first)
+    second = create(client).json()["run_id"]
+    stopped = client.post("/api/runs/stop").json()
+    assert [(r["run_id"], r["status"]) for r in stopped] == [(second, "stopped")]
+    assert (latest(client)["status"], latest(client)["seconds"]) == ("stopped", None)
+    assert client.post("/api/runs/stop").json() == []
+
+
 def test_a_seed_drops_the_old_to_do_table(client, database):
     """A database from before the dispatcher has a to-do list for each run."""
     with closing(sqlite3.connect(database)) as db, db:

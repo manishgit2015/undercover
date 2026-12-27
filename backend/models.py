@@ -356,6 +356,10 @@ class FinishWorkRequest(BaseModel):
     seconds: Seconds = Field(description="The time the work took")
 
 
+class StartDispatchRequest(BaseModel):
+    agents: Agents = Field(description="The most claim agents at once")
+
+
 class CreateDispatchRequest(BaseModel):
     agents: Agents = Field(description="The most claim agents at once")
     model: Words

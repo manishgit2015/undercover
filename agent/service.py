@@ -2,6 +2,7 @@
 signed it off: uv run -m uvicorn agent.service:app --port 8002"""
 
 import logging
+import os
 import time
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -45,32 +46,52 @@ def resume(claim_id: str) -> None:
         resuming.discard(claim_id)
 
 
+def wait_for_backend() -> bool:
+    """Wait for the backend, which starts beside the service."""
+    for _ in range(BACKEND_TRIES):
+        try:
+            call_backend("GET", "/api/health")
+        except httpx.TransportError:
+            time.sleep(RETRY_SECONDS)
+        else:
+            return True
+    logger.warning("The backend can't be reached, so nothing was picked up")
+    return False
+
+
 def pick_up() -> None:
     """Carry on with the claims signed off while the service was away. Connect to
     where progress is saved first, so the next sign-off doesn't wait for that. The
     backend makes the schema it's in, so that waits for the backend."""
-    for _ in range(BACKEND_TRIES):
-        try:
-            claims = call_backend("GET", "/api/unfinished-claims")
-            break
-        except httpx.TransportError:
-            time.sleep(RETRY_SECONDS)
-    else:
-        logger.warning("The backend can't be reached, so no claims were picked up")
+    if not wait_for_backend():
         return
     logged(checkpointer)
-    for claim in claims:
+    for claim in call_backend("GET", "/api/unfinished-claims"):
         if claim["sign_off"]:
             pay(claim["claim_id"])
 
 
-def logged(work: Callable[..., object], *args: object) -> None:
+def stop_runs() -> None:
+    """Mark a run that ended before it finished as stopped."""
+    call_backend("POST", "/api/runs/stop")
+
+
+def stop_old_runs() -> None:
+    """Mark a run that ended with the last service as stopped. The runner does this
+    before any run it's given."""
+    if wait_for_backend():
+        stop_runs()
+
+
+def logged(work: Callable[..., object], *args: object) -> bool:
     """Do work, and log what goes wrong. A claim stays as it is, and the next
     dispatch or the service's next start carries on with it."""
     try:
         work(*args)
     except Exception:
         logger.exception("%s failed", " ".join([work.__name__, *map(str, args)]))
+        return False
+    return True
 
 
 def pay(claim_id: str) -> None:
@@ -88,16 +109,21 @@ def run_alone(work: Callable[..., object], *args: object) -> None:
 
     def locked() -> None:
         with lock:
-            logged(work, *args)
+            if not logged(work, *args):
+                logged(stop_runs)
 
     runner.submit(locked)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Pick up what was signed off while the service was away."""
+    """Pick up what was signed off while the service was away. End at once when
+    it's stopped: Python would wait for every model call to return, which can take
+    minutes, and each claim carries on from its last saved step anyway."""
+    runner.submit(logged, stop_old_runs)
     worker.submit(logged, pick_up)
     yield
+    os._exit(0)
 
 
 app = FastAPI(title="UnderCover Agent", lifespan=lifespan)

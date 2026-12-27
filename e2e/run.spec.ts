@@ -13,6 +13,7 @@ async function send<T>(
   return (await response.json()) as T;
 }
 
+const agentsService = "http://127.0.0.1:8003";
 const claimsPath = "/api/claims";
 
 test("the queue page follows a dispatch to its summary", async ({
@@ -68,4 +69,28 @@ test("the queue page follows a dispatch to its summary", async ({
     panel.getByText("1 approved, 0 declined and 0 referred."),
   ).toBeVisible();
   await expect(panel.getByText("($1,500.00)")).toBeVisible();
+});
+
+test("a dispatch started on the queue page reaches the agent", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  const agents = page.getByRole("spinbutton", { name: "Claim agents at once" });
+  await expect(agents).toHaveValue("3");
+  await agents.focus();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("7");
+  await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("button", { name: "Start a dispatch" }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status")).toHaveText(/^Started at /);
+
+  const started = await request.get(`${agentsService}/started`);
+  expect(await started.json()).toContainEqual({
+    path: "/dispatches",
+    body: { agents: 7 },
+  });
 });

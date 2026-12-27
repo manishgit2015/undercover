@@ -4,13 +4,14 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 
 ## Failure handling
 
-The runbook in `STATUS.md` tells the operator what to do for F-01 to F-05 and F-13 to F-17. F-11 and F-12 were the queue agent's, and aren't used again.
+The runbook in `STATUS.md` tells the operator what to do for F-01 to F-05 and F-13 to F-18. F-11 and F-12 were the queue agent's, and aren't used again.
 
 | ID | Failure | Detection | System behavior | Recovery |
 | --- | --- | --- | --- | --- |
-| F-01 | The backend is down when the agent starts | Connection error | The command stops on its first request, before it works the claim. A dispatch the service was asked for doesn't start, and the service logs why. Nothing changes | Start the backend and run again |
+| F-01 | The backend is down when the agent starts | Connection error | The command stops on its first request, before it works the claim. The service waits for the backend for half a minute as it starts. Nothing changes | Start the backend and run again |
 | F-02 | The model provider refuses a call or runs out of credit | Exception from the model client, after two retries | The claim fails with its steps so far: back in the queue with one failure, or left for a handler on its second. The line says so, and the dispatch moves on | The same dispatch tries it once more. For a claim left for a handler, check the key and credit, then a handler deals with it |
 | F-17 | The model provider limits the rate of calls, or times out | `ModelRateLimitError` or `ModelTimeoutError`, after two quick retries. A call times out after 120 seconds | The claim waits and carries on, 4 tries in all (FR-AGT-31). If it's still busy, the line says "left in progress", no failure is counted, and the dispatch moves on | Start another dispatch, which finishes the claims left in progress. If it keeps happening, start it with fewer claim agents |
+| F-18 | A start on the dashboard is refused | The form shows the reason: "The agent is already running", or "The agent's service isn't running" | Nothing starts, and nothing is written | Wait for the run or the command to end, or start the service with `npm run dev` |
 | F-03 | A claim is stuck `in_progress`, or approved and unpaid, because a dispatch stopped partway | No new steps, and the run is still shown as running | It stays as it is until the next dispatch starts, which carries on with it from its last saved step, with no failure counted (FR-AGT-26) | Start the next dispatch, or run `uv run -m agent` on the claim. Either is refused while a run is going (FR-AGT-29) |
 | F-04 | The claim agent ends without a decision | The line says "failed once, back in the queue: The agent ended without a decision" | The claim fails, as in F-02 | As F-02. Read its steps on the claim page to see why |
 | F-05 | A claim agent loops on tool calls | It stops after 30 model calls, with "TooManyModelCalls" | The claim fails, as in F-02 | As F-04 |
@@ -49,7 +50,7 @@ The product runs on a developer's machine. Nothing is deployed (OOS-06).
 | OPS-03 | `npm run seed` resets the product on Supabase, and `uv run -m backend.seed` the SQLite file. It destroys every decision, payment and step, so it's an operator action, never automatic |
 | OPS-04 | `.env` holds `OPENROUTER_API_KEY`, and optionally `DATABASE_URL` for Supabase, `MODEL_NAME` and Langfuse's keys. It isn't in git. `npm run dev` and `npm run seed` pass it to the backend and the agent's service, which load nothing themselves. `uv run -m agent` loads it when it starts, and importing the agent's modules never does, so the tests can't reach a real service |
 | OPS-05 | `STATUS.md` must list every command and be kept current with each change |
-| OPS-06 | `STATUS.md` must have a runbook for F-01 to F-05 and F-13 to F-17: what the operator sees and what to do |
+| OPS-06 | `STATUS.md` must have a runbook for F-01 to F-05 and F-13 to F-18: what the operator sees and what to do |
 | OPS-07 | **[PROPOSED]** Before a live queue run: reseed, confirm the backend is healthy (`GET /api/health`), confirm credit with the model provider, work one claim with `uv run -m agent CLM-1001` first, and keep the service's console output |
 
 ## Verification cases
