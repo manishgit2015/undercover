@@ -60,7 +60,7 @@ The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01).
 - **R-RULE-02:** the only path from held to paid starts with `sign_off_claim`, by a handler allowed to approve over the limit. The sign-off records who and when, and the agent pays after it. Telling the agent's service about a claim that isn't signed off does nothing (SEC-02, FR-PAY-05, FR-AGT-28).
 - **R-RULE-03:** the limit comes from `company.json` and never from code (FR-DATA-04).
 - **R-RULE-04:** one decision and one payment per claim, the payment equal to the payout to the cent, and only the moves in `docs/specs/claims.md`'s claim states (FR-LC-02, FR-LC-04, FR-PAY-04, FR-PAY-06).
-- **R-RULE-05:** each state change is a single conditional update, and a lost race gets 409, or the claim as it stands when it asked for the same decision or payment, never a 500 or a double change.
+- **R-RULE-05:** each state change is a single conditional update, and a lost race gets 409, or the claim as it stands when it asked for the same decision or payment, never a 500 or a double change. An operation that inserts rows is tested with the same request sent twice, and with two at once.
 - **R-RULE-06:** no real payment and no message to a customer (OOS-03, OOS-04).
 
 ### 3.3 API and contracts (R-API)
@@ -81,10 +81,10 @@ The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01).
 
 ### 3.5 Security and privacy (R-SEC)
 
-- **R-SEC-01:** in the product, only `backend/evaluations.py` reads `data/evals/`, as the store is seeded, and queries the labels. Only `list_evaluations` and `get_evaluation` return anything from the labels. Nothing from them reaches another operation, a step, a prompt or the agent's code (SEC-03, VC-53, VC-89). `scoring/` reads `data/evals/` outside the product.
+- **R-SEC-01:** in the product, only `backend/evaluations.py` reads `data/evals/`, as the store is seeded, and queries the labels. Only `list_evaluations` and `get_evaluation` return the handlers' decisions or anything worked out from them. Nothing from them reaches another operation, a step, a prompt or the agent's code (SEC-03, VC-53, VC-89). `scoring/` reads `data/evals/` outside the product.
 - **R-SEC-02:** no secret, key, token, `.env` file or private key is committed, logged, recorded as a step or returned by the API (SEC-09).
 - **R-SEC-03:** a claim's story and documents are treated as untrusted. The payment controls hold whatever they say (SEC-06).
-- **R-SEC-04:** every request field is validated, and a malformed request changes nothing (SEC-10).
+- **R-SEC-04:** every request field is validated, and a malformed request changes nothing (SEC-10). A value the model writes is untrusted too. A tool that puts one in a path, a query or a command is tested with values that try to lead elsewhere.
 - **R-SEC-05:** the servers listen on localhost only (SEC-11). Nothing new listens on another address or opens a port.
 - **R-SEC-06:** no personal detail beyond the customer's name leaves the backend (SEC-07, section 8.4).
 - **R-SEC-07:** no new dependency, external service or outbound network call without a recorded decision. Each new dependency is pinned in the lockfile.
@@ -103,7 +103,7 @@ The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01).
 
 - **R-CODE-01:** the code follows `docs/CODE_STANDARDS.md`: simple, commented only when needed, not overly defensive, strict TypeScript with no `any`, and always `uv run`.
 - **R-CODE-02:** it follows the stack in `docs/TECH_STACK.md`. A new framework, ORM or service is a scope change (R-SCOPE-04).
-- **R-CODE-03:** it works on Windows and macOS. Package scripts are `uv run` commands or `.mjs` files (NFR-PORT-01).
+- **R-CODE-03:** it works on Windows and macOS. Package scripts are `uv run` commands or `.mjs` files (NFR-PORT-01). Every process that prints a claim's or an error's words prints them in UTF-8.
 - **R-CODE-04:** no dead code, debugging output or commented-out code is left behind.
 
 ### 3.8 Dashboard (R-UI)

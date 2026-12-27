@@ -138,7 +138,7 @@ Not drawn because the pilot has none: an identity provider, an API gateway, a ca
 
 1. A handler chooses a set, all of it or its tiny five, and N on the scoreboard. The service starts the evaluation the same way.
 2. The backend copies the set's claims under ids of their own, and the dispatcher works the copies. The queue isn't touched, and a held copy can't be signed off. Each copy's saved progress is deleted when it ends.
-3. The backend works out the measures from its records and the labels when the scoreboard asks. Only `list_evaluations` and `get_evaluation` return anything from the labels.
+3. The backend works out the measures from its records and the labels when the scoreboard asks. Only `list_evaluations` and `get_evaluation` return the handlers' decisions or anything worked out from them.
 
 **Working a claim** (W-01, W-02)
 

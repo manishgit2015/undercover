@@ -45,6 +45,7 @@ Two rules for everything you write in `docs/`:
 | `manish-mvp` | `docs/changes/manish-mvp/` | The pilot: the backend, the dashboard and the first agent, taken to the specification |
 | `manish-harness` | `docs/changes/manish-harness/` | The agent's harness: its tools, middleware and instructions |
 | `manish-durable` | `docs/changes/manish-durable/` | Durable state: Supabase and the claim agent as a LangGraph graph |
+| `manish-swarm` | `docs/changes/manish-swarm/` | A dispatcher with a swarm of claim agents, their cost and time, and evaluations on a scoreboard |
 
 ### Your role in the build
 
@@ -62,7 +63,7 @@ The briefs in `labs/` were written for an older layout, so they name files that 
 - Where a brief mentions `docs/SPEC.md`'s Rules, working the queue or what the team needs to see, it means the problem and business needs in `docs/SPEC.md` and the requirements in its area files.
 - Where a brief asks you to update `docs/SPEC.md`, update the requirements and verification cases in the area files it affects, and the traceability matrix in `docs/SPEC.md`, so they describe the product with the change built. Where a brief says to leave the Rules alone, leave the business needs in `docs/SPEC.md` and the business rules in the area files alone.
 
-The agent runs from the command line, as the lectures show: `uv run -m agent` works every waiting claim in queue order, and `uv run -m agent CLM-1001` works one claim. Both go in `docs/STATUS.md` with the other commands.
+A dispatch, started on the queue page, works every waiting claim, and `uv run -m agent CLM-1001` works one claim. Both go in `docs/STATUS.md` with the other commands.
 
 | Day | Brief in `labs/` | Copied to | What the build adds |
 |---|---|---|---|

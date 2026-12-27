@@ -219,7 +219,7 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 - [x] The evaluation set at N=25 and the held-out set's five `tiny` claims at N=5 appear on the scoreboard with every measure, and the queue's counts don't change. The first at N=25 was spoiled by a stall in the backend. The engineer approved another once that was fixed, and an evaluation of all 25 held-out claims, and both did
 - [x] Langfuse's API finds the N=25 dispatch's claims by its tag
 - [x] `docs/SPEC.md`, the area files, `TECH_STACK.md`, `PROCESS.md`, `STATUS.md` with its runbook, and the architecture document with its diagram describe the product as it is. No document names a claim the agent got wrong, or a handler's decision
-- [x] The review agent reviews the branch, and `docs/IMPROVE.md` is followed before the last review. The last review, of `fa74ab5` on December 27, 2026, found no fault left in the code. Its verdict is still Blocked, on three decisions that wait for people: the missed scores, the record of the live runs, and the changes to the specification made after the first review
+- [x] The review agent reviews the branch, and `docs/IMPROVE.md` is followed before the last review. The last review, of `fa74ab5` on December 27, 2026, found no fault left in the code. Its verdict was Blocked, on three decisions that waited for people. The engineer has since approved the record of the live runs and the changes to the specification made after the first review. The missed scores still wait for the head of claims operations
 
 ## 6. Risks
 
@@ -233,9 +233,9 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 | OpenRouter reports a rate limit in a form LangChain doesn't recognize | The claim counts as failed and is tried once more, so it isn't lost. I watch for it in the live runs |
 | The held-out set is only partly measured | The brief's runs cover five of its claims, so our target on all 25 stays unmeasured, and `quality.md` keeps saying so |
 
-## 7. Improvements to the harness, proposed
+## 7. Improvements to the harness
 
-From `docs/IMPROVE.md`, after the first review. None is made yet: `docs/REVIEW.md` is a protected path, and the approval in section 4 covers only D-03's rules, and `AGENTS.md` isn't in it.
+From `docs/IMPROVE.md`, after the first review. The engineer approved these words on December 27, 2026, and all are made.
 
 | Where | Proposed words | Why |
 | --- | --- | --- |

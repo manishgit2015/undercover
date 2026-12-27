@@ -1,18 +1,15 @@
 # Status
 
-The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is built** from `docs/changes/manish-swarm/plan.md`, all six phases. Its first review, on December 27, 2026, found it blocked. The faults it found in the code are fixed, the most serious a way for the agent to read the handlers' decisions, which the live runs never used (`live-run.md`). Its last review found no fault left in the code, and is still blocked by decisions that wait for people. It added:
+The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is built** from `docs/changes/manish-swarm/plan.md`, all six phases. Its first review, on December 27, 2026, found it blocked. The faults it found in the code are fixed, the most serious a way for the agent to read the handlers' decisions, which the live runs never used (`live-run.md`). Its last review found no fault left in the code, and is still blocked until the missed scores are accepted. It added:
 
 - GPT-6 Luna as the default model, and the cost and time of the agent's work recorded for every claim
 - a dispatcher with no model, which works the queue with up to 25 claim agents at once, in place of the queue agent and its to-do list
 - a form on the queue page that starts a dispatch
 - evaluations on copies of our labelled claims, scored by the backend and compared on a Scoreboard page
 
-**These stand between it and a release.** The live runs of December 27, 2026 are below:
+**One thing stands between it and a release.** The live runs of December 27, 2026 are below:
 
 - **It misses its quality targets:** every one on the queue, and one of three on the held-out claims. `docs/REVIEW.md` blocks a release until the head of claims operations accepts the shortfall in writing, or the scores meet the targets (RB-14).
-- **The changes to the specification made after the first review** need the engineer's approval.
-- **The record of the live runs** needs the engineer's acceptance, because a reviewer can't rerun them (RB-11).
-- **`AGENTS.md` is out of date:** it says that `uv run -m agent` works every waiting claim, which a dispatch does now. Changing it needs the engineer's approval.
 
 Reseed once after updating, because the tables have changed.
 
