@@ -75,7 +75,8 @@ function EvaluationTable({
       <p className="muted small table-note">
         Decision accuracy is the share of claims where the agent's decision
         matches the handler's. For accuracy, the payout must be within $1 too.
-        Straight through is the share the agent didn't refer.
+        Straight through is the share the agent didn't refer. Cost and time per
+        claim leave out claims with none recorded.
       </p>
     </>
   );

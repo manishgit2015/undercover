@@ -16,8 +16,11 @@ from scoring.score import (
 )
 
 
-def main() -> int:
+def main(args: list[str]) -> int:
     """Score the queue. Returns 1 when a target is missed."""
+    if args:
+        print("Usage: uv run -m scoring", file=sys.stderr)
+        return 2
     labels = load_labels()
     sections = wording_sections(
         (DATA / "policy_wording.md").read_text(encoding="utf-8")
@@ -29,4 +32,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

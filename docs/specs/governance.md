@@ -37,7 +37,9 @@ The head of claims operations approves scope, business rules and accuracy target
 | Change `manish-durable`: accepting `live-run.md` as the record of the full live run and its score, which the review agent can't rerun. The score wasn't run again | Forward deployed engineer | Approved | December 26, 2026 |
 | Change `manish-swarm`: its plan, decisions D-01 to D-14, its changes to the specification, `REVIEW.md`, `pyproject.toml` and `uv.lock`, removing `backend/instructions/queue.md`, one reseed of Supabase, and the live runs in its phase 6 | Forward deployed engineer | Approved, with the plan | December 27, 2026 |
 | The scores of change `manish-swarm`, below every target in NFR-QUAL-01 with GPT-6 Luna as the default model | Head of claims operations | Pending. `REVIEW.md` blocks the release until they're accepted in writing, or met (RB-14) | |
+| Change `manish-swarm`: accepting `live-run.md` as the record of its live runs and their score, which the review agent can't rerun (RB-11) | Forward deployed engineer | Pending | |
 | Change `manish-swarm`: a second evaluation of the evaluation set with 25 claim agents, because the fault it found spoiled the first | Forward deployed engineer | Pending | |
+| Change `manish-swarm`: an evaluation of all 25 held-out claims, or going without one (FR-EVAL-05). The plan covers only the tiny five | Forward deployed engineer | Pending | |
 | Change `manish-swarm`: bringing `AGENTS.md` up to date, which still says that `uv run -m agent` works every waiting claim, and doesn't list this change | Forward deployed engineer | Pending | |
 | ADR-06 | Forward deployed engineer, with the business owner | Pending | |
 | Data sent to the model provider (Q-13) | Forward deployed engineer | Pending | |

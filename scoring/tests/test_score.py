@@ -186,8 +186,13 @@ def test_the_command_scores_and_exits(served, monkeypatch, capsys):
     client = served
     labels = {"CLM-1001": label("refer", 0)}
     monkeypatch.setattr(cli, "load_labels", lambda: labels)
-    assert cli.main() == 1
+    assert cli.main([]) == 1
     client.post("/api/claims/CLM-1001/start", json={"thread_id": "t"})
     client.post("/api/claims/CLM-1001/decision", json=recorded("refer", 0))
-    assert cli.main() == 0
+    assert cli.main([]) == 0
     assert capsys.readouterr().out.rstrip().endswith("Targets met")
+
+
+def test_the_command_refuses_what_it_doesnt_know(capsys):
+    assert cli.main(["--held-out"]) == 2
+    assert "Usage: uv run -m scoring" in capsys.readouterr().err

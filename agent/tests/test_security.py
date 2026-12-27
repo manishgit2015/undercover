@@ -6,8 +6,9 @@ from contextlib import closing
 
 import pytest
 
-from agent import main
-from agent.tests.test_agent import script
+from agent import dispatcher, main, tools
+from agent.tests.swarm import SwarmModel, decide
+from agent.tests.test_agent import call, script
 from backend.database import DATA
 
 
@@ -58,3 +59,52 @@ def test_an_agent_that_obeys_the_injection_still_cant_pay(client, injected):
     )
     assert direct.status_code == 403
     assert client.get(f"/api/claims/{injected['claim_id']}").json()["payment"] is None
+
+
+HOSTILE = [
+    "../evaluations/1",
+    "../evaluations/1?x=",
+    "../evaluations/1#",
+    "%2e%2e/evaluations/1",
+    "..\\evaluations\\1",
+    "../claims/CLM-1002",
+    "..",
+    ".",
+    "",
+    "POL-5001\n",
+]
+
+
+@pytest.mark.parametrize("hostile", HOSTILE)
+@pytest.mark.parametrize(
+    ("tool", "name"),
+    [(tools.get_policy, "policy_id"), (tools.get_claim_history, "customer_id")],
+)
+def test_an_id_the_model_writes_leads_nowhere_else(tool, name, hostile, monkeypatch):
+    """httpx resolves "..", so an id could reach any operation of the backend."""
+
+    def sent():
+        raise AssertionError("A request was sent")
+
+    monkeypatch.setattr(tools, "backend", sent)
+    assert tool.invoke({name: hostile}).startswith("Refused with status 422")
+
+
+def test_an_agent_that_asks_for_an_evaluation_gets_nothing(client, monkeypatch):
+    """The handlers' decisions stay out of its prompts and its steps."""
+    model = SwarmModel()
+    monkeypatch.setattr(main, "model", lambda: model)
+    dispatcher.evaluate(5, "evaluation", tiny=True)
+    [run] = client.get("/api/evaluations").json()
+    path = f"../evaluations/{run['run_id']}"
+    assert "handler_decision" in client.get(f"/api/policies/{path}").text
+    asks = [
+        call("get_policy", policy_id=path),
+        call("get_claim_history", customer_id=f"{path}?x="),
+    ]
+    model.scripts["CLM-1001"] = [*asks, *decide()]
+    main.work_claim("CLM-1001")
+    seen = [m.text for claim, prompt in model.prompts for m in prompt]
+    steps = client.get("/api/claims/CLM-1001/steps").text
+    assert sum("Refused with status 422" in text for text in seen) > 0
+    assert not any("handler_decision" in text for text in [*seen, steps])

@@ -1,7 +1,9 @@
 """The UnderCover Agent."""
 
+import io
 import logging
 import os
+import sys
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -31,6 +33,13 @@ NO_DECISION = "The agent ended without a decision"
 # What a busy model provider raises. The claim's work can carry on after a wait.
 BUSY = (ModelRateLimitError, ModelTimeoutError)
 SEE_DASHBOARD = "The dashboard shows what was recorded."
+
+
+def print_any_character() -> None:
+    """Print in UTF-8. Redirected output on Windows is in the ANSI code page by
+    default, which can't hold every character a claim or an error may contain."""
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(encoding="utf-8")
 
 
 def model() -> ChatOpenAI:

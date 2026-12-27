@@ -231,3 +231,32 @@ def test_a_run_removed_by_a_reseed_is_not_found(client):
     assert give(client, run_id, "CLM-1001").status_code == 404
     assert finish(client, run_id).status_code == 404
     assert pick_up(client, run_id=run_id).status_code in {404, 409}
+
+
+def test_a_runs_claims_are_recorded_once(client):
+    """The same list again changes nothing, as when a reply was lost."""
+    run_id = create(client).json()["run_id"]
+    assert give(client, run_id, "CLM-1002", "CLM-1002").status_code == 422
+    assert give(client, run_id, "CLM-1002", "CLM-1001").status_code == 200
+    assert give(client, run_id, "CLM-1002", "CLM-1001").status_code == 200
+    for other in (["CLM-1001", "CLM-1002"], ["CLM-1003"], []):
+        response = give(client, run_id, *other)
+        assert response.status_code == 409
+        assert response.json()["detail"] == f"Run {run_id} already has its claims"
+    listed = [claim["claim_id"] for claim in latest(client)["claims"]]
+    assert listed == ["CLM-1002", "CLM-1001"]
+
+
+def test_a_runs_claims_recorded_twice_at_once(client, monkeypatch):
+    """Another request records the run's claims after this one found none."""
+    run_id = create(client).json()["run_id"]
+    original = runs.insert
+
+    def insert(table):
+        monkeypatch.setattr(runs, "insert", original)
+        assert give(client, run_id, "CLM-1001").status_code == 200
+        return original(table)
+
+    monkeypatch.setattr(runs, "insert", insert)
+    assert give(client, run_id, "CLM-1001").status_code == 409
+    assert [c["claim_id"] for c in latest(client)["claims"]] == ["CLM-1001"]

@@ -1,5 +1,6 @@
 """The agent's tools, each named after the backend operation it calls."""
 
+import re
 from typing import Any, Literal
 
 import httpx
@@ -9,6 +10,10 @@ from pydantic import BaseModel, Field
 # Not localhost: Windows tries IPv6 first and waits 2 seconds on every connection.
 BACKEND_URL = "http://127.0.0.1:8000"
 REFUSED = "Refused with status "
+# The model writes the ids in some paths. An id with dots in it, such as
+# "../evaluations/1", would lead to another operation: that one gives the handlers'
+# decisions. So a path is only letters, digits, "-" and "_", between slashes.
+PLAIN_PATH = re.compile(r"(/[A-Za-z0-9_-]+)+")
 DOCUMENT_NAMES = {"wording": "Wording", "manual": "Manual"}
 
 
@@ -20,7 +25,9 @@ def backend() -> httpx.Client:
 def request(
     method: str, path: str, body: dict[str, Any] | None = None
 ) -> httpx.Response:
-    """Send one request to the backend."""
+    """Send one request to the backend, unless its path could lead elsewhere."""
+    if not PLAIN_PATH.fullmatch(path):
+        return httpx.Response(422, json={"detail": "That isn't a valid id"})
     with backend() as client:
         return client.request(method, path, json=body)
 

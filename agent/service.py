@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from agent.checkpoints import checkpointer
 from agent.dispatcher import dispatch, evaluate
 from agent.lock import AlreadyRunningError, take
-from agent.main import get_claim, work_claim
+from agent.main import get_claim, print_any_character, work_claim
 from agent.tools import call_backend
 
 logger = logging.getLogger(__name__)
@@ -126,6 +126,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Pick up what was signed off while the service was away. End at once when
     it's stopped: Python would wait for every model call to return, which can take
     minutes, and each claim carries on from its last saved step anyway."""
+    print_any_character()
     runner.submit(logged, stop_old_runs)
     worker.submit(logged, pick_up)
     yield

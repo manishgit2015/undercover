@@ -4,7 +4,9 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import httpx
 import pytest
+from langchain_core.exceptions import ModelRateLimitError
 from langchain_core.messages import AIMessage
 from sqlalchemy import select
 
@@ -165,3 +167,44 @@ def test_a_killed_claim_keeps_its_cost_and_time_up_to_its_last_call(
         (0.001, 10.0),
         (0.001, 20.0),
     ]
+
+
+def test_a_reply_with_no_usage_is_worked_as_usual(client):
+    """OpenRouter's client gives None when a provider reports no usage."""
+    replies = decide("refer", 0)
+    for reply in replies:
+        reply.response_metadata = {"token_usage": None}
+    assert main.work_claim("CLM-1001", stub(*replies)) == "CLM-1001  refer  $0.00"
+    assert costs() == [None, None]
+
+
+@pytest.fixture
+def no_finish(monkeypatch):
+    """The backend is too slow to answer when the time of the work is recorded."""
+    original = tools.request
+
+    def request(method, path, body=None):
+        if path.startswith("/api/work/") and path.endswith("/finish"):
+            raise httpx.ReadTimeout("timed out")
+        return original(method, path, body)
+
+    monkeypatch.setattr(tools, "request", request)
+
+
+def test_a_time_that_cant_be_recorded_doesnt_fail_the_claim(client, no_finish):
+    line = main.work_claim("CLM-1001", stub(*decide("refer", 0)))
+    assert line == "CLM-1001  refer  $0.00"
+
+
+def test_a_time_that_cant_be_recorded_doesnt_hide_a_rate_limit(
+    client, clock, no_finish, monkeypatch
+):
+    def busy(*args, **kwargs):
+        raise ModelRateLimitError("429: Too many requests")
+
+    model = stub()
+    monkeypatch.setattr(type(model), "_generate", busy)
+    line = main.work_claim("CLM-1001", model)
+    assert line.startswith("CLM-1001  left in progress: ModelRateLimitError")
+    left = client.get("/api/claims/CLM-1001").json()
+    assert (left["status"], left["failures"]) == ("in_progress", 0)

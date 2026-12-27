@@ -5,9 +5,11 @@ approval is paid, after a handler's sign-off when the backend asks for one.
 """
 
 import json
+import logging
 import time
 from typing import Annotated, Any, TypedDict
 
+import httpx
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import (
     AIMessage,
@@ -23,7 +25,15 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.prebuilt import ToolNode
 from langgraph.types import interrupt
 
-from agent.tools import call_backend, read_heading, refused, tools_for
+from agent.tools import (
+    BackendError,
+    call_backend,
+    read_heading,
+    refused,
+    tools_for,
+)
+
+logger = logging.getLogger(__name__)
 
 # A claim whose agent calls the model more often than this fails (FR-AGT-12).
 MODEL_CALL_LIMIT = 30
@@ -72,14 +82,18 @@ class Work:
         body = {
             "input_tokens": tokens["input_tokens"],
             "output_tokens": tokens["output_tokens"],
-            "cost": reply.response_metadata.get("token_usage", {}).get("cost"),
+            "cost": (reply.response_metadata.get("token_usage") or {}).get("cost"),
             "seconds": self.seconds(),
         }
         call_backend("POST", f"{self.path}/model-calls", body)
 
     def finish(self) -> None:
-        """Record how long the work took."""
-        call_backend("POST", f"{self.path}/finish", {"seconds": self.seconds()})
+        """Record how long the work took. If that fails, only the time since the last
+        model call is lost, so it must not fail the claim, or hide a rate limit."""
+        try:
+            call_backend("POST", f"{self.path}/finish", {"seconds": self.seconds()})
+        except (BackendError, httpx.HTTPError):
+            logger.exception("The time wasn't recorded for %s", self.path)
 
 
 def first_state(claim_id: str) -> ClaimState:

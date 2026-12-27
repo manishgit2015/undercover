@@ -1,16 +1,18 @@
 # Status
 
-The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is built** from `docs/changes/manish-swarm/plan.md`, all six phases, and waits for its review. It added:
+The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is built** from `docs/changes/manish-swarm/plan.md`, all six phases. Its first review, on December 27, 2026, found it blocked. The faults it found in the code are fixed, the most serious a way for the agent to read the handlers' decisions, which the live runs never used (`live-run.md`). It added:
 
 - GPT-6 Luna as the default model, and the cost and time of the agent's work recorded for every claim
 - a dispatcher with no model, which works the queue with up to 25 claim agents at once, in place of the queue agent and its to-do list
 - a form on the queue page that starts a dispatch
 - evaluations on copies of our labelled claims, scored by the backend and compared on a Scoreboard page
 
-**Three things stand between it and a release,** all from the live runs of December 27, 2026 below:
+**These stand between it and a release.** The live runs of December 27, 2026 are below:
 
 - **It misses every quality target.** `docs/REVIEW.md` blocks a release until the head of claims operations accepts the shortfall in writing, or the scores meet the targets (RB-14).
 - **The evaluation of all 25 claims was spoiled** by a fault in the backend, which is fixed. Running it again needs the engineer's approval.
+- **The held-out claims:** only the tiny five have been evaluated. Whether to run all 25 is for the engineer.
+- **The record of the live runs** needs the engineer's acceptance, because a reviewer can't rerun them (RB-11).
 - **`AGENTS.md` is out of date:** it says that `uv run -m agent` works every waiting claim, which a dispatch does now. Changing it needs the engineer's approval.
 
 Reseed once after updating, because the tables have changed.
@@ -32,7 +34,7 @@ The change before it, `manish-durable`, is built from `docs/changes/manish-durab
 
 - `uv run -m agent CLM-1001` works one claim and prints its line, such as `CLM-1001  approve  $420.00  paid`. Ctrl+C stops it at once, and the same command, or the next dispatch, carries on. Only one of these runs at a time: the command says the agent is already running and exits with code 1 while a dispatch or another command runs, and the queue page says so when a start is refused.
 - In both, a claim that fails goes back in the queue with its failure counted, or is left for a handler on its second failure. One that hits a rate limit or a timeout carries on as the same attempt. Both use the real model, `openai/gpt-6-luna` by default, through OpenRouter.
-- `uv run -m scoring` scores the decisions in the running backend against the handlers' decisions in `data/evals/decisions.json`. It prints one line per claim, totals by difficulty, and the headline over every claim, manual ones included, against the targets in `docs/specs/quality.md` (NFR-QUAL-01). A claim left for a handler counts as undecided. It exits 1 when a target is missed.
+- `uv run -m scoring` scores the decisions in the running backend against the handlers' decisions in `data/evals/decisions.json`. It prints one line per claim, totals by difficulty, and the headline over every claim, manual ones included, against the targets in `docs/specs/quality.md` (NFR-QUAL-01). A claim left for a handler counts as undecided. It exits 1 when a target is missed, and takes no arguments.
 - An evaluation works copies of our labelled claims with the real model and scores them, and leaves the queue alone. To start one, open Scoreboard, choose the evaluation set (the queue's 25 claims) or the held-out set (25 more), all of it or the tiny five, and N, and press "Start an evaluation". The page lists every evaluation with its scores until the next reseed, and each opens to its claims.
 
 - `uv run -m scoring.latency` times 1,000 reads across the read operations against the running backend, and prints the p50 and p95.
@@ -71,7 +73,7 @@ Every change is reviewed against `docs/REVIEW.md`, the quality and governance co
 
 On December 25, 2026, the section 9 checks passed on this branch, with `.env` moved away: `npm run check`, the answer-key, secrets and threshold checks, `uv lock --check`, `npm ls --all` and `npm audit --audit-level=high`. The audit first failed on a new high-severity advisory for `parse5` (GHSA-wp8c-jm64-5g84), which only the dashboard's tests use. The engineer approved `npm audit fix` that day, which changed `package-lock.json` only: `parse5` to 8.1.1, `entities` to 9.0.0 and `semver` to 6.3.2. All the checks then passed again. The audit still reports 3 moderate advisories in `vitest` 5.0.2 and its packages, which `npm audit fix` leaves. `vitest` 5.1.2 is out, and is outside the affected versions.
 
-On December 27, 2026, `npm run check` passed with `.env` moved away before the live runs, and its checks passed again after the fixes they led to, on change `manish-swarm`: 388 Python tests with 99.12% coverage, 50 dashboard tests with every statement covered, and 12 end-to-end tests.
+On December 27, 2026, `npm run check` passed with `.env` moved away before the live runs, and its checks passed again after the fixes they led to, on change `manish-swarm`: 416 Python tests with 99.20% coverage, 50 dashboard tests with every statement covered, and 12 end-to-end tests.
 
 On December 26, 2026, after the review's fixes, `npm run check` passed again: 302 Python tests with 98.80% coverage, 36 dashboard tests with every statement covered, and 9 end-to-end tests.
 
@@ -141,8 +143,8 @@ So the extra time is spent waiting for the backend, which has 4 connections, and
 
 - **Tokens and cost (NFR-COST-01):** 488,144 tokens and $0.027 for the queue's 25 claims.
 - **A sign-off** was paid after 3.8 seconds.
-- **Connections:** at most 11 of Supabase's 15 during the dispatch with 25, against our limit of 12, and no claim in it failed for want of one. They were counted with a query every 5 seconds, because the Supabase MCP server wasn't signed in. They weren't counted during the evaluation of 25.
-- **Langfuse:** its API finds the dispatch's 12 claims by the tag `dispatch-2`.
+- **Connections:** at most 9 of Supabase's 15 during the dispatch with 25, and 11 just after it with the checks connected, against our limit of 12. No claim in it failed for want of one. They were counted with a query every 5 seconds, because the Supabase MCP server wasn't signed in. They weren't counted during the evaluation of 25.
+- **Langfuse:** its API finds the dispatch's 12 claims by the tag `dispatch-2`. Run numbers start again after a reseed, so look at the time as well.
 - **Browser checks** used the browser in the coding agent's app, since the Playwright MCP server didn't start.
 
 Earlier runs are in their changes' folders: `docs/changes/manish-durable/live-run.md` for December 25, 2026.

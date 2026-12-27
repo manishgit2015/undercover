@@ -1,6 +1,5 @@
 """Work one claim with the UnderCover Agent: uv run -m agent CLM-1001"""
 
-import io
 import os
 import sys
 from collections.abc import Callable
@@ -9,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from dotenv import load_dotenv
 
 from agent.lock import AlreadyRunningError, take
-from agent.main import work_claim
+from agent.main import print_any_character, work_claim
 
 USAGE = "Usage: uv run -m agent CLM-1001"
 STOPPED = "Stopped. The next dispatch carries on with the claim."
@@ -37,10 +36,7 @@ def stoppable(work: Callable[[], object]) -> None:
 
 def main(args: list[str]) -> None:
     """Work the claim named on the command line."""
-    # Redirected output on Windows is in the ANSI code page by default, which
-    # can't hold every character a claim may contain.
-    if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(encoding="utf-8")
+    print_any_character()
     match args:
         case [claim_id] if not claim_id.startswith("-"):
             stoppable(lambda: print(work_claim(claim_id)))

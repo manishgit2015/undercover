@@ -16,7 +16,7 @@ UnderCover hasn't set service levels. Thresholds marked **[PROPOSED]** are sized
 | NFR-COST-01 | Model spend | **[PROPOSED]** Record the tokens per claim. About $10 is budgeted for the whole course, and `MODEL_NAME=openrouter/free` must still work | From our own records (OBS-04). December 27, 2026: 488,144 tokens and $0.027 for the queue's 25 claims, about 19,500 tokens and $0.001 each |
 | NFR-CONC-01 | Concurrency | One run at a time against one backend process, with up to 25 claim agents at once in it. Each state change is atomic (FR-LC-09), but a second run would carry on with a claim the first is still working, so it's refused (FR-AGT-29). **[ASSUMPTION]**: runs on two machines at once are out of scope | VC-78, VC-82, VC-84, VC-94 |
 | NFR-PORT-01 | Portability | Everything works on Windows and macOS. Package scripts are `uv run` commands or `.mjs` files | `npm run check` |
-| NFR-MAINT-01 | Maintainability | 80% test coverage minimum in Python and TypeScript, and ruff, pyright, ESLint, Prettier and tsc all clean | `npm run check`. December 27, 2026: Python 99.12%, TypeScript 100% of statements |
+| NFR-MAINT-01 | Maintainability | 80% test coverage minimum in Python and TypeScript, and ruff, pyright, ESLint, Prettier and tsc all clean | `npm run check`. December 27, 2026: Python 99.20%, TypeScript 100% of statements |
 | NFR-A11Y-01 | Accessibility | The dashboard passes the ESLint accessibility rules, and sign-off works from the keyboard alone | ESLint and VC-45 |
 | NFR-AVAIL-01 | Availability | No service level. It runs on demand on one machine | Not measured |
 
@@ -53,6 +53,6 @@ The product is acceptable when all of these hold. Each change must keep them hol
 | 4 | A dispatch over a freshly seeded queue finishes with every claim decided, waiting for sign-off or left for a handler, and none stuck in progress | Met on December 27, 2026, on Supabase, by a dispatch that was killed partway and the one after it |
 | 5 | Scoring reports accuracy on the queue and on the held-out claims, and the results meet NFR-QUAL-01, or the shortfall is accepted in writing by the business owner | **Not met.** On December 27, 2026 the queue missed every target: decision 88%, payout 84%, and one declined claim approved. The head of claims operations hasn't accepted the shortfall. Only 5 of the 25 held-out claims have been evaluated |
 | 6 | Every payout over the limit in the live run waited for sign-off, and none was paid without one | Met on December 27, 2026 |
-| 7 | Nothing from `data/evals/` reaches the agent, a step or a claim's operations (VC-53, VC-89) | Met |
+| 7 | Nothing from `data/evals/` reaches the agent, a step or a claim's operations (VC-53, VC-89, VC-95) | Met. The review of December 27, 2026 found a way to it, through an id written by the model. It's closed, and none of the live runs' 1,974 steps had used it |
 | 8 | `STATUS.md` describes what's built, how to run it, the runbook, and the last live run's results with its scores | Met |
 | 9 | Every **[GAP]** in this specification is closed or listed in `STATUS.md` as a known limit with its disposition | Met. The open gaps: EC-07 and OBS-06 |

@@ -139,9 +139,9 @@ Out of scope:
 | BN-11 | FR-UI-05, FR-AGT-03, SEC-08 | VC-43, VC-55 |
 | BN-12 | FR-PAY-01 to FR-PAY-06, SEC-01, SEC-02 | VC-14 to VC-18, VC-50, VC-51 |
 | BN-13 | FR-AGT-10 | VC-30, VC-31, VC-33 |
-| BN-14 | SEC-03, SEC-04, FR-EVAL-02 | VC-53, VC-54, VC-89 |
+| BN-14 | SEC-03, SEC-04, FR-EVAL-02 | VC-53, VC-54, VC-89, VC-95 |
 | BN-16 | FR-DATA-01, FR-DATA-02, FR-EVAL-09 | VC-01, VC-02, VC-53, VC-87 |
-| BN-17 | FR-AGT-08, FR-AGT-22, FR-AGT-23, FR-AGT-32, W-01, W-02 | VC-24, VC-61, VC-82, VC-84, VC-94 |
+| BN-17 | FR-AGT-08, FR-AGT-22, FR-AGT-23, FR-AGT-32, W-01, W-02 | VC-24, VC-61, VC-82, VC-84, VC-94, VC-96 |
 | BN-18 | FR-UI-09, W-08 | VC-49, VC-61 |
 | BN-30 | FR-UI-11, FR-AGT-29, FR-AGT-32, W-09 | VC-84 to VC-86 |
 | BN-19 | FR-AGT-01, FR-AGT-05, FR-AGT-13, FR-AGT-15 | VC-20, VC-22, VC-34, VC-52 |
@@ -172,8 +172,8 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 | [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | The queue and the latest dispatch, a claim and what the agent read, sign-off, the scoreboard and the instructions on screen | FR-UI, W-03 to W-05, W-08, W-09, W-11, VC-40 to VC-49, VC-86, VC-91 to VC-93 |
 | [`specs/scoring.md`](specs/scoring.md) | Evaluations and scoring | Evaluations on copies of the labelled claims, their measures, and scoring the queue against the handlers' decisions | FR-EVAL, W-06, W-10, EC-16, EC-31, EC-32, VC-30, VC-31, VC-87, VC-88 |
 | [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the store on Supabase or SQLite | FR-DATA, EC-34, VC-01, VC-02, VC-66 to VC-68, VC-81, VC-94 |
-| [`specs/api.md`](specs/api.md) | API and data contracts | The API's rules, operations, status codes and data shapes | API-R, EC-11, VC-03, VC-04, VC-61, VC-77, VC-80, VC-85, VC-90 |
-| [`specs/security.md`](specs/security.md) | Security and privacy | Payment controls, the answer key's isolation, the agent's limits, privacy | SEC, NEG, VC-50 to VC-58, VC-73, VC-89 |
+| [`specs/api.md`](specs/api.md) | API and data contracts | The API's rules, operations, status codes and data shapes | API-R, EC-11, VC-03, VC-04, VC-61, VC-77, VC-80, VC-85, VC-90, VC-96 |
+| [`specs/security.md`](specs/security.md) | Security and privacy | Payment controls, the answer key's isolation, the agent's limits, privacy | SEC, NEG, VC-50 to VC-58, VC-73, VC-89, VC-95 |
 | [`specs/quality.md`](specs/quality.md) | Quality | Non-functional requirements, verification levels and acceptance criteria | NFR, VC-60, acceptance criteria |
 | [`specs/operations.md`](specs/operations.md) | Operations | Failure handling, observability, deployment and running the product | F, OBS, OPS, VC-65 |
 | [`specs/architecture.md`](specs/architecture.md) | Architecture and decisions | Components, including the dispatcher and the claim agent, principles, integrations, standards and decisions | AP, INTG, ADR |

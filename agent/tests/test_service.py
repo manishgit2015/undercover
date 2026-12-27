@@ -1,7 +1,9 @@
 """A handler's sign-off picks the claim back up, in the agent's service. The backend
 calls the service as it does when both run, but through a test client."""
 
+import io
 import socket
+import sys
 import threading
 
 import httpx
@@ -329,3 +331,22 @@ def test_the_service_and_the_command_share_a_lock(agent, monkeypatch, capsys):
     assert (refused.value.code, capsys.readouterr().err) == (1, f"{cli.RUNNING}\n")
     over.set()
     finish_runs()
+
+
+def test_a_dispatch_prints_any_character(client, model, monkeypatch):
+    """`npm run dev` gives the service a pipe, which is cp1252 on Windows."""
+    piped = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(piped, "cp1252"))
+
+    def fails(claim_id):
+        raise RuntimeError("\u8bf7\u6c42\u8fc7\u591a")
+
+    monkeypatch.setattr(main, "first_state", fails)
+    with TestClient(service.app) as running:
+        wait()
+        finish_runs()
+        assert running.post("/dispatches", json={"agents": 3}).status_code == 202
+        finish_runs()
+        sys.stdout.flush()
+    assert "\u8bf7\u6c42\u8fc7\u591a" in piped.getvalue().decode("utf-8")
+    assert client.get("/api/dispatches/latest").json()["status"] == "finished"
