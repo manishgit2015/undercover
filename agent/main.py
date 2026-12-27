@@ -37,9 +37,10 @@ SEE_DASHBOARD = "The dashboard shows what was recorded."
 
 def print_any_character() -> None:
     """Print in UTF-8. Redirected output on Windows is in the ANSI code page by
-    default, which can't hold every character a claim or an error may contain."""
+    default, which can't hold every character a claim or an error may contain. What
+    UTF-8 can't hold either, half of a pair of surrogates, is printed as its code."""
     if isinstance(sys.stdout, io.TextIOWrapper):
-        sys.stdout.reconfigure(encoding="utf-8")
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
 
 
 def model() -> ChatOpenAI:

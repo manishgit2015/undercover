@@ -169,7 +169,7 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 - [x] The run panel shows each claim with where it stands, the cost and the time, then the summary
 - [x] End to end: starting a dispatch on the page reaches the stand-in for the service with N
 - [x] The form works from the keyboard and passes the accessibility rules
-- [x] On Windows, Ctrl+C during a dispatch with a slow stub model ends all three servers within 5 seconds, with no process left on port 8002. It took 1.3 seconds, with 3 model calls waiting
+- [x] On Windows, Ctrl+C during a dispatch with a slow stub model ends all three servers within 5 seconds, with no process left on port 8002. It took 2.8 seconds, with 3 model calls waiting, and none of the 22 processes started was left
 - [x] Specification: `api.md`, `dashboard.md`, `agent.md`, `architecture.md`, `security.md`, `operations.md`. OOS-05 comes into scope
 
 ### Phase 4: evaluations

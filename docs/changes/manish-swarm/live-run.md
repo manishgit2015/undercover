@@ -32,7 +32,7 @@ The record of phase 6's runs, on Supabase after one reseed, with `openai/gpt-6-l
 |---|---|
 | Times of claims worked from the start | 13 in run 1: 23.0 s on average, 28.9 s at most. 10 in run 2: 36.2 s on average, 41.6 s at most |
 | Start times in run 2 | All 12 claims started within 2 seconds of each other |
-| Connections of the user `postgres`, without the counter's own | At most 8 in run 1, 9 in run 2 and 8 in run 4. Not counted in run 3. In the 2 minutes after run 2, while the checks were connected too, 11 |
+| Connections of the user `postgres`, without the counter's own | At most 8 in run 1, 9 in run 2 and 8 in run 4. In run 3 the count covers only its first 46 seconds: 11 throughout, with the checks connected too. In the 2 minutes after run 2, while the checks were connected too, 11 |
 | A sign-off | Answered in 1.1 s, paid after 3.8 s. The other two held claims went on waiting |
 | The queue before and after runs 3 and 4 | Identical, by a hash of `GET /api/claims` |
 | Langfuse, by the tag `dispatch-2` | 529 observations in 12 traces and 12 sessions, for the 12 claims |

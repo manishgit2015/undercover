@@ -334,8 +334,9 @@ def test_the_command_prints_any_character_when_redirected(monkeypatch):
     # Windows gives redirected output its ANSI code page, such as cp1252.
     redirected = io.BytesIO()
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(redirected, "cp1252"))
-    line = "CLM-1001  failed: \u7530\u4e2d \u2014"
-    monkeypatch.setattr(cli, "work_claim", lambda claim_id: line)
+    line = "CLM-1001  failed: \u7530\u4e2d \u2014 "
+    monkeypatch.setattr(cli, "work_claim", lambda claim_id: line + "\ud83d")
     cli.main(["CLM-1001"])
     sys.stdout.flush()
-    assert redirected.getvalue().decode("utf-8").strip() == line
+    # Half of a pair of surrogates has no UTF-8 of its own.
+    assert redirected.getvalue().decode("utf-8").strip() == line + "\\ud83d"

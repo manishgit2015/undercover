@@ -5,7 +5,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Path
 from sqlalchemy import Connection, RowMapping, func, insert, select, update
-from sqlalchemy.exc import IntegrityError
 
 from backend import agent_service
 from backend.common import Database, Statement, now
@@ -196,29 +195,34 @@ def stop_runs(db: Statement) -> list[Run]:
 @router.post("/runs/{run_id}/claims", operation_id="record_run_claims")
 def record_run_claims(run_id: RunId, request: RunClaimsRequest, db: Database) -> Run:
     """Record the claims that a running run will work, in order, once."""
+    # Writing to the run's row first makes a second request wait here for this one.
+    # It then finds the claims that this one recorded.
+    running = db.execute(
+        update(runs)
+        .where(runs.c.run_id == run_id, runs.c.status == "running")
+        .values(status="running")
+    )
     run = find_run(db, run_id)
-    if run["status"] != "running":
+    wanted = select(claims.c.claim_id).where(claims.c.claim_id.in_(request.claim_ids))
+    unknown = set(request.claim_ids) - set(db.execute(wanted).scalars())
+    if unknown:
+        raise HTTPException(404, f"Claim {min(unknown)} not found")
+    if not running.rowcount:
         raise HTTPException(409, f"Run {run_id} is not running")
-    if len(set(request.claim_ids)) < len(request.claim_ids):
-        raise HTTPException(422, "Each claim can be in a run once")
     recorded = select(run_claims.c.claim_id).where(run_claims.c.run_id == run_id)
     listed = db.execute(recorded.order_by(run_claims.c.position)).scalars().all()
     if listed == request.claim_ids:
         return to_run(run)
     if listed:
         raise HTTPException(409, f"Run {run_id} already has its claims")
-    wanted = select(claims.c.claim_id).where(claims.c.claim_id.in_(request.claim_ids))
-    unknown = set(request.claim_ids) - set(db.execute(wanted).scalars())
-    if unknown:
-        raise HTTPException(404, f"Claim {min(unknown)} not found")
+    if len(set(request.claim_ids)) < len(request.claim_ids):
+        raise HTTPException(422, "Each claim can be in a run once")
     rows = [
         {"run_id": run_id, "position": position, "claim_id": claim_id}
         for position, claim_id in enumerate(request.claim_ids)
     ]
-    try:
+    if rows:
         db.execute(insert(run_claims), rows)
-    except IntegrityError as error:  # another request recorded them just now
-        raise HTTPException(409, f"Run {run_id} already has its claims") from error
     return to_run(run)
 
 

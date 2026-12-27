@@ -12,6 +12,7 @@ The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is built**
 - **It misses every quality target.** `docs/REVIEW.md` blocks a release until the head of claims operations accepts the shortfall in writing, or the scores meet the targets (RB-14).
 - **The evaluation of all 25 claims was spoiled** by a fault in the backend, which is fixed. Running it again needs the engineer's approval.
 - **The held-out claims:** only the tiny five have been evaluated. Whether to run all 25 is for the engineer.
+- **The changes to the specification made after the first review** need the engineer's approval.
 - **The record of the live runs** needs the engineer's acceptance, because a reviewer can't rerun them (RB-11).
 - **`AGENTS.md` is out of date:** it says that `uv run -m agent` works every waiting claim, which a dispatch does now. Changing it needs the engineer's approval.
 
@@ -73,7 +74,7 @@ Every change is reviewed against `docs/REVIEW.md`, the quality and governance co
 
 On December 25, 2026, the section 9 checks passed on this branch, with `.env` moved away: `npm run check`, the answer-key, secrets and threshold checks, `uv lock --check`, `npm ls --all` and `npm audit --audit-level=high`. The audit first failed on a new high-severity advisory for `parse5` (GHSA-wp8c-jm64-5g84), which only the dashboard's tests use. The engineer approved `npm audit fix` that day, which changed `package-lock.json` only: `parse5` to 8.1.1, `entities` to 9.0.0 and `semver` to 6.3.2. All the checks then passed again. The audit still reports 3 moderate advisories in `vitest` 5.0.2 and its packages, which `npm audit fix` leaves. `vitest` 5.1.2 is out, and is outside the affected versions.
 
-On December 27, 2026, `npm run check` passed with `.env` moved away before the live runs, and its checks passed again after the fixes they led to, on change `manish-swarm`: 416 Python tests with 99.20% coverage, 50 dashboard tests with every statement covered, and 12 end-to-end tests.
+On December 27, 2026, `npm run check` passed with `.env` moved away before the live runs, and its checks passed again after the fixes they led to, on change `manish-swarm`: 418 Python tests with 99.20% coverage, 50 dashboard tests with every statement covered, and 12 end-to-end tests.
 
 On December 26, 2026, after the review's fixes, `npm run check` passed again: 302 Python tests with 98.80% coverage, 36 dashboard tests with every statement covered, and 9 end-to-end tests.
 
@@ -143,7 +144,7 @@ So the extra time is spent waiting for the backend, which has 4 connections, and
 
 - **Tokens and cost (NFR-COST-01):** 488,144 tokens and $0.027 for the queue's 25 claims.
 - **A sign-off** was paid after 3.8 seconds.
-- **Connections:** at most 9 of Supabase's 15 during the dispatch with 25, and 11 just after it with the checks connected, against our limit of 12. No claim in it failed for want of one. They were counted with a query every 5 seconds, because the Supabase MCP server wasn't signed in. They weren't counted during the evaluation of 25.
+- **Connections:** at most 9 of Supabase's 15 during the dispatch with 25, and 11 just after it with the checks connected, against our limit of 12. No claim in it failed for want of one. They were counted with a query every 5 seconds, because the Supabase MCP server wasn't signed in. During the evaluation of 25 they were counted for its first 46 seconds only: 11, with the checks connected too.
 - **Langfuse:** its API finds the dispatch's 12 claims by the tag `dispatch-2`. Run numbers start again after a reseed, so look at the time as well.
 - **Browser checks** used the browser in the coding agent's app, since the Playwright MCP server didn't start.
 

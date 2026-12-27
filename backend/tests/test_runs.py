@@ -2,6 +2,7 @@
 
 import sqlite3
 from contextlib import closing
+from threading import Thread
 
 import pytest
 
@@ -247,16 +248,33 @@ def test_a_runs_claims_are_recorded_once(client):
     assert listed == ["CLM-1002", "CLM-1001"]
 
 
-def test_a_runs_claims_recorded_twice_at_once(client, monkeypatch):
-    """Another request records the run's claims after this one found none."""
+def test_an_unknown_claim_is_refused_first(client):
+    """The refusals come in the order that the specification gives them."""
     run_id = create(client).json()["run_id"]
-    original = runs.insert
+    assert give(client, run_id, "CLM-9999", "CLM-9999").status_code == 404
+    give(client, run_id, "CLM-1001")
+    assert give(client, run_id, "CLM-9999").status_code == 404
+    finish(client, run_id)
+    assert give(client, run_id, "CLM-9999").status_code == 404
+
+
+@pytest.mark.parametrize(("claim_id", "status"), [("CLM-1001", 200), ("CLM-1002", 409)])
+def test_a_runs_claims_recorded_twice_at_once(client, monkeypatch, claim_id, status):
+    """A second request arrives when the first has found no claims, and is about to
+    record its own. It has to wait, and then finds them."""
+    run_id = create(client).json()["run_id"]
+    original, late = runs.insert, []
+    second = Thread(target=lambda: late.append(give(client, run_id, claim_id)))
 
     def insert(table):
         monkeypatch.setattr(runs, "insert", original)
-        assert give(client, run_id, "CLM-1001").status_code == 200
+        second.start()
+        second.join(timeout=1)
+        assert late == []
         return original(table)
 
     monkeypatch.setattr(runs, "insert", insert)
-    assert give(client, run_id, "CLM-1001").status_code == 409
+    assert give(client, run_id, "CLM-1001").status_code == 200
+    second.join()
+    assert late[0].status_code == status
     assert [c["claim_id"] for c in latest(client)["claims"]] == ["CLM-1001"]
