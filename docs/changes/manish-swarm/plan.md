@@ -5,7 +5,7 @@
 | Change | `manish-swarm`, on the branch of the same name |
 | Intent | `docs/changes/manish-swarm/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and every area file in `docs/specs/`: `claims.md`, `agent.md`, `scoring.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. Not built yet |
+| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. Phase 1 is built |
 | Written | December 27, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day4.ipynb` and build the dispatcher in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -128,14 +128,14 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 
 **Why first:** the brief asks for it, and every later screen shows these numbers.
 
-- [ ] With no `MODEL_NAME`, the agent builds `openai/gpt-6-luna` at low effort. With one, it sets no effort, and the run records "none"
-- [ ] A stub reply with known tokens and cost is recorded to the full precision OpenRouter gives, with its claim. A reply with no cost is recorded as not reported
-- [ ] A claim that fails and is tried again keeps the cost and time of both tries
-- [ ] A claim held for sign-off and paid later leaves the wait out of its time. The test uses a clock it controls, with no sleeps
-- [ ] A claim killed partway keeps the cost and time up to its last model call
-- [ ] The scripted claim from section 3 makes at most 90 trips to the database, counted by a test
-- [ ] A step recorded on an unknown claim still gets 404, and on a claim not started 409
-- [ ] Specification: `agent.md`, `api.md`, `data.md`, `operations.md` (closing OBS-04) and BN-22
+- [x] With no `MODEL_NAME`, the agent builds `openai/gpt-6-luna` at low effort. With one, it sets no effort, and the run records "none"
+- [x] A stub reply with known tokens and cost is recorded to the full precision OpenRouter gives, with its claim. A reply with no cost is recorded as not reported
+- [x] A claim that fails and is tried again keeps the cost and time of both tries
+- [x] A claim held for sign-off and paid later leaves the wait out of its time. The test uses a clock it controls, with no sleeps
+- [x] A claim killed partway keeps the cost and time up to its last model call
+- [x] The scripted claim from section 3 makes at most 90 trips to the database, counted by a test. It makes 55. The 141 in section 3 was too high: it included 33 checks that only the test harness makes, one for each request. Counted properly, it was 109, and the test's limit is now 60
+- [x] A step recorded on an unknown claim still gets 404, and on a claim not started 409
+- [x] Specification: `agent.md`, `api.md`, `data.md`, `operations.md` (closing OBS-04) and BN-22
 
 ### Phase 2: the dispatcher in place of the queue agent
 

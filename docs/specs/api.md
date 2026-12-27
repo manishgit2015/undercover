@@ -7,12 +7,12 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 - **API-R1**: every operation has an `operation_id`, a one-line docstring and no optional inputs. Every request body field is required. `test_every_operation_follows_the_api_rules` enforces this.
 - **API-R2**: paying is a separate operation that takes the amount.
 - **API-R3**: errors return `{"detail": "<plain sentence>"}` with the status codes in Status codes below. Validation errors have FastAPI's 422 shape, a list of `type`, `loc` and `msg`, without the value that was refused, because some values can't be written in a reply.
-- **API-R4**: amounts are numbers in US dollars. Dates are ISO 8601 (`YYYY-MM-DD`). Times are ISO 8601 UTC to the second. Amounts are rounded to the cent before anything is checked.
+- **API-R4**: amounts are numbers in US dollars. Dates are ISO 8601 (`YYYY-MM-DD`). Times are ISO 8601 UTC to the second. Amounts are rounded to the cent before anything is checked, except a model call's cost, which is a small part of a cent and kept as it was sent.
 - **API-R5**: every value has limits, far beyond any real claim, so that it can be added up and stored. An amount is at most $10,000,000, a count or a number of hours 10,000, and a run id 2,147,483,647. Text and ids can't hold a NUL character. Anything else, such as infinity or `NaN`, gets 422, never a 500.
 
 ## Operations
 
-All paths start with `/api`. There are 23 operations.
+All paths start with `/api`. There are 26 operations.
 
 | Operation id | Method and path | Request | Success | Refusals |
 | --- | --- | --- | --- | --- |
@@ -33,6 +33,9 @@ All paths start with `/api`. There are 23 operations.
 | `pay_claim` | POST `/claims/{claim_id}/payment` | `{"amount" >0}` | 200 `Claim`, also when it was paid this amount already | 404, 409 not approved, 403 held, 422 wrong amount, 409 already paid another amount |
 | `sign_off_claim` | POST `/claims/{claim_id}/sign-off` | `{"handler_id": str ≥1 char}` | 200 `Claim`, now `in_progress` and signed off. The backend then tells the agent, which pays | 404 claim or handler, 409 not held, 403 handler not allowed |
 | `fail_claim` | POST `/claims/{claim_id}/fail` | `{"reason": str ≥1 char}` | 200 `Claim`, now `waiting`, or `left_for_handler` on its second failure | 404, 409 not in progress or decided, 422 |
+| `start_work` | POST `/claims/{claim_id}/work` | `{"run_id": int \| null}` | 200 `Work`, on the claim's thread | 404 claim or run, 409 not started, 422 |
+| `record_model_call` | POST `/work/{work_id}/model-calls` | `{"input_tokens" ≥0, "output_tokens" ≥0, "cost" ≥0 \| null, "seconds" ≥0}` | 200 `ModelCall` | 404, 422 |
+| `finish_work` | POST `/work/{work_id}/finish` | `{"seconds" ≥0}` | 200 `Work` | 404, 422 |
 | `start_run` | POST `/runs` | `{"cap": int ≥1, "model": str ≥1 char}` | 200 `Run`, `running`. Any earlier run still running becomes `stopped` (FR-LC-12) | 422 |
 | `get_latest_run` | GET `/runs/latest` | none | 200 `Run`, the newest | 404 no run yet |
 | `write_todos` | POST `/runs/{run_id}/todos` | `{"todos": Todo[]}` | 200 `Run`, its list replaced in order | 404, 409 not running, 422 |
@@ -69,6 +72,8 @@ These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in s
 - **PreviousClaim**: `claim_id`, `filed_on`, `incident_date`, `claim_type`, `summary`, `outcome`, `amount_paid`.
 - **Handler**: `handler_id`, `name`, `role`, `can_approve_over_limit`. The seeded handlers' email addresses are not stored or served.
 - **Step**: `step_id` (rising), `thread_id`, `kind`, `content`, `created_at`.
+- **Work**: `work_id`, `claim_id`, `run_id` (or null), `thread_id`, `started_at`, `seconds` (or null until it's finished).
+- **ModelCall**: `call_id`, `work_id`, `input_tokens`, `output_tokens`, `cost` (or null), `seconds`, the time its piece of work had taken by then.
 - **Run**: `run_id`, `started_at`, `cap`, `model`, `status` (`running`, `finished` or `stopped`), `summary` (or null), `finished_at` (or null), `todos[]`.
 - **Todo**: `content`, `status` (`to_do`, `in_progress`, `done` or `left_for_handler`).
 - **SectionRef**: `document` (`wording` or `manual`), `number`, `title`.
@@ -86,5 +91,6 @@ These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in s
 | --- | --- | --- | --- |
 | VC-03 | Data shapes | Backend models and dashboard types have the same fields | `test_the_dashboards_types_match_the_backends_models` |
 | VC-61 | Operations | Runs: start, the latest, the to-do list replaced in order, finish, and their refusals. Sections: the 12 of the wording and the 14 of the manual, one at a time | `test_start_run`, `test_no_run_yet`, `test_a_run_needs_a_cap_of_at_least_one_and_a_model`, `test_write_todos_replaces_the_list_in_order`, `test_a_to_do_list_written_as_its_run_finishes`, `test_a_todo_needs_a_known_status_and_a_running_run`, `test_finish_run`, `test_list_sections`, `test_read_section` |
+| VC-80 | Operations | Work on a claim is recorded on its thread, with its run or with none, and refused for a claim that isn't started and for ids that don't exist | `test_work_on_a_claim_is_recorded_on_its_thread`, `test_work_is_recorded_with_its_run`, `test_work_needs_a_started_claim_and_a_known_run`, `test_a_cost_or_a_time_that_makes_no_sense_is_refused` |
 | VC-04 | API-R1 | Every operation has an id, a one-line docstring and only required inputs | `test_every_operation_follows_the_api_rules` |
 | VC-77 | API-R3, API-R5, SEC-10 | A value out of range gets 422 and changes nothing, in a body or a path. December 26, 2026: these tests passed on Postgres too, where two to-do lists written at once were both accepted, 30 times out of 30 | `test_a_value_out_of_range_is_refused`, `test_an_id_with_a_nul_character_is_refused` |

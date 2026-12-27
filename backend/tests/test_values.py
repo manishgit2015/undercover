@@ -46,6 +46,11 @@ def decision(**changes):
     return good | changes
 
 
+def spent(**changes):
+    good = {"input_tokens": "1", "output_tokens": "1", "cost": "1", "seconds": "1"}
+    return good | changes
+
+
 CLAIM = "/claims/CLM-1001"
 
 
@@ -75,6 +80,13 @@ CLAIM = "/claims/CLM-1001"
         ("/runs/3000000000/todos", {"todos": "[]"}),
         ("/runs/-3000000000/finish", {"summary": '"Done."'}),
         ("/claims/CLM%00/start", {"thread_id": '"t"'}),
+        (f"{CLAIM}/work", {"run_id": "3000000000"}),
+        ("/work/1/model-calls", spent(cost="NaN")),
+        ("/work/1/model-calls", spent(cost="1e999")),
+        ("/work/1/model-calls", spent(input_tokens=HUGE)),
+        ("/work/1/model-calls", spent(seconds="Infinity")),
+        (f"/work/{LONG}/finish", {"seconds": "1"}),
+        ("/work/1/finish", {"seconds": "1e999"}),
     ],
 )
 def test_a_value_out_of_range_is_refused(client, raw, path, fields):

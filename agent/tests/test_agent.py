@@ -325,13 +325,14 @@ def test_model_name(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.delenv("MODEL_NAME", raising=False)
     default = main.model()
-    assert default.model_name == "deepseek/deepseek-v4.1-flash"
-    assert default.reasoning_effort == "low"
+    assert default.model_name == "openai/gpt-6-luna"
+    assert default.reasoning_effort == main.reasoning_effort() == "low"
     assert default.request_timeout == 120
-    assert main.model_name() == "deepseek/deepseek-v4.1-flash"
+    assert main.model_name() == "openai/gpt-6-luna"
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
     assert main.model().model_name == "openrouter/free"
     assert main.model().reasoning_effort is None
+    assert main.reasoning_effort() is None
     assert main.model_name() == "openrouter/free"
 
 

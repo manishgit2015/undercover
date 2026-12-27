@@ -47,14 +47,15 @@ def late():
 
 
 def test_two_starts_at_once(client, race, late):
-    won = race(
+    """A start changes the claim before it reads it, so the first to ask wins."""
+    lost = race(
         lambda other: other.post(
-            "/api/claims/CLM-1001/start", json={"thread_id": "first"}
+            "/api/claims/CLM-1001/start", json={"thread_id": "second"}
         )
     )
-    response = late.post("/api/claims/CLM-1001/start", json={"thread_id": "second"})
-    assert won[0].status_code == 200
-    assert response.status_code == 409
+    response = late.post("/api/claims/CLM-1001/start", json={"thread_id": "first"})
+    assert response.status_code == 200
+    assert lost[0].status_code == 409
     assert client.get("/api/claims/CLM-1001").json()["thread_id"] == "first"
 
 

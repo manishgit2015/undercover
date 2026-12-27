@@ -45,6 +45,10 @@ def to_cents(amount: float) -> float:
 
 Id = Annotated[str, AfterValidator(storable)]
 Words = Annotated[str, Field(min_length=1), AfterValidator(storable)]
+Count = Annotated[int, Field(ge=0, le=LARGEST_ID)]
+# A model call costs a small part of a cent, so its cost isn't rounded.
+ModelCost = Annotated[float, Field(ge=0, le=MOST_DOLLARS, allow_inf_nan=False)]
+Seconds = Annotated[float, Field(ge=0, le=LARGEST_ID, allow_inf_nan=False)]
 Dollars = Annotated[
     float,
     Field(ge=0, le=MOST_DOLLARS, allow_inf_nan=False),
@@ -168,6 +172,24 @@ class Step(BaseModel):
     created_at: str
 
 
+class Work(BaseModel):
+    work_id: int
+    claim_id: str
+    run_id: int | None
+    thread_id: str
+    started_at: str
+    seconds: float | None
+
+
+class ModelCall(BaseModel):
+    call_id: int
+    work_id: int
+    input_tokens: int
+    output_tokens: int
+    cost: float | None
+    seconds: float
+
+
 class Instructions(BaseModel):
     queue: str
     claim: str
@@ -280,6 +302,23 @@ class SignOffRequest(BaseModel):
 
 class FailRequest(BaseModel):
     reason: Words = Field(description="What went wrong")
+
+
+class StartWorkRequest(BaseModel):
+    run_id: Annotated[int, Field(ge=1, le=LARGEST_ID)] | None = Field(
+        description="The run that asked for the work, or null"
+    )
+
+
+class ModelCallRequest(BaseModel):
+    input_tokens: Count
+    output_tokens: Count
+    cost: ModelCost | None = Field(description="In US dollars, or null if not reported")
+    seconds: Seconds = Field(description="The time the work has taken so far")
+
+
+class FinishWorkRequest(BaseModel):
+    seconds: Seconds = Field(description="The time the work took")
 
 
 class StartRunRequest(BaseModel):

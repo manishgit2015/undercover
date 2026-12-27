@@ -144,6 +144,30 @@ todos = Table(
     Column("content", Text, nullable=False),
     Column("status", Text, nullable=False),
 )
+# One row for each piece of work on a claim: a try, or the work that carries on after
+# a stop or a sign-off. It has no run when a run didn't ask for it.
+work = Table(
+    "work",
+    metadata,
+    Column("work_id", Integer, primary_key=True),
+    Column("claim_id", ForeignKey(claims.c.claim_id), nullable=False, index=True),
+    Column("run_id", ForeignKey(runs.c.run_id), index=True),
+    Column("thread_id", Text, nullable=False),
+    Column("started_at", Text, nullable=False),
+    Column("seconds", Double),
+)
+# Each model call, with the time its piece of work had taken by then, so that work
+# that's killed keeps its time up to its last call.
+model_calls = Table(
+    "model_calls",
+    metadata,
+    Column("call_id", Integer, primary_key=True),
+    Column("work_id", ForeignKey(work.c.work_id), nullable=False, index=True),
+    Column("input_tokens", Integer, nullable=False),
+    Column("output_tokens", Integer, nullable=False),
+    Column("cost", Double),
+    Column("seconds", Double, nullable=False),
+)
 
 # A claim with its customer, decision, sign-off and payment.
 claim_view = select(

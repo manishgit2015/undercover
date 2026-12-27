@@ -3,6 +3,8 @@
 import logging
 import os
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from contextvars import Context
 from typing import Any, NamedTuple
 
@@ -24,12 +26,13 @@ from pydantic import SecretStr
 
 from agent import graph, tracing
 from agent.checkpoints import checkpointer
-from agent.graph import claim_graph, first_state
+from agent.graph import Work, claim_graph, first_state
 from agent.tools import BackendError, call_backend, queue_tools
 
 logger = logging.getLogger(__name__)
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
+DEFAULT_MODEL = "openai/gpt-6-luna"
+DEFAULT_EFFORT = "low"
 # Each model call times out after this many seconds.
 MODEL_TIMEOUT = 120
 NO_DECISION = "The agent ended without a decision"
@@ -45,13 +48,12 @@ NO_SUMMARY = "The queue agent finished without a summary."
 
 
 def model() -> ChatOpenAI:
-    """Return the model named in MODEL_NAME, or DeepSeek V4.1 Flash by default."""
-    name = os.getenv("MODEL_NAME")
+    """Return the model named in MODEL_NAME, or GPT-6 Luna by default."""
     return ChatOpenAI(
-        model=name or DEFAULT_MODEL,
+        model=model_name(),
         base_url=OPENROUTER_BASE_URL,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
-        reasoning_effort=None if name else "low",
+        reasoning_effort=reasoning_effort(),
         timeout=MODEL_TIMEOUT,
         max_retries=0,
     )
@@ -60,6 +62,11 @@ def model() -> ChatOpenAI:
 def model_name() -> str:
     """The name of the model the agent uses."""
     return os.getenv("MODEL_NAME") or DEFAULT_MODEL
+
+
+def reasoning_effort() -> str | None:
+    """How hard the model is asked to think: only the default model is told."""
+    return None if os.getenv("MODEL_NAME") else DEFAULT_EFFORT
 
 
 class NotStarted(BackendError):
@@ -79,10 +86,16 @@ def limits(calls: int) -> list[AgentMiddleware[Any, Any]]:
     ]
 
 
-def graph_for(claim_id: str, llm: BaseChatModel | None) -> CompiledStateGraph:
-    """The claim agent's graph, with the instructions from the backend."""
-    instructions = call_backend("GET", "/api/instructions")["claim"]
-    return claim_graph(claim_id, llm or model(), instructions, checkpointer())
+@contextmanager
+def graph_for(claim_id: str, llm: BaseChatModel | None) -> Iterator[CompiledStateGraph]:
+    """The claim agent's graph for one piece of work on a claim, with the
+    instructions from the backend. The time is recorded however the work ends."""
+    work = Work(claim_id)
+    try:
+        instructions = call_backend("GET", "/api/instructions")["claim"]
+        yield claim_graph(claim_id, work, llm or model(), instructions, checkpointer())
+    finally:
+        work.finish()
 
 
 def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> None:
@@ -91,29 +104,30 @@ def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> None
         call_backend("POST", f"/api/claims/{claim_id}/start", {"thread_id": thread_id})
     except BackendError as error:
         raise NotStarted(str(error)) from error
-    graph_for(claim_id, llm).invoke(
-        first_state(claim_id),
-        tracing.claim_config(claim_id, thread_id),
-        durability="sync",
-    )
+    with graph_for(claim_id, llm) as work:
+        work.invoke(
+            first_state(claim_id),
+            tracing.claim_config(claim_id, thread_id),
+            durability="sync",
+        )
 
 
 def carry_on(claim: dict[str, Any], llm: BaseChatModel | None = None) -> None:
     """Carry on with an unfinished claim, from its last saved step."""
     claim_id, thread_id = claim["claim_id"], claim["thread_id"]
     config = tracing.claim_config(claim_id, thread_id)
-    work = graph_for(claim_id, llm)
-    saved = work.get_state(config)
-    if saved.interrupts:  # an unfinished claim isn't held, so it's signed off
-        pay_after_sign_off(work, config)
-        return
-    if saved.next:
-        work.invoke(None, config, durability="sync")
-    elif saved.created_at is None and claim["decision"] is None:
-        work.invoke(first_state(claim_id), config, durability="sync")
-    # A sign-off can arrive before the work reaches its pause.
-    if work.get_state(config).interrupts and not held(claim_id):
-        pay_after_sign_off(work, config)
+    with graph_for(claim_id, llm) as work:
+        saved = work.get_state(config)
+        if saved.interrupts:  # an unfinished claim isn't held, so it's signed off
+            pay_after_sign_off(work, config)
+            return
+        if saved.next:
+            work.invoke(None, config, durability="sync")
+        elif saved.created_at is None and claim["decision"] is None:
+            work.invoke(first_state(claim_id), config, durability="sync")
+        # A sign-off can arrive before the work reaches its pause.
+        if work.get_state(config).interrupts and not held(claim_id):
+            pay_after_sign_off(work, config)
 
 
 def pay_after_sign_off(work: CompiledStateGraph, config: RunnableConfig) -> None:

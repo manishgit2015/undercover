@@ -5,6 +5,7 @@ approval is paid, after a handler's sign-off when the backend asks for one.
 """
 
 import json
+import time
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.language_models import BaseChatModel
@@ -45,6 +46,40 @@ class ClaimState(TypedDict):
     decision: str
     payout: float
     status: str
+
+
+def clock() -> float:
+    """The time in seconds, for working out how long work takes."""
+    return time.monotonic()
+
+
+class Work:
+    """One piece of work on a claim, from picking it up to putting it down. The
+    backend keeps its cost and time."""
+
+    def __init__(self, claim_id: str) -> None:
+        self.started = clock()
+        work = call_backend("POST", f"/api/claims/{claim_id}/work", {"run_id": None})
+        self.path = f"/api/work/{work['work_id']}"
+
+    def seconds(self) -> float:
+        """How long the work has taken so far."""
+        return clock() - self.started
+
+    def record(self, reply: AIMessage) -> None:
+        """Record a model call's tokens, and its cost as OpenRouter reports it."""
+        tokens = reply.usage_metadata or {"input_tokens": 0, "output_tokens": 0}
+        body = {
+            "input_tokens": tokens["input_tokens"],
+            "output_tokens": tokens["output_tokens"],
+            "cost": reply.response_metadata.get("token_usage", {}).get("cost"),
+            "seconds": self.seconds(),
+        }
+        call_backend("POST", f"{self.path}/model-calls", body)
+
+    def finish(self) -> None:
+        """Record how long the work took."""
+        call_backend("POST", f"{self.path}/finish", {"seconds": self.seconds()})
 
 
 def first_state(claim_id: str) -> ClaimState:
@@ -114,6 +149,7 @@ def after_tools(state: ClaimState) -> str:
 
 def claim_graph(
     claim_id: str,
+    work: Work,
     llm: BaseChatModel,
     instructions: str,
     checkpointer: BaseCheckpointSaver,
@@ -133,6 +169,7 @@ def claim_graph(
         if state["model_calls"] >= MODEL_CALL_LIMIT:
             raise TooManyModelCalls(f"No decision after {MODEL_CALL_LIMIT} model calls")
         reply = model_with_tools.invoke([system_message, *state["messages"]])
+        work.record(reply)
         record(claim_id, steps(reply))
         return {"messages": [reply], "model_calls": state["model_calls"] + 1}
 
