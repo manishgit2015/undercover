@@ -40,7 +40,7 @@ The head of claims operations approves scope, business rules and accuracy target
 | Change `manish-swarm`: accepting `live-run.md` as the record of its live runs and their score, which the review agent can't rerun (RB-11) | Forward deployed engineer | Pending | |
 | Change `manish-swarm`: a second evaluation of the evaluation set with 25 claim agents, because the fault it found spoiled the first | Forward deployed engineer | Pending | |
 | Change `manish-swarm`: an evaluation of all 25 held-out claims, or going without one (FR-EVAL-05). The plan covers only the tiny five | Forward deployed engineer | Pending | |
-| Change `manish-swarm`: bringing `AGENTS.md` up to date, which still says that `uv run -m agent` works every waiting claim, and doesn't list this change | Forward deployed engineer | Pending | |
+| Change `manish-swarm`: the improvements to `REVIEW.md` and `AGENTS.md` in section 7 of its plan. `AGENTS.md` still says that `uv run -m agent` works every waiting claim, and doesn't list this change | Forward deployed engineer | Pending | |
 | ADR-06 | Forward deployed engineer, with the business owner | Pending | |
 | Data sent to the model provider (Q-13) | Forward deployed engineer | Pending | |
 | Operational readiness (`specs/operations.md`) | Forward deployed engineer | Pending | |

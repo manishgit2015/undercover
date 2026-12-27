@@ -232,3 +232,16 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 | `npm run dev` restarts the service when a file in `agent/` changes, which stops a run | The run shows as stopped, and the next dispatch finishes its claims. It goes in the runbook |
 | OpenRouter reports a rate limit in a form LangChain doesn't recognize | The claim counts as failed and is tried once more, so it isn't lost. I watch for it in the live runs |
 | The held-out set is only partly measured | The brief's runs cover five of its claims, so our target on all 25 stays unmeasured, and `quality.md` keeps saying so |
+
+## 7. Improvements to the harness, proposed
+
+From `docs/IMPROVE.md`, after the first review. None is made yet: `docs/REVIEW.md` is a protected path, and the approval in section 4 covers only D-03's rules, and `AGENTS.md` isn't in it.
+
+| Where | Proposed words | Why |
+| --- | --- | --- |
+| `docs/REVIEW.md`, R-SEC-04 | Add: "A value the model writes is untrusted too. A tool that puts one in a path, a query or a command is tested with values that try to lead elsewhere." | The review's most serious finding. No rule asked for such a test |
+| `docs/REVIEW.md`, R-RULE-05 | Add: "An operation that inserts rows is tested with the same request sent twice, and with two at once." | A 500 on a repeated write was found in `manish-durable` too |
+| `docs/REVIEW.md`, R-CODE-03 | Add: "Every process that prints a claim's or an error's words prints them in UTF-8." | The command had this fault first, then the service |
+| `docs/REVIEW.md`, R-SEC-01 | Change "return anything from the labels" to "return the handlers' decisions or anything worked out from them" | `create_evaluation` returns which claims are in a set. `security.md` now says the same |
+| `AGENTS.md`, "The builds" | Change to: "A dispatch, started on the queue page, works every waiting claim, and `uv run -m agent CLM-1001` works one claim." | The command without a claim now prints its usage and exits |
+| `AGENTS.md`, the table of changes | Add `manish-swarm`: "A dispatcher with a swarm of claim agents, their cost and time, and evaluations on a scoreboard" | It lists every other change |
