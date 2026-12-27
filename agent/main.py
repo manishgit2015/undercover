@@ -5,29 +5,21 @@ import os
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from contextvars import Context
 from typing import Any, NamedTuple
 
 import httpx
-from langchain.agents import create_agent
-from langchain.agents.middleware import (
-    AgentMiddleware,
-    ModelCallLimitMiddleware,
-    ModelRetryMiddleware,
-)
+from langchain_core.exceptions import ModelRateLimitError, ModelTimeoutError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.runnables import RunnableConfig
-from langchain_core.tools import tool
 from langchain_openai import ChatOpenAI
-from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 from pydantic import SecretStr
 
-from agent import graph, tracing
+from agent import tracing
 from agent.checkpoints import checkpointer
 from agent.graph import Work, claim_graph, first_state
-from agent.tools import BackendError, call_backend, queue_tools
+from agent.tools import BackendError, call_backend
 
 logger = logging.getLogger(__name__)
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
@@ -36,15 +28,9 @@ DEFAULT_EFFORT = "low"
 # Each model call times out after this many seconds.
 MODEL_TIMEOUT = 120
 NO_DECISION = "The agent ended without a decision"
-# The queue agent may call the model 20 times, and 5 more for each place
-# under the run's cap (D-14). It's reminded of missed claims at most twice.
-QUEUE_CALLS = 20
-CALLS_PER_PLACE = 5
-REMINDERS = 2
+# What a busy model provider raises. The claim's work can carry on after a wait.
+BUSY = (ModelRateLimitError, ModelTimeoutError)
 SEE_DASHBOARD = "The dashboard shows what was recorded."
-NOTHING_WAITING = "No claims are waiting."
-CARRIED_ON = "Carried on with the claims left unfinished:"
-NO_SUMMARY = "The queue agent finished without a summary."
 
 
 def model() -> ChatOpenAI:
@@ -69,28 +55,36 @@ def reasoning_effort() -> str | None:
     return None if os.getenv("MODEL_NAME") else DEFAULT_EFFORT
 
 
+class Run(NamedTuple):
+    """The dispatch or the evaluation that a claim is worked in."""
+
+    run_id: int
+    kind: str
+
+    def tag(self) -> str:
+        """What finds the run's claims in Langfuse, such as dispatch-7."""
+        return f"{self.kind}-{self.run_id}"
+
+
 class NotStarted(BackendError):
     """The backend refused to start a claim, so nothing was done to it."""
 
 
-def limits(calls: int) -> list[AgentMiddleware[Any, Any]]:
-    """Stop the queue agent after this many model calls on its thread, and retry a
-    failed call."""
-    return [
-        ModelCallLimitMiddleware(thread_limit=calls, exit_behavior="error"),
-        ModelRetryMiddleware(
-            max_retries=graph.MODEL_RETRIES,
-            initial_delay=graph.RETRY_DELAY,
-            on_failure="error",
-        ),
-    ]
+class Report(NamedTuple):
+    """What became of one try at a claim: its line, and whether it failed and went
+    back in the queue."""
+
+    line: str
+    again: bool = False
 
 
 @contextmanager
-def graph_for(claim_id: str, llm: BaseChatModel | None) -> Iterator[CompiledStateGraph]:
+def graph_for(
+    claim_id: str, run: Run | None, llm: BaseChatModel | None
+) -> Iterator[CompiledStateGraph]:
     """The claim agent's graph for one piece of work on a claim, with the
     instructions from the backend. The time is recorded however the work ends."""
-    work = Work(claim_id)
+    work = Work(claim_id, run.run_id if run else None)
     try:
         instructions = call_backend("GET", "/api/instructions")["claim"]
         yield claim_graph(claim_id, work, llm or model(), instructions, checkpointer())
@@ -98,62 +92,83 @@ def graph_for(claim_id: str, llm: BaseChatModel | None) -> Iterator[CompiledStat
         work.finish()
 
 
-def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> None:
+def config_for(claim_id: str, thread_id: str, run: Run | None) -> RunnableConfig:
+    """The config for work on a claim, tagged with its run."""
+    return tracing.claim_config(claim_id, thread_id, [run.tag()] if run else [])
+
+
+def start(
+    claim_id: str,
+    thread_id: str,
+    run: Run | None = None,
+    llm: BaseChatModel | None = None,
+) -> None:
     """Work a waiting claim on a new thread, until it ends or waits for a sign-off."""
     try:
         call_backend("POST", f"/api/claims/{claim_id}/start", {"thread_id": thread_id})
     except BackendError as error:
         raise NotStarted(str(error)) from error
-    with graph_for(claim_id, llm) as work:
-        work.invoke(
-            first_state(claim_id),
-            tracing.claim_config(claim_id, thread_id),
-            durability="sync",
-        )
+    config = config_for(claim_id, thread_id, run)
+    with graph_for(claim_id, run, llm) as agent:
+        agent.invoke(first_state(claim_id), config, durability="sync")
 
 
-def carry_on(claim: dict[str, Any], llm: BaseChatModel | None = None) -> None:
+def carry_on(
+    claim: dict[str, Any], run: Run | None = None, llm: BaseChatModel | None = None
+) -> None:
     """Carry on with an unfinished claim, from its last saved step."""
-    claim_id, thread_id = claim["claim_id"], claim["thread_id"]
-    config = tracing.claim_config(claim_id, thread_id)
-    with graph_for(claim_id, llm) as work:
-        saved = work.get_state(config)
+    claim_id = claim["claim_id"]
+    config = config_for(claim_id, claim["thread_id"], run)
+    with graph_for(claim_id, run, llm) as agent:
+        saved = agent.get_state(config)
         if saved.interrupts:  # an unfinished claim isn't held, so it's signed off
-            pay_after_sign_off(work, config)
+            pay_after_sign_off(agent, config)
             return
         if saved.next:
-            work.invoke(None, config, durability="sync")
+            agent.invoke(None, config, durability="sync")
         elif saved.created_at is None and claim["decision"] is None:
-            work.invoke(first_state(claim_id), config, durability="sync")
+            agent.invoke(first_state(claim_id), config, durability="sync")
         # A sign-off can arrive before the work reaches its pause.
-        if work.get_state(config).interrupts and not held(claim_id):
-            pay_after_sign_off(work, config)
+        if agent.get_state(config).interrupts and not held(claim_id):
+            pay_after_sign_off(agent, config)
 
 
-def pay_after_sign_off(work: CompiledStateGraph, config: RunnableConfig) -> None:
+def pay_after_sign_off(agent: CompiledStateGraph, config: RunnableConfig) -> None:
     """Resume the graph from its pause. Only the payment is left, which is safe to
     repeat, so save once at the end: a handler is waiting to see it paid."""
-    work.invoke(Command(resume=True), config, durability="exit")
+    agent.invoke(Command(resume=True), config, durability="exit")
+
+
+def get_claim(claim_id: str) -> dict[str, Any]:
+    """The backend's record of a claim."""
+    return call_backend("GET", f"/api/claims/{claim_id}")
 
 
 def held(claim_id: str) -> bool:
     """Whether a claim waits for a handler's sign-off."""
-    claim = call_backend("GET", f"/api/claims/{claim_id}")
-    return claim["status"] == "waiting_for_sign_off"
+    return get_claim(claim_id)["status"] == "waiting_for_sign_off"
 
 
-def describe(error: Exception) -> str:
+def due(claim: dict[str, Any]) -> bool:
+    """Whether a claim is approved, not held and not paid."""
+    decision = claim["decision"]
+    approved = decision is not None and decision["decision"] == "approve"
+    held_back = claim["status"] == "waiting_for_sign_off"
+    return approved and not held_back and not claim["payment"]
+
+
+def describe(error: BaseException) -> str:
     """A short reason for a failure, for the claim's record and the report."""
     lines = str(error).splitlines()
     return f"{type(error).__name__}: {lines[0] if lines else 'no detail'}"[:300]
 
 
-def fail(claim_id: str, reason: str) -> str:
+def fail(claim_id: str, reason: str) -> Report:
     """Count a failure on a claim, and report where it went."""
     claim = call_backend("POST", f"/api/claims/{claim_id}/fail", {"reason": reason})
     if claim["status"] == "left_for_handler":
-        return f"{claim_id}  failed twice, left for a handler: {reason}"
-    return f"{claim_id}  failed once, back in the queue: {reason}"
+        return Report(f"{claim_id}  failed twice, left for a handler: {reason}")
+    return Report(f"{claim_id}  failed once, back in the queue: {reason}", again=True)
 
 
 def outcome(claim: dict[str, Any]) -> str:
@@ -167,202 +182,76 @@ def outcome(claim: dict[str, Any]) -> str:
     return line
 
 
-class Report(NamedTuple):
-    """What became of one claim: its line, and whether it was started."""
-
-    line: str
-    started: bool
-
-
-def attempt(claim_id: str, llm: BaseChatModel | None = None) -> Report:
-    """Work one waiting claim with a fresh claim agent, and report what became of
-    it. A claim that fails before it's decided goes back in the queue, or is left
-    for a handler when it has failed before. The line comes from the backend's
-    record, never from the agent's own words."""
+def try_claim(
+    claim_id: str, run: Run | None = None, llm: BaseChatModel | None = None
+) -> Report:
+    """Carry on with a claim whose work was stopped, or start a waiting one with a
+    fresh claim agent, and report what became of it. A claim that fails before it's
+    decided goes back in the queue, or is left for a handler when it has failed
+    before. The line comes from the backend's record, never from the agent's own
+    words. A rate limit or a timeout is let through and settles nothing, so the next
+    try carries on from the last saved step, as the same attempt."""
     problem = NO_DECISION
+    claim = get_claim(claim_id)
     try:
-        run(claim_id, str(uuid.uuid4()), llm)
+        if claim["status"] == "in_progress" or due(claim):
+            carry_on(claim, run, llm)
+        else:
+            start(claim_id, str(uuid.uuid4()), run, llm)
     except NotStarted as error:
-        return Report(f"{claim_id}  not started: {error}", started=False)
-    except Exception as error:  # any failure before a decision is counted
+        return Report(f"{claim_id}  not started: {error}")
+    except BUSY:
+        raise
+    except Exception as error:  # any other failure before a decision is counted
         problem = describe(error)
-    return Report(settle(claim_id, problem), started=True)
+    finally:
+        tracing.send()
+    return settle(claim_id, problem)
 
 
-def finish(claim: dict[str, Any], llm: BaseChatModel | None = None) -> str:
-    """Carry on with an unfinished claim, and report what became of it."""
-    problem = NO_DECISION
+def settle(claim_id: str, problem: str) -> Report:
+    """Finish a claim once its agent has ended. If the backend refuses or is too
+    slow, say so in the claim's line, so the run goes on. A slow backend may have
+    done the work, so the line doesn't say where the claim went."""
     try:
-        carry_on(claim, llm)
-    except Exception as error:  # as in attempt
-        problem = describe(error)
-    return settle(claim["claim_id"], problem)
-
-
-def settle(claim_id: str, problem: str) -> str:
-    """Finish a claim once its agent has ended, and send its trace. If the backend
-    refuses or is too slow, say so in the claim's line, so the run goes on. A slow
-    backend may have done the work, so the line doesn't say where the claim went."""
-    try:
-        line = fail_or_pay(claim_id, problem)
+        return fail_or_pay(claim_id, problem)
     except (BackendError, httpx.ReadTimeout) as error:
-        line = f"{claim_id}  not confirmed: {describe(error)}. {SEE_DASHBOARD}"
-    tracing.send()
-    return line
+        return Report(f"{claim_id}  not confirmed: {describe(error)}. {SEE_DASHBOARD}")
 
 
-def fail_or_pay(claim_id: str, problem: str) -> str:
+def fail_or_pay(claim_id: str, problem: str) -> Report:
     """Fail a claim left undecided, or pay an approval that wasn't paid."""
-    claim = call_backend("GET", f"/api/claims/{claim_id}")
+    claim = get_claim(claim_id)
     if claim["decision"] is None:
         return fail(claim_id, problem)
     if problem != NO_DECISION:
         logger.warning("%s failed after its decision: %s", claim_id, problem)
-    return outcome(pay_if_due(claim))
+    if due(claim):
+        amount = {"amount": claim["decision"]["payout"]}
+        claim = call_backend("POST", f"/api/claims/{claim_id}/payment", amount)
+    return Report(outcome(claim))
 
 
-def pay_if_due(claim: dict[str, Any]) -> dict[str, Any]:
-    """Pay an approval that isn't held or paid. The backend refuses the rest."""
-    decision = claim["decision"]
-    held_back = claim["status"] == "waiting_for_sign_off"
-    if decision["decision"] != "approve" or claim["payment"] or held_back:
-        return claim
-    path = f"/api/claims/{claim['claim_id']}/payment"
-    return call_backend("POST", path, {"amount": decision["payout"]})
-
-
-def unfinished() -> list[dict[str, Any]]:
-    """The claims whose work was stopped, or that were signed off and not paid."""
-    return call_backend("GET", "/api/unfinished-claims")
+def work(claim_id: str, run: Run) -> None:
+    """Work one of a run's claims, and once more if it fails and goes back in the
+    queue. Print what became of each try. This is the only part of the claim agent
+    that the dispatcher uses."""
+    report = try_claim(claim_id, run)
+    print(report.line, flush=True)
+    if report.again:
+        print(try_claim(claim_id, run).line, flush=True)
 
 
 def work_claim(claim_id: str, llm: BaseChatModel | None = None) -> str:
-    """Work one claim, or carry on with it if its work was stopped, and report it
-    in one line."""
-    for claim in unfinished():
-        if claim["claim_id"] == claim_id:
-            return finish(claim, llm)
-    return attempt(claim_id, llm).line
-
-
-class Queue:
-    """One run of the queue: its cap, and the claims it has worked."""
-
-    def __init__(self, cap: int, llm: BaseChatModel | None) -> None:
-        self.cap = cap
-        self.llm = llm
-        self.places = cap
-        self.worked: list[str] = []
-
-    def carry_on(self, claim: dict[str, Any]) -> str:
-        """Carry on with a claim that a stopped run left, which takes no place."""
-        self.worked.append(claim["claim_id"])
-        line = finish(claim, self.llm)
-        print(line, flush=True)
-        return line
-
-    def work(self, claim_id: str) -> str:
-        """Work a claim, unless it would take a place beyond the cap. A retry
-        of a claim this run worked doesn't take a new place (D-03)."""
-        new = claim_id not in self.worked
-        if new and not self.places:
-            return (
-                f"{claim_id}  not started: The run's cap of {self.cap} claims"
-                " is reached"
-            )
-        report = attempt(claim_id, self.llm)
-        if report.started and new:
-            self.worked.append(claim_id)
-            self.places -= 1
-        print(report.line, flush=True)
-        return report.line
-
-    def missed(self) -> list[str]:
-        """The waiting claims the run should still work: those it worked that
-        are back in the queue, and enough new ones to fill its places (D-08)."""
-        waiting = waiting_claims()
-        new = [c for c in waiting if c not in self.worked][: self.places]
-        return sorted([c for c in waiting if c in self.worked] + new)
-
-
-def waiting_claims() -> list[str]:
-    """The ids of the claims waiting in the queue."""
-    claims = call_backend("GET", "/api/claims")
-    return [c["claim_id"] for c in claims if c["status"] == "waiting"]
-
-
-def work_queue(
-    cap: int | None = None,
-    llm: BaseChatModel | None = None,
-    claim_llm: BaseChatModel | None = None,
-) -> str:
-    """Run the queue. First carry on with the claims a stopped run left. Then a
-    queue agent hands each waiting claim to a fresh claim agent, up to the cap,
-    and keeps its to-do list. Print each claim's line as it's worked, then the
-    run's summary, and return the summary."""
-    stopped = unfinished()
-    undecided = [c for c in stopped if c["decision"] is None]
-    waiting = waiting_claims()
-    if not stopped and not waiting:
-        print(NOTHING_WAITING)
-        return NOTHING_WAITING
-    cap = cap or max(len(waiting) + len(undecided), 1)
-    run_id = call_backend("POST", "/api/runs", {"cap": cap, "model": model_name()})[
-        "run_id"
-    ]
-    queue = Queue(cap, claim_llm)
+    """Work one claim outside any run, or carry on with it if its work was stopped,
+    and report it in one line."""
     try:
-        carried_on = [queue.carry_on(claim) for claim in stopped]
-        if waiting_claims():
-            summary = hand_out_claims(queue, run_id, carried_on, llm)
-        else:
-            summary = "\n".join([CARRIED_ON, *carried_on])
-    except Exception as error:  # the run finishes, with the reason it stopped
-        summary = f"The run stopped: {describe(error)}"
-    call_backend("POST", f"/api/runs/{run_id}/finish", {"summary": summary})
-    print(summary)
-    return summary
+        return try_claim(claim_id, llm=llm).line
+    except BUSY as error:
+        return left_as_it_is(claim_id, error)
 
 
-def hand_out_claims(
-    queue: Queue, run_id: int, carried_on: list[str], llm: BaseChatModel | None
-) -> str:
-    """Have the queue agent work the waiting claims, point out any it missed, and
-    return its summary."""
-
-    @tool("work_claim")
-    def hand_out(claim_id: str) -> str:
-        """Work one claim with a fresh claim agent, and get back a one-line
-        report of what became of it."""
-        # In a context of its own, or the claim's graph would run as a part of the
-        # queue agent's, and its trace would lose its session.
-        return Context().run(queue.work, claim_id)
-
-    agent = create_agent(
-        llm or model(),
-        tools=[*queue_tools(run_id), hand_out],
-        system_prompt=call_backend("GET", "/api/instructions")["queue"],
-        middleware=limits(QUEUE_CALLS + CALLS_PER_PLACE * queue.cap),
-        checkpointer=InMemorySaver(),
-    )
-    config: RunnableConfig = {"configurable": {"thread_id": f"run-{run_id}"}}
-    message = f"Run {run_id}. Work the waiting claims, at most {queue.cap} new claims."
-    if carried_on:
-        message += "\n\n" + "\n".join([CARRIED_ON, *carried_on])
-    summary, missed = NO_SUMMARY, []
-    for reminder in range(REMINDERS + 1):
-        if reminder:
-            message = (
-                "These claims are still waiting and this run should work them:"
-                f" {', '.join(missed)}. Work them before you finish."
-            )
-        state = agent.invoke(
-            {"messages": [{"role": "user", "content": message}]}, config
-        )
-        summary = state["messages"][-1].text or NO_SUMMARY
-        missed = queue.missed()
-        if not missed:
-            return summary
-    return (
-        f"{summary}\n\nMissed: {', '.join(missed)} still waiting when the run finished."
-    )
+def left_as_it_is(claim_id: str, error: BaseException) -> str:
+    """Report a claim whose work stopped partway, for the next dispatch to finish."""
+    left = "left in progress" if isinstance(error, BUSY) else "not reached"
+    return f"{claim_id}  {left}: {describe(error)}"

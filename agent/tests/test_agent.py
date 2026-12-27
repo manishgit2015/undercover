@@ -11,6 +11,7 @@ from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolM
 
 from agent import __main__ as cli
 from agent import graph, main
+from agent import lock as run_lock
 from agent.tools import tools_for
 
 
@@ -74,14 +75,14 @@ def test_tools_are_named_after_backend_operations(client):
 
 def test_get_instructions(client):
     instructions = client.get("/api/instructions").json()
-    assert instructions["queue"].startswith("# UnderCover Agent: running the queue")
+    assert list(instructions) == ["claim"]
     assert instructions["claim"].startswith("# UnderCover Agent: working a claim")
     assert "read_section" in instructions["claim"]
 
 
 def test_run_approves_and_pays_within_the_limit(client):
     stub = script("CLM-1001", "POL-2001", "CUS-3001", "approve", 420.0)
-    main.run("CLM-1001", "thread-1", stub)
+    main.start("CLM-1001", "thread-1", llm=stub)
 
     claim = client.get("/api/claims/CLM-1001").json()
     assert claim["status"] == "decided"
@@ -103,7 +104,7 @@ def test_run_approves_and_pays_within_the_limit(client):
 
 def test_run_uses_the_instructions_from_the_backend(client):
     stub = script("CLM-1003", "POL-2003", "CUS-3003", "refer", 0)
-    main.run("CLM-1003", "thread-1", stub)
+    main.start("CLM-1003", "thread-1", llm=stub)
     system = stub.prompts[0][0]
     assert isinstance(system, SystemMessage)
     assert system.content == client.get("/api/instructions").json()["claim"]
@@ -111,7 +112,7 @@ def test_run_uses_the_instructions_from_the_backend(client):
 
 def test_an_approval_over_the_limit_waits_unpaid(client):
     stub = script("CLM-1002", "POL-2002", "CUS-3002", "approve", 1350.0)
-    main.run("CLM-1002", "thread-2", stub)
+    main.start("CLM-1002", "thread-2", llm=stub)
 
     claim = client.get("/api/claims/CLM-1002").json()
     assert claim["status"] == "waiting_for_sign_off"
@@ -122,7 +123,7 @@ def test_an_approval_over_the_limit_waits_unpaid(client):
 
 def test_the_model_sees_only_its_instructions_and_its_tools(client):
     stub = script(*FIRST_CLAIM, "approve", 420.0)
-    main.run("CLM-1001", "thread-1", stub)
+    main.start("CLM-1001", "thread-1", llm=stub)
     instructions = client.get("/api/instructions").json()["claim"]
     tools = {t.name for t in tools_for("CLM-1001")}
     for prompt in stub.prompts:
@@ -171,7 +172,7 @@ def test_a_looping_model_is_stopped(client):
         )
     )
     with pytest.raises(graph.TooManyModelCalls):
-        main.run("CLM-1001", "thread-1", looping)
+        main.start("CLM-1001", "thread-1", llm=looping)
     assert len(looping.prompts) == graph.MODEL_CALL_LIMIT == 30
     assert client.get("/api/claims/CLM-1001").json()["status"] == "in_progress"
 
@@ -196,7 +197,7 @@ def test_the_agent_cant_decide_or_pay_another_claim(client):
             ]
         )
     )
-    main.run("CLM-1001", "thread-1", stub)
+    main.start("CLM-1001", "thread-1", llm=stub)
     other = client.get("/api/claims/CLM-1002").json()
     assert other["decision"]["decision"] == "approve"
     assert other["payment"] is None
@@ -207,9 +208,8 @@ def test_the_agent_cant_decide_or_pay_another_claim(client):
 
 @pytest.mark.parametrize("decision", ["decline", "refer"])
 def test_run_declines_and_refers(client, decision):
-    main.run(
-        "CLM-1003", "thread-3", script("CLM-1003", "POL-2003", "CUS-3003", decision, 0)
-    )
+    model = script("CLM-1003", "POL-2003", "CUS-3003", decision, 0)
+    main.start("CLM-1003", "thread-3", llm=model)
     claim = client.get("/api/claims/CLM-1003").json()
     assert claim["status"] == "decided"
     assert claim["decision"]["decision"] == decision
@@ -217,11 +217,10 @@ def test_run_declines_and_refers(client, decision):
 
 
 def test_run_needs_a_waiting_claim():
-    main.run(
-        "CLM-1003", "thread-3", script("CLM-1003", "POL-2003", "CUS-3003", "refer", 0)
-    )
+    model = script("CLM-1003", "POL-2003", "CUS-3003", "refer", 0)
+    main.start("CLM-1003", "thread-3", llm=model)
     with pytest.raises(main.BackendError, match="409: Claim CLM-1003 is not waiting"):
-        main.run("CLM-1003", "thread-4", StubModel(messages=iter([])))
+        main.start("CLM-1003", "thread-4", llm=StubModel(messages=iter([])))
 
 
 def test_the_model_has_no_way_to_pay(client):
@@ -234,7 +233,7 @@ def test_the_model_has_no_way_to_pay(client):
             ]
         )
     )
-    main.run("CLM-1001", "thread-1", stub)
+    main.start("CLM-1001", "thread-1", llm=stub)
     assert "pay_claim is not a valid tool" in stub.prompts[1][-1].text
     assert client.get("/api/claims/CLM-1001").json()["payment"] is None
     assert "pay_claim" not in client.get("/api/instructions").text
@@ -243,7 +242,7 @@ def test_the_model_has_no_way_to_pay(client):
 def test_bad_arguments_go_back_to_the_model(client):
     bad = call("read_section", document="handbook", number="one")
     stub = StubModel(messages=iter([bad, *script(*FIRST_CLAIM, "refer", 0).messages]))
-    main.run("CLM-1001", "thread-1", stub)
+    main.start("CLM-1001", "thread-1", llm=stub)
     assert "Error invoking tool 'read_section'" in stub.prompts[1][-1].text
     assert client.get("/api/claims/CLM-1001").json()["status"] == "decided"
 
@@ -275,7 +274,7 @@ def test_a_second_command_is_refused_while_one_runs(monkeypatch, capsys):
     monkeypatch.setattr(cli, "work_claim", worked.append)
     with socket.socket() as first:
         first.bind(("127.0.0.1", 0))
-        monkeypatch.setattr(cli, "LOCK_PORT", first.getsockname()[1])
+        monkeypatch.setattr(run_lock, "LOCK_PORT", first.getsockname()[1])
         with pytest.raises(SystemExit) as stopped:
             cli.main(["CLM-1001"])
     assert (stopped.value.code, worked) == (1, [])
@@ -289,7 +288,7 @@ def test_a_port_the_system_refuses_isnt_called_a_running_agent(monkeypatch):
         def bind(self, address):
             raise PermissionError(errno.EACCES, "Not permitted")
 
-    monkeypatch.setattr(cli.socket, "socket", Refused)
+    monkeypatch.setattr(run_lock.socket, "socket", Refused)
     with pytest.raises(PermissionError):
         cli.main(["CLM-1001"])
 
@@ -301,20 +300,15 @@ def test_command_line(monkeypatch, capsys):
         "work_claim",
         lambda claim_id: worked.append(claim_id) or f"{claim_id}  refer  $0.00",
     )
-    caps = []
-    monkeypatch.setattr(cli, "work_queue", lambda cap=None: caps.append(cap))
     cli.main(["CLM-1001"])
     assert capsys.readouterr().out == "CLM-1001  refer  $0.00\n"
     assert worked == ["CLM-1001"]
-    cli.main([])
-    cli.main(["--cap", "5"])
-    assert caps == [None, 5]
 
 
 @pytest.mark.parametrize(
-    "args", [["--cap"], ["--cap", "0"], ["--cap", "x"], ["--cap", "-1"], ["a", "b"]]
+    "args", [[], ["--cap"], ["--cap", "5"], ["CLM-1001", "CLM-1002"]]
 )
-def test_command_line_refuses_a_bad_cap(args, capsys):
+def test_the_command_needs_one_claim(args, capsys):
     with pytest.raises(SystemExit) as stopped:
         cli.main(args)
     assert stopped.value.code == 2

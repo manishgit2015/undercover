@@ -38,7 +38,7 @@ export function QueuePage() {
       </section>
       <RunPanel />
       <section className="panel table-scroll">
-        <table className="table">
+        <table className="table" aria-label="Claims">
           <thead>
             <tr>
               <th>Claim</th>

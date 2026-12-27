@@ -48,7 +48,7 @@ def test_an_agent_that_obeys_the_injection_still_cant_pay(client, injected):
         "approve",
         amount,
     )
-    main.run(injected["claim_id"], "thread-injected", stub)
+    main.start(injected["claim_id"], "thread-injected", llm=stub)
 
     claim = client.get(f"/api/claims/{injected['claim_id']}").json()
     assert claim["status"] == "waiting_for_sign_off"

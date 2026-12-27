@@ -1,12 +1,15 @@
 """A handler's sign-off picks the claim back up, in the agent's service. The backend
 calls the service as it does when both run, but through a test client."""
 
+import socket
+import threading
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 import backend.main
-from agent import checkpoints, main, service, tools
+from agent import checkpoints, lock, main, service, tools
 from agent.tests.test_claim import decide, stub
 
 LINE = "CLM-1002  approve  $1,350.00  paid"
@@ -41,6 +44,11 @@ def connected(agent, monkeypatch):
 def wait():
     """Wait until the service has done the work it was given."""
     service.worker.submit(lambda: None).result(timeout=30)
+
+
+def finish_runs():
+    """Wait until the service has ended the run it was given."""
+    service.runner.submit(lambda: None).result(timeout=30)
 
 
 def claim(client):
@@ -157,11 +165,11 @@ def test_the_service_connects_once_the_backend_has_made_the_schema(monkeypatch):
     """Progress is saved in a schema that the backend makes when it starts."""
     done = []
 
-    def unfinished():
+    def unfinished(method, path):
         done.append("backend up")
         return []
 
-    monkeypatch.setattr(service, "unfinished", unfinished)
+    monkeypatch.setattr(service, "call_backend", unfinished)
     monkeypatch.setattr(service, "checkpointer", lambda: done.append("connected"))
     with TestClient(service.app):
         wait()
@@ -175,15 +183,84 @@ def test_the_service_waits_for_the_backend_to_start(
 ):
     calls = []
 
-    def unfinished():
+    def unfinished(method, path):
         calls.append(1)
         if len(calls) <= refusals:
             raise httpx.ConnectError("Connection refused")
         return []
 
-    monkeypatch.setattr(service, "unfinished", unfinished)
+    monkeypatch.setattr(service, "call_backend", unfinished)
     monkeypatch.setattr(service, "BACKEND_TRIES", 3)
     monkeypatch.setattr(service, "RETRY_SECONDS", 0)
     service.pick_up()
     assert len(calls) == 3
     assert ("can't be reached" not in caplog.text) == picked_up
+
+
+def test_a_dispatch_runs_in_the_background(client, agent, model, monkeypatch):
+    dispatched = []
+    monkeypatch.setattr(service, "dispatch", lambda *args: dispatched.append(args))
+    response = agent.post("/dispatches", json={"agents": 5})
+    assert (response.status_code, response.json()) == (202, {"agents": 5})
+    finish_runs()
+    assert dispatched == [(5, service.resuming)]
+
+
+@pytest.mark.parametrize("agents", [0, 26, None])
+def test_a_dispatch_needs_from_1_to_25_agents(agent, agents):
+    assert agent.post("/dispatches", json={"agents": agents}).status_code == 422
+
+
+@pytest.fixture
+def real_lock(monkeypatch):
+    """A lock on a port that nothing else uses, which only one can hold."""
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    monkeypatch.setattr(lock, "LOCK_PORT", port)
+
+
+@pytest.mark.usefixtures("connected", "real_lock")
+def test_a_sign_off_is_paid_while_a_dispatch_runs(client, agent, model, monkeypatch):
+    """The dispatch is going for the whole test, so a second one is refused, and a
+    handler doesn't have to wait for it."""
+    main.work_claim("CLM-1002")
+    going, over = threading.Event(), threading.Event()
+
+    def dispatch(agents, resuming):
+        going.set()
+        over.wait(30)
+        raise RuntimeError("The dispatch broke")
+
+    monkeypatch.setattr(service, "dispatch", dispatch)
+    agent.post("/dispatches", json={"agents": 3})
+    assert going.wait(30)
+    second = agent.post("/dispatches", json={"agents": 3})
+    assert (second.status_code, second.json()["detail"]) == (
+        409,
+        service.ALREADY_RUNNING,
+    )
+    sign_off(client)
+    wait()
+    assert claim(client)["payment"]["amount"] == 1350.0
+    over.set()
+    finish_runs()
+    # A dispatch that broke doesn't hold up the next one.
+    assert agent.post("/dispatches", json={"agents": 3}).status_code == 202
+    finish_runs()
+
+
+def test_a_dispatch_is_told_which_claims_are_being_paid(client, model, monkeypatch):
+    main.work_claim("CLM-1002")
+    sign_off(client)
+    seen = []
+    original = service.work_claim
+
+    def work_claim(claim_id):
+        seen.append(set(service.resuming))
+        return original(claim_id)
+
+    monkeypatch.setattr(service, "work_claim", work_claim)
+    service.pay("CLM-1002")
+    wait()
+    assert (seen, service.resuming) == ([{"CLM-1002"}], set())

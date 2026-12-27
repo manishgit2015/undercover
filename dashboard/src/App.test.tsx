@@ -5,9 +5,9 @@ import { App } from "./App";
 import {
   Refusal,
   claim,
+  dispatch,
   history,
   policy,
-  run,
   stubApi,
   summary,
 } from "./testing";
@@ -55,60 +55,83 @@ it("shows the queue with counts by state", async () => {
   expect(screen.getAllByText("Jul 20, 2026")).toHaveLength(3);
 });
 
-it("shows the current run with its to-do list", async () => {
-  stubApi({ "GET /api/claims": [summary], "GET /api/runs/latest": run });
-  renderAt("/");
+async function runPanel() {
   const panel = (
-    await screen.findByRole("heading", { name: "Current run" })
+    await screen.findByRole("heading", { name: "Latest dispatch" })
   ).closest("section");
   if (!panel) throw new Error("No run panel");
-  const shown = within(panel);
-  expect(await shown.findByText("Running")).toBeDefined();
-  expect(shown.getByText("deepseek/deepseek-v4.1-flash")).toBeDefined();
-  expect(shown.getByText("1 of 4 done")).toBeDefined();
-  const items = within(shown.getByRole("list", { name: "To-do list" }))
-    .getAllByRole("listitem")
-    .map((item) => item.textContent);
-  expect(items).toEqual([
-    "Work CLM-1001Done",
-    "Work CLM-1002In progress",
-    "Work CLM-1009Left for a handler",
-    "Check for missed claimsTo do",
-  ]);
-  expect(shown.queryByRole("heading", { name: "Summary" })).toBeNull();
-});
+  return within(panel);
+}
 
-it("shows a finished run's summary", async () => {
+it("shows a running dispatch with each claim, the cost and the time", async () => {
   stubApi({
     "GET /api/claims": [summary],
-    "GET /api/runs/latest": {
-      ...run,
-      cap: 1,
+    "GET /api/dispatches/latest": dispatch,
+  });
+  renderAt("/");
+  const panel = await runPanel();
+  expect(await panel.findByText("Running")).toBeDefined();
+  expect(panel.getByText("openai/gpt-6-luna")).toBeDefined();
+  expect(panel.getByText("$0.0062")).toBeDefined();
+  const claims = within(
+    panel.getByRole("list", { name: "The dispatch's claims" }),
+  );
+  expect(claims.getAllByRole("listitem").map((c) => c.textContent)).toEqual([
+    "CLM-1001Approved$0.0041, 1 min 35 s",
+    "CLM-1002In progress$0.0021, 21 s",
+    "CLM-1009In progressNot reported, 3 s",
+    "CLM-1010Waiting",
+  ]);
+  expect(panel.queryByRole("heading", { name: "Summary" })).toBeNull();
+});
+
+it("shows a finished dispatch's summary from the records", async () => {
+  stubApi({
+    "GET /api/claims": [summary],
+    "GET /api/dispatches/latest": {
+      ...dispatch,
       status: "finished",
-      finished_at: "2026-12-10T14:35:00+00:00",
-      summary: "Worked 1 claim: 1 approved.",
-      todos: [],
+      finished_at: "2026-12-27T14:06:35+00:00",
+      seconds: 95,
+      summary: {
+        approved: 2,
+        declined: 1,
+        referred: 3,
+        waiting_for_sign_off: [
+          { claim_id: "CLM-1003", payout: 1350 },
+          { claim_id: "CLM-1004", payout: 2000 },
+        ],
+        left_for_handler: ["CLM-1006"],
+        in_progress: [],
+        waiting: [],
+      },
     },
   });
   renderAt("/");
-  expect(await screen.findByText("Worked 1 claim: 1 approved.")).toBeDefined();
-  expect(screen.getByText("Finished")).toBeDefined();
-  expect(screen.getByText("claim")).toBeDefined();
+  const panel = await runPanel();
   expect(
-    screen.getByText("The agent hasn't written its list yet."),
+    await panel.findByText("2 approved, 1 declined and 3 referred."),
   ).toBeDefined();
+  expect(panel.getByText("Finished")).toBeDefined();
+  expect(panel.getByText("1 min 35 s")).toBeDefined();
+  const held = panel.getByText("Waiting for a sign-off").nextElementSibling;
+  expect(held?.textContent).toBe("CLM-1003 ($1,350.00), CLM-1004 ($2,000.00)");
+  expect(
+    panel.getByRole("link", { name: "CLM-1006" }).getAttribute("href"),
+  ).toBe("/claims/CLM-1006");
+  expect(panel.queryByText("Still in progress")).toBeNull();
 });
 
-it("says when there's no run yet", async () => {
+it("says when there's no dispatch yet", async () => {
   stubApi({ "GET /api/claims": [summary] });
   renderAt("/");
-  expect(await screen.findByText(/No run yet/)).toBeDefined();
+  expect(await screen.findByText("No dispatch yet.")).toBeDefined();
 });
 
-it("shows an error when the run can't load", async () => {
+it("shows an error when the dispatch can't load", async () => {
   stubApi({
     "GET /api/claims": [summary],
-    "GET /api/runs/latest": new Refusal(500, "The run is unavailable"),
+    "GET /api/dispatches/latest": new Refusal(500, "The run is unavailable"),
   });
   renderAt("/");
   expect((await screen.findByRole("alert")).textContent).toBe(
@@ -180,17 +203,10 @@ it("shows other errors loading a claim", async () => {
 
 it("shows the agent's instructions read only", async () => {
   stubApi({
-    "GET /api/instructions": {
-      queue: "# Running the queue",
-      claim: "# Working a claim",
-    },
+    "GET /api/instructions": { claim: "# Working a claim" },
   });
   renderAt("/instructions");
-  expect(await screen.findByText("# Running the queue")).toBeDefined();
-  expect(screen.getByText("# Working a claim")).toBeDefined();
-  expect(
-    screen.getByRole("heading", { name: "Running the queue" }),
-  ).toBeDefined();
+  expect(await screen.findByText("# Working a claim")).toBeDefined();
   expect(
     screen.getByRole("heading", { name: "Working a claim" }),
   ).toBeDefined();

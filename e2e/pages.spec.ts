@@ -5,8 +5,9 @@ test("the queue lists every claim", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Claims queue" }),
   ).toBeVisible();
-  await expect(page.locator("tbody tr")).toHaveCount(25);
-  const last = page.getByRole("row").filter({ hasText: "CLM-1025" });
+  const queue = page.getByRole("table", { name: "Claims" });
+  await expect(queue.locator("tbody tr")).toHaveCount(25);
+  const last = queue.getByRole("row").filter({ hasText: "CLM-1025" });
   await expect(last.getByText("Waiting")).toBeVisible();
 });
 
@@ -21,7 +22,7 @@ test("the queue follows the brand in dark mode", async ({ page }) => {
   );
   expect(background).toBe("rgb(4, 35, 46)");
   const run = page.locator("section", {
-    has: page.getByRole("heading", { name: "Current run" }),
+    has: page.getByRole("heading", { name: "Latest dispatch" }),
   });
   await expect(run).toBeVisible();
   const panel = await run.evaluate((element) => {
@@ -47,13 +48,7 @@ test("the header opens the instructions", async ({ page }) => {
   await page.getByRole("link", { name: "Instructions" }).click();
   await expect(page).toHaveURL("/instructions");
   await expect(
-    page.getByRole("heading", { name: "Running the queue" }),
-  ).toBeVisible();
-  await expect(
     page.getByRole("heading", { name: "Working a claim" }),
-  ).toBeVisible();
-  await expect(
-    page.getByText(/hand each claim to a claim agent/),
   ).toBeVisible();
   await expect(page.getByText(/Use `list_sections`/)).toBeVisible();
 });

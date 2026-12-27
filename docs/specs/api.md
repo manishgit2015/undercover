@@ -36,14 +36,14 @@ All paths start with `/api`. There are 26 operations.
 | `start_work` | POST `/claims/{claim_id}/work` | `{"run_id": int \| null}` | 200 `Work`, on the claim's thread | 404 claim or run, 409 not started, 422 |
 | `record_model_call` | POST `/work/{work_id}/model-calls` | `{"input_tokens" ≥0, "output_tokens" ≥0, "cost" ≥0 \| null, "seconds" ≥0}` | 200 `ModelCall` | 404, 422 |
 | `finish_work` | POST `/work/{work_id}/finish` | `{"seconds" ≥0}` | 200 `Work` | 404, 422 |
-| `start_run` | POST `/runs` | `{"cap": int ≥1, "model": str ≥1 char}` | 200 `Run`, `running`. Any earlier run still running becomes `stopped` (FR-LC-12) | 422 |
-| `get_latest_run` | GET `/runs/latest` | none | 200 `Run`, the newest | 404 no run yet |
-| `write_todos` | POST `/runs/{run_id}/todos` | `{"todos": Todo[]}` | 200 `Run`, its list replaced in order | 404, 409 not running, 422 |
-| `finish_run` | POST `/runs/{run_id}/finish` | `{"summary": str ≥1 char}` | 200 `Run`, `finished` | 404, 409 not running, 422 |
+| `create_dispatch` | POST `/dispatches` | `{"agents": int 1 to 25, "model": str ≥1 char, "reasoning_effort": str ≥1 char}` | 200 `Run`, `running`. Any earlier run still running becomes `stopped` (FR-LC-12) | 422 |
+| `get_latest_dispatch` | GET `/dispatches/latest` | none | 200 `Dispatch`, the newest | 404 no dispatch yet |
+| `record_run_claims` | POST `/runs/{run_id}/claims` | `{"claim_ids": str[]}` | 200 `Run`, with its claims kept in order | 404 run or claim, 409 not running, 422 |
+| `finish_run` | POST `/runs/{run_id}/finish` | none | 200 `Run`, `finished` | 404, 409 not running, 422 |
 | `list_sections` | GET `/sections` | none | 200 `SectionRef[]`: the wording's sections, then the manual's | none |
 | `read_section` | GET `/sections/{document}/{number}` | none | 200 `Section` | 404 |
 
-Request validation (422 for a malformed body, such as a zero or negative amount) happens first. Then the refusals are checked in the order listed in the last column, which VC-17 fixes for `pay_claim`. An id that breaks API-R5 gets 422 from any operation. Two to-do lists written at once for one run are both accepted, and the later one replaces the earlier. A request that loses a race to change the same claim gets the same answer as one that arrived after the change (FR-LC-09).
+Request validation (422 for a malformed body, such as a zero or negative amount) happens first. Then the refusals are checked in the order listed in the last column, which VC-17 fixes for `pay_claim`. An id that breaks API-R5 gets 422 from any operation. A request that loses a race to change the same claim gets the same answer as one that arrived after the change (FR-LC-09).
 
 ## Status codes
 
@@ -67,15 +67,17 @@ These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in s
 - **Payment**: `amount`, `paid_at`, and `signed_off_by` and `signed_off_at` from the sign-off, both null for a payout within the limit.
 - **CoveredLine**: `description`, `amount` ≥0, `quantity` ≥1, `kind` (`item`, `electronics`, `cash`, `expense`, `hotel` or `meals_without_receipts`), `nights` ≥0, and above 0 for a hotel, `hours` ≥0, and above 0 for `meals_without_receipts`. Every field is required.
 - **Payout**: `calculation[]` (`step`, `amount`), `payout`, `needs_sign_off`.
-- **Instructions**: `queue`, `claim`.
+- **Instructions**: `claim`.
 - **Policy**: `policy_id`, `customer_id`, `plan`, `add_ons[]`, `purchased_on`, `sold_through`, `trip` (`destination`, `departs_on`, `returns_on`, `trip_cost`), `travelers[]`, `status`.
 - **PreviousClaim**: `claim_id`, `filed_on`, `incident_date`, `claim_type`, `summary`, `outcome`, `amount_paid`.
 - **Handler**: `handler_id`, `name`, `role`, `can_approve_over_limit`. The seeded handlers' email addresses are not stored or served.
 - **Step**: `step_id` (rising), `thread_id`, `kind`, `content`, `created_at`.
 - **Work**: `work_id`, `claim_id`, `run_id` (or null), `thread_id`, `started_at`, `seconds` (or null until it's finished).
 - **ModelCall**: `call_id`, `work_id`, `input_tokens`, `output_tokens`, `cost` (or null), `seconds`, the time its piece of work had taken by then.
-- **Run**: `run_id`, `started_at`, `cap`, `model`, `status` (`running`, `finished` or `stopped`), `summary` (or null), `finished_at` (or null), `todos[]`.
-- **Todo**: `content`, `status` (`to_do`, `in_progress`, `done` or `left_for_handler`).
+- **Run**: `run_id`, `agents` (N), `model`, `reasoning_effort` (`none` when the model isn't told), `status` (`running`, `finished` or `stopped`), `started_at`, `finished_at` (or null), `seconds` (or null until it's finished).
+- **Dispatch**: everything in Run, plus `claims[]` (RunClaim, in the order they were taken), `cost` (or null when no cost was reported) and `summary` (RunSummary).
+- **RunClaim**: `claim_id`, `customer_name`, `status`, `decision` (or null), `payout` (or null), `failures`, and the `cost`, `tokens` and `seconds` of the work on it in this run, every try included, or null.
+- **RunSummary**: `approved`, `declined` and `referred`, which are counts, `waiting_for_sign_off[]` (`claim_id`, `payout`), and the claim ids `left_for_handler[]`, `in_progress[]` and `waiting[]`.
 - **SectionRef**: `document` (`wording` or `manual`), `number`, `title`.
 - **Section**: everything in SectionRef, plus `text`, the section without its heading.
 
@@ -90,7 +92,7 @@ These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in s
 | ID | Verifies | Case | Covered by |
 | --- | --- | --- | --- |
 | VC-03 | Data shapes | Backend models and dashboard types have the same fields | `test_the_dashboards_types_match_the_backends_models` |
-| VC-61 | Operations | Runs: start, the latest, the to-do list replaced in order, finish, and their refusals. Sections: the 12 of the wording and the 14 of the manual, one at a time | `test_start_run`, `test_no_run_yet`, `test_a_run_needs_a_cap_of_at_least_one_and_a_model`, `test_write_todos_replaces_the_list_in_order`, `test_a_to_do_list_written_as_its_run_finishes`, `test_a_todo_needs_a_known_status_and_a_running_run`, `test_finish_run`, `test_list_sections`, `test_read_section` |
+| VC-61 | Operations | Dispatches: create, the latest with its claims in order, its cost, its time and its summary from the records, finish, and their refusals. Sections: the 12 of the wording and the 14 of the manual, one at a time | `test_create_a_dispatch`, `test_no_dispatch_yet`, `test_a_dispatch_has_from_1_to_25_agents`, `test_a_dispatch_shows_its_claims_in_order`, `test_the_summary_comes_from_the_records`, `test_each_run_has_its_own_cost_and_time`, `test_killed_work_has_its_time_up_to_its_last_call`, `test_a_run_takes_claims_only_while_it_runs`, `test_finish_run`, `test_a_run_removed_by_a_reseed_is_not_found`, `test_list_sections`, `test_read_section` |
 | VC-80 | Operations | Work on a claim is recorded on its thread, with its run or with none, and refused for a claim that isn't started and for ids that don't exist | `test_work_on_a_claim_is_recorded_on_its_thread`, `test_work_is_recorded_with_its_run`, `test_work_needs_a_started_claim_and_a_known_run`, `test_a_cost_or_a_time_that_makes_no_sense_is_refused` |
 | VC-04 | API-R1 | Every operation has an id, a one-line docstring and only required inputs | `test_every_operation_follows_the_api_rules` |
-| VC-77 | API-R3, API-R5, SEC-10 | A value out of range gets 422 and changes nothing, in a body or a path. December 26, 2026: these tests passed on Postgres too, where two to-do lists written at once were both accepted, 30 times out of 30 | `test_a_value_out_of_range_is_refused`, `test_an_id_with_a_nul_character_is_refused` |
+| VC-77 | API-R3, API-R5, SEC-10 | A value out of range gets 422 and changes nothing, in a body or a path. December 26, 2026: these tests passed on Postgres too, for the operations of that day | `test_a_value_out_of_range_is_refused`, `test_an_id_with_a_nul_character_is_refused` |

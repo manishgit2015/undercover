@@ -6,7 +6,6 @@ export type Status =
   | "left_for_handler";
 export type DecisionKind = "approve" | "decline" | "refer";
 export type StepKind = "tool_call" | "tool_result" | "message" | "read";
-export type TodoStatus = "to_do" | "in_progress" | "done" | "left_for_handler";
 export type RunStatus = "running" | "finished" | "stopped";
 
 export interface ClaimSummary {
@@ -119,24 +118,51 @@ export interface Step {
 }
 
 export interface Instructions {
-  queue: string;
   claim: string;
-}
-
-export interface Todo {
-  content: string;
-  status: TodoStatus;
 }
 
 export interface Run {
   run_id: number;
-  started_at: string;
-  cap: number;
+  agents: number;
   model: string;
+  reasoning_effort: string;
   status: RunStatus;
-  summary: string | null;
+  started_at: string;
   finished_at: string | null;
-  todos: Todo[];
+  seconds: number | null;
+}
+
+export interface RunClaim {
+  claim_id: string;
+  customer_name: string;
+  status: Status;
+  decision: DecisionKind | null;
+  payout: number | null;
+  failures: number;
+  cost: number | null;
+  tokens: number | null;
+  seconds: number | null;
+}
+
+export interface HeldPayout {
+  claim_id: string;
+  payout: number;
+}
+
+export interface RunSummary {
+  approved: number;
+  declined: number;
+  referred: number;
+  waiting_for_sign_off: HeldPayout[];
+  left_for_handler: string[];
+  in_progress: string[];
+  waiting: string[];
+}
+
+export interface Dispatch extends Run {
+  claims: RunClaim[];
+  cost: number | null;
+  summary: RunSummary;
 }
 
 export class ApiError extends Error {
@@ -182,9 +208,9 @@ export const api = {
       `/api/customers/${encodeURIComponent(customerId)}/claims`,
     ),
   getInstructions: () => request<Instructions>("/api/instructions"),
-  // The latest run, or null before the first run.
-  getLatestRun: () =>
-    request<Run>("/api/runs/latest").catch((error: unknown) => {
+  // The latest dispatch, or null before the first one.
+  getLatestDispatch: () =>
+    request<Dispatch>("/api/dispatches/latest").catch((error: unknown) => {
       if (error instanceof ApiError && error.status === 404) return null;
       throw error;
     }),

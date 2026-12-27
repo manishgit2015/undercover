@@ -1,13 +1,14 @@
 import { expect, it } from "vitest";
 import {
   addOnName,
+  cost,
   date,
   dateTime,
+  duration,
   failures,
   label,
   money,
   runLabels,
-  todoLabels,
 } from "./format";
 
 it("formats money in US dollars", () => {
@@ -41,7 +42,18 @@ it("says how often a claim failed", () => {
   );
 });
 
-it("labels to-do items and runs", () => {
-  expect(todoLabels.to_do).toBe("To do");
+it("formats a model's cost to a hundredth of a cent", () => {
+  expect(cost(0.0041234)).toBe("$0.0041");
+  expect(cost(1.5)).toBe("$1.5000");
+  expect(cost(null)).toBe("Not reported");
+});
+
+it("formats a length of time", () => {
+  expect(duration(46.4)).toBe("46 s");
+  expect(duration(59.6)).toBe("1 min 0 s");
+  expect(duration(754)).toBe("12 min 34 s");
+});
+
+it("labels runs", () => {
   expect(runLabels.stopped).toBe("Stopped");
 });

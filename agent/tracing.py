@@ -19,13 +19,16 @@ def handlers() -> list[BaseCallbackHandler]:
     return [CallbackHandler()] if enabled() else []
 
 
-def claim_config(claim_id: str, thread_id: str) -> RunnableConfig:
-    """The config for work on a claim: its thread, and the Langfuse session that
-    all the work on that thread goes in."""
+def claim_config(claim_id: str, thread_id: str, tags: list[str]) -> RunnableConfig:
+    """The config for work on a claim: its thread, the Langfuse session that all the
+    work on that thread goes in, and the tags that find a whole run's claims."""
     return {
         "configurable": {"thread_id": thread_id},
         "callbacks": handlers(),
-        "metadata": {"langfuse_session_id": f"{claim_id}-{thread_id}"},
+        "metadata": {
+            "langfuse_session_id": f"{claim_id}-{thread_id}",
+            "langfuse_tags": tags,
+        },
         "run_name": claim_id,
     }
 

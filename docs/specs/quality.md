@@ -14,7 +14,7 @@ UnderCover hasn't set service levels. Thresholds marked **[PROPOSED]** are sized
 | NFR-PERF-02 | API latency | **[PROPOSED]** 95% of API requests answered within 200 ms on a developer machine with the seeded data, on SQLite. On Supabase the time is recorded, with no target, because each query is a trip over the internet | `uv run -m scoring.latency` (VC-60). December 25, 2026: p95 2.2 ms on SQLite, and 438 ms on Supabase, with a p50 of 146 ms |
 | NFR-PERF-03 | Freshness | A step or state change shows on screen within one refresh (2 seconds). **[PROPOSED]**: plus 1 second to render | VC-42, VC-44 |
 | NFR-COST-01 | Model spend | **[PROPOSED]** Record the tokens per claim. About $10 is budgeted for the whole course, and `MODEL_NAME=openrouter/free` must still work | From the traces in Langfuse (OBS-07), without a price in dollars. December 25, 2026: 734,378 tokens for 25 claims, about 29,400 each |
-| NFR-CONC-01 | Concurrency | One agent run at a time against one backend process. Each state change is atomic (FR-LC-09), but a second run would carry on with a claim the first is still working, so a second command is refused (FR-AGT-29). **[ASSUMPTION]**: running several agents at once is out of scope | VC-78 |
+| NFR-CONC-01 | Concurrency | One run at a time against one backend process, with up to 25 claim agents at once in it. Each state change is atomic (FR-LC-09), but a second run would carry on with a claim the first is still working, so it's refused (FR-AGT-29). **[ASSUMPTION]**: runs on two machines at once are out of scope | VC-78, VC-82, VC-84 |
 | NFR-PORT-01 | Portability | Everything works on Windows and macOS. Package scripts are `uv run` commands or `.mjs` files | `npm run check` |
 | NFR-MAINT-01 | Maintainability | 80% test coverage minimum in Python and TypeScript, and ruff, pyright, ESLint, Prettier and tsc all clean | `npm run check`. December 26, 2026: Python 98.80%, TypeScript 100% of statements |
 | NFR-A11Y-01 | Accessibility | The dashboard passes the ESLint accessibility rules, and sign-off works from the keyboard alone | ESLint and VC-45 |
@@ -25,7 +25,7 @@ UnderCover hasn't set service levels. Thresholds marked **[PROPOSED]** are sized
 | Level | Tool | What it covers | Rule |
 | --- | --- | --- | --- |
 | Unit and API | pytest with FastAPI's test client | Every operation, every refusal, the API rules, races | No model calls |
-| Agent | pytest with a stub chat model | Tools, steps, the decide-and-pay flow, the queue loop, the turn limit, the injected claim | No model calls: a stub model (`PROCESS.md`) |
+| Agent | pytest with a stub chat model | Tools, steps, the decide-and-pay flow, the dispatcher, the turn limit, the injected claim | No model calls: a stub model (`PROCESS.md`) |
 | Scoring | pytest with synthetic labels | The scoring rules, the report and the held-out store | Never reads `data/evals/` in a test, apart from the isolation check |
 | Dashboard | vitest with Testing Library | Pages, states, errors, sign-off | Mocked `fetch` |
 | End to end | Playwright | The pages, live steps, sign-off with the mouse and the keyboard, dark mode | Own backend on 8001, own dashboard on 5174 (with `npm run dev` stopped, since Vite allows one dev server for a project), and a stand-in for the agent's service on 8003 |

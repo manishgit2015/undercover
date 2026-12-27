@@ -44,8 +44,8 @@ def stub(*messages):
     return StubModel(messages=iter(messages))
 
 
-def raising(claim_id, thread_id, llm=None):
-    """Start the claim as run does, then fail as a provider outage would."""
+def raising(claim_id, thread_id, run=None, llm=None):
+    """Start the claim as start does, then fail as a provider outage would."""
     try:
         main.call_backend(
             "POST", f"/api/claims/{claim_id}/start", {"thread_id": thread_id}
@@ -92,7 +92,7 @@ def test_a_held_approval_waits_for_sign_off(client):
 
 
 def test_a_failed_claim_goes_back_to_the_queue_then_to_a_handler(client, monkeypatch):
-    monkeypatch.setattr(main, "run", raising)
+    monkeypatch.setattr(main, "start", raising)
     assert main.work_claim("CLM-1001") == (
         "CLM-1001  failed once, back in the queue: BackendError: 503: The model is"
         " unavailable"

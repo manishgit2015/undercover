@@ -5,10 +5,10 @@ import os
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated, Any
+from typing import Any
 
 import httpx
-from fastapi import BackgroundTasks, FastAPI, HTTPException, Path, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import (
@@ -16,9 +16,7 @@ from sqlalchemy import (
     RowMapping,
     and_,
     case,
-    delete,
     exists,
-    func,
     insert,
     or_,
     select,
@@ -44,21 +42,17 @@ from backend.database import (
     is_seeded,
     payments,
     policies,
-    runs,
     seed,
     settings,
     sign_offs,
     steps,
-    todos,
 )
 from backend.models import (
-    LARGEST_ID,
     Claim,
     ClaimSummary,
     Decision,
     DecisionRequest,
     FailRequest,
-    FinishRunRequest,
     Handler,
     Id,
     Instructions,
@@ -68,19 +62,16 @@ from backend.models import (
     PayoutRequest,
     Policy,
     PreviousClaim,
-    Run,
     Section,
     SectionRef,
     SignOff,
     SignOffRequest,
     StartRequest,
-    StartRunRequest,
     Step,
     StepRequest,
-    Todo,
-    TodosRequest,
 )
 from backend.payout import Terms, work_out_payout
+from backend.runs import router as runs
 from backend.work import router as work
 
 logger = logging.getLogger(__name__)
@@ -105,6 +96,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
+app.include_router(runs)
 app.include_router(work)
 
 
@@ -116,9 +108,6 @@ def refuse(_: Request, error: RequestValidationError) -> JSONResponse:
         {name: e[name] for name in ("type", "loc", "msg")} for e in error.errors()
     ]
     return JSONResponse({"detail": problems}, 422)
-
-
-RunId = Annotated[int, Path(ge=1, le=LARGEST_ID)]
 
 
 def tell_agent(claim_id: str) -> None:
@@ -244,19 +233,6 @@ def fail(db: Connection, claim_id: str, reason: str) -> None:
         raise HTTPException(409, f"Claim {claim_id} {NOT_IN_PROGRESS}")
 
 
-def find_run(db: Connection, run_id: int) -> Run:
-    """Return one run with its to-do list, or raise a 404."""
-    row = db.execute(select(runs).where(runs.c.run_id == run_id)).mappings().first()
-    if row is None:
-        raise HTTPException(404, f"Run {run_id} not found")
-    items = db.execute(
-        select(*todos.c["content", "status"])
-        .where(todos.c.run_id == run_id)
-        .order_by(todos.c.position)
-    ).mappings()
-    return Run(**row, todos=[Todo(**item) for item in items])
-
-
 def sections(document: str, text: str) -> list[Section]:
     """Split a document into its numbered sections, such as "## 9. Repeat claims"."""
     parts = re.split(r"^## (\d+)\. (.+)$", text, flags=re.MULTILINE)
@@ -332,11 +308,8 @@ def get_claim_history(customer_id: Id, db: Statement) -> list[PreviousClaim]:
 
 @app.get("/api/instructions", operation_id="get_instructions")
 def get_instructions() -> Instructions:
-    """Get the agent's instructions for running the queue and for working a claim."""
-    return Instructions(
-        queue=(INSTRUCTIONS / "queue.md").read_text(encoding="utf-8"),
-        claim=(INSTRUCTIONS / "claim.md").read_text(encoding="utf-8"),
-    )
+    """Get the agent's instructions for working a claim."""
+    return Instructions(claim=(INSTRUCTIONS / "claim.md").read_text(encoding="utf-8"))
 
 
 @app.get("/api/handlers", operation_id="list_handlers")
@@ -467,58 +440,6 @@ def sign_off_claim(
     db.execute(insert(sign_offs).values(claim_id=claim_id, **sign_off.model_dump()))
     tasks.add_task(tell_agent, claim_id)
     return to_claim(find_claim(db, claim_id))
-
-
-@app.post("/api/runs", operation_id="start_run")
-def start_run(request: StartRunRequest, db: Database) -> Run:
-    """Start a run, first marking any run that stopped partway."""
-    db.execute(update(runs).where(runs.c.status == "running").values(status="stopped"))
-    run = insert(runs).values(
-        started_at=now(), status="running", **request.model_dump()
-    )
-    return find_run(db, db.execute(run.returning(runs.c.run_id)).scalar_one())
-
-
-@app.get("/api/runs/latest", operation_id="get_latest_run")
-def get_latest_run(db: Statement) -> Run:
-    """Get the latest run, with its to-do list."""
-    latest = db.execute(select(func.max(runs.c.run_id))).scalar()
-    if latest is None:
-        raise HTTPException(404, "No run yet")
-    return find_run(db, latest)
-
-
-@app.post("/api/runs/{run_id}/todos", operation_id="write_todos")
-def write_todos(run_id: RunId, request: TodosRequest, db: Database) -> Run:
-    """Replace a running run's to-do list with a new one, in order."""
-    find_run(db, run_id)
-    # This update changes nothing. It locks the run, so a second list waits here
-    # and then replaces the first.
-    running = update(runs).where(runs.c.run_id == run_id, runs.c.status == "running")
-    if not db.execute(running.values(status="running")).rowcount:
-        raise HTTPException(409, f"Run {run_id} is not running")
-    db.execute(delete(todos).where(todos.c.run_id == run_id))
-    items = [
-        {"run_id": run_id, "position": position, **todo.model_dump()}
-        for position, todo in enumerate(request.todos)
-    ]
-    if items:
-        db.execute(insert(todos), items)
-    return find_run(db, run_id)
-
-
-@app.post("/api/runs/{run_id}/finish", operation_id="finish_run")
-def finish_run(run_id: RunId, request: FinishRunRequest, db: Database) -> Run:
-    """Finish a running run with a short summary for the handlers."""
-    find_run(db, run_id)
-    changed = db.execute(
-        update(runs)
-        .where(runs.c.run_id == run_id, runs.c.status == "running")
-        .values(status="finished", summary=request.summary, finished_at=now())
-    ).rowcount
-    if not changed:
-        raise HTTPException(409, f"Run {run_id} is not running")
-    return find_run(db, run_id)
 
 
 @app.get("/api/sections", operation_id="list_sections")

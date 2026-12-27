@@ -46,6 +46,10 @@ def decision(**changes):
     return good | changes
 
 
+def dispatch(**changes):
+    return {"agents": "3", "model": '"m"', "reasoning_effort": '"low"'} | changes
+
+
 def spent(**changes):
     good = {"input_tokens": "1", "output_tokens": "1", "cost": "1", "seconds": "1"}
     return good | changes
@@ -73,12 +77,13 @@ CLAIM = "/claims/CLM-1001"
         (f"{CLAIM}/steps", {"kind": '"message"', "content": NUL}),
         (f"{CLAIM}/fail", {"reason": HALF}),
         (f"{CLAIM}/sign-off", {"handler_id": NUL}),
-        ("/runs", {"cap": "3000000000", "model": '"m"'}),
-        ("/runs", {"cap": LONG, "model": '"m"'}),
-        ("/runs", {"cap": "5", "model": NUL}),
-        (f"/runs/{LONG}/finish", {"summary": '"Done."'}),
-        ("/runs/3000000000/todos", {"todos": "[]"}),
-        ("/runs/-3000000000/finish", {"summary": '"Done."'}),
+        ("/dispatches", dispatch(agents=LONG)),
+        ("/dispatches", dispatch(model=NUL)),
+        ("/dispatches", dispatch(reasoning_effort=HALF)),
+        (f"/runs/{LONG}/finish", {}),
+        ("/runs/3000000000/claims", {"claim_ids": "[]"}),
+        ("/runs/1/claims", {"claim_ids": f"[{NUL}]"}),
+        ("/runs/-3000000000/finish", {}),
         ("/claims/CLM%00/start", {"thread_id": '"t"'}),
         (f"{CLAIM}/work", {"run_id": "3000000000"}),
         ("/work/1/model-calls", spent(cost="NaN")),

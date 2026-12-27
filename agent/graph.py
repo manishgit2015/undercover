@@ -55,11 +55,11 @@ def clock() -> float:
 
 class Work:
     """One piece of work on a claim, from picking it up to putting it down. The
-    backend keeps its cost and time."""
+    backend keeps its cost and time, with the run it was part of."""
 
-    def __init__(self, claim_id: str) -> None:
+    def __init__(self, claim_id: str, run_id: int | None) -> None:
         self.started = clock()
-        work = call_backend("POST", f"/api/claims/{claim_id}/work", {"run_id": None})
+        work = call_backend("POST", f"/api/claims/{claim_id}/work", {"run_id": run_id})
         self.path = f"/api/work/{work['work_id']}"
 
     def seconds(self) -> float:

@@ -119,35 +119,6 @@ class CoveredLine(BaseModel):
     )
 
 
-class TodoItem(BaseModel):
-    """One item on the queue agent's to-do list."""
-
-    content: str = Field(min_length=1)
-    status: Literal["to_do", "in_progress", "done", "left_for_handler"]
-
-
-@tool
-def list_claims() -> str:
-    """List every claim in the queue, in id order, with its status."""
-    return reply(request("GET", "/api/claims"))
-
-
-def queue_tools(run_id: int) -> list[BaseTool]:
-    """The queue agent's own tools, bound to its run."""
-
-    @tool
-    def write_todos(todos: list[TodoItem]) -> str:
-        """Replace the run's to-do list with these items, in order. Send every
-        item each time."""
-        body = {"todos": [todo.model_dump() for todo in todos]}
-        response = request("POST", f"/api/runs/{run_id}/todos", body)
-        if response.is_error:
-            return reply(response)
-        return f"The to-do list has {len(todos)} items."
-
-    return [list_claims, write_todos]
-
-
 def read_heading(text: str) -> bool:
     """Whether a tool result is a section the agent read."""
     return text.startswith(

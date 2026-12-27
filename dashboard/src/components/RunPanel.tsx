@@ -1,32 +1,28 @@
-import { api, type Run } from "../api";
-import { dateTime } from "../format";
+import { Link } from "react-router";
+import { api, type Dispatch } from "../api";
+import { cost, dateTime, duration } from "../format";
 import { REFRESH_MS, useLoad } from "../useLoad";
-import { RunChip, TodoChip } from "./Chips";
+import { DecisionChip, RunChip, StatusChip } from "./Chips";
 import { Message } from "./Message";
+import { SummaryView } from "./SummaryView";
 
 export function RunPanel() {
-  const { data: run, error } = useLoad(api.getLatestRun, REFRESH_MS);
+  const { data: run, error } = useLoad(api.getLatestDispatch, REFRESH_MS);
 
   return (
     <section className="panel run" aria-labelledby="run-title">
       <div className="run-heading">
-        <h2 id="run-title">Current run</h2>
+        <h2 id="run-title">Latest dispatch</h2>
         {run && <RunChip status={run.status} />}
       </div>
       {run === undefined && <Message error={error} />}
-      {run === null && (
-        <p className="muted">
-          No run yet. Start one with{" "}
-          <code className="mono">uv run -m agent</code>.
-        </p>
-      )}
+      {run === null && <p className="muted">No dispatch yet.</p>}
       {run && <RunDetails run={run} />}
     </section>
   );
 }
 
-function RunDetails({ run }: Readonly<{ run: Run }>) {
-  const done = run.todos.filter((todo) => todo.status === "done").length;
+function RunDetails({ run }: Readonly<{ run: Dispatch }>) {
   return (
     <>
       <dl className="facts">
@@ -34,52 +30,57 @@ function RunDetails({ run }: Readonly<{ run: Run }>) {
           <dt>Started</dt>
           <dd>{dateTime(run.started_at)}</dd>
         </div>
-        {run.finished_at && (
-          <div>
-            <dt>Ended</dt>
-            <dd>{dateTime(run.finished_at)}</dd>
-          </div>
-        )}
         <div>
-          <dt>Cap</dt>
-          <dd>
-            <span className="mono">{run.cap}</span>{" "}
-            {run.cap === 1 ? "claim" : "claims"}
-          </dd>
+          <dt>Claim agents at once</dt>
+          <dd className="mono">{run.agents}</dd>
         </div>
         <div>
           <dt>Model</dt>
-          <dd className="mono">{run.model}</dd>
+          <dd>
+            <span className="mono">{run.model}</span>, reasoning effort{" "}
+            {run.reasoning_effort}
+          </dd>
         </div>
-      </dl>
-      <h3>
-        To-do list{" "}
-        {run.todos.length > 0 && (
-          <span className="muted small">
-            {done} of {run.todos.length} done
-          </span>
+        <div>
+          <dt>Model cost</dt>
+          <dd className="mono">{cost(run.cost)}</dd>
+        </div>
+        {run.seconds !== null && (
+          <div>
+            <dt>Time</dt>
+            <dd className="mono">{duration(run.seconds)}</dd>
+          </div>
         )}
-      </h3>
-      {run.todos.length === 0 ? (
-        <p className="muted">The agent hasn't written its list yet.</p>
-      ) : (
-        <ol className="todos" aria-label="To-do list">
-          {run.todos.map((todo, position) => (
-            // The list is the agent's plan in order, so an item's position is
-            // what identifies it.
-            <li key={position}>
-              <span>{todo.content}</span>
-              <TodoChip status={todo.status} />
-            </li>
-          ))}
-        </ol>
-      )}
-      {run.summary && (
-        <>
-          <h3>Summary</h3>
-          <p className="run-summary">{run.summary}</p>
-        </>
-      )}
+      </dl>
+      {run.status !== "running" && <SummaryView summary={run.summary} />}
+      {run.claims.length > 0 && <RunClaims run={run} />}
+    </>
+  );
+}
+
+function RunClaims({ run }: Readonly<{ run: Dispatch }>) {
+  return (
+    <>
+      <h3>Claims</h3>
+      <ul className="run-claims" aria-label="The dispatch's claims">
+        {run.claims.map((claim) => (
+          <li key={claim.claim_id}>
+            <Link className="mono" to={`/claims/${claim.claim_id}`}>
+              {claim.claim_id}
+            </Link>
+            {claim.status === "decided" && claim.decision ? (
+              <DecisionChip decision={claim.decision} />
+            ) : (
+              <StatusChip status={claim.status} />
+            )}
+            {claim.seconds !== null && (
+              <span className="muted small mono">
+                {cost(claim.cost)}, {duration(claim.seconds)}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

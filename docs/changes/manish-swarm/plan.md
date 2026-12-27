@@ -5,7 +5,7 @@
 | Change | `manish-swarm`, on the branch of the same name |
 | Intent | `docs/changes/manish-swarm/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and every area file in `docs/specs/`: `claims.md`, `agent.md`, `scoring.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. Phase 1 is built |
+| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. Phases 1 and 2 are built |
 | Written | December 27, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day4.ipynb` and build the dispatcher in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -143,19 +143,19 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 
 **Why:** starting from the dashboard and evaluations both need it.
 
-- [ ] With 12 stub claims at N=3, never more than 3 are worked at once, and 3 are at the busiest
-- [ ] A claim that hits a rate limit carries on, on the same thread, with no failure counted and one decision. A timeout does the same
-- [ ] When the tries run out, the claim stays in progress, the other claims finish, and the dispatch ends normally. This test fails on LangGraph 1.2.12
-- [ ] Any other error sends the claim back, and the same dispatch tries it once more. A second failure leaves it for a handler
-- [ ] A dispatch works claims in progress and waiting ones, oldest submitted first, and skips one the service is already paying after a sign-off
-- [ ] A dispatch killed partway is finished by the next one: same threads, no claim decided or paid twice
-- [ ] The summary matches the records: approved, declined, referred, each payout waiting for sign-off, and each claim left for a handler or in progress
-- [ ] Two claim runs get two savers on one pool of at most 4 connections, and a run that finds the pool busy waits
-- [ ] Each claim keeps its own session in Langfuse, and its trace has its run's tag, such as `dispatch-7`
-- [ ] Seeding a database that still has the old to-do table drops it. Checked on SQLite in a test, and on Supabase in phase 6
-- [ ] `git grep -n -i "queue agent\|write_todos\|queue\.md" -- backend agent dashboard/src e2e` prints nothing
-- [ ] `uv run -m agent` prints its usage and exits 2, and `uv run -m agent CLM-1001` still works one claim
-- [ ] Specification: `agent.md`, `claims.md`, `api.md`, `data.md`, `dashboard.md`, `architecture.md`, `security.md`, BN-11, BN-17 to BN-19, BN-21 and BN-26. `TECH_STACK.md`
+- [x] With 12 stub claims at N=3, never more than 3 are worked at once, and 3 are at the busiest
+- [x] A claim that hits a rate limit carries on, on the same thread, with no failure counted and one decision. A timeout does the same
+- [x] When the tries run out, the claim stays in progress, the other claims finish, and the dispatch ends normally. This test fails on LangGraph 1.2.12, as I checked by running the dispatcher's tests on it
+- [x] Any other error sends the claim back, and the same dispatch tries it once more. A second failure leaves it for a handler
+- [x] A dispatch works claims in progress and waiting ones, oldest submitted first, and skips one the service is already paying after a sign-off
+- [x] A dispatch killed partway is finished by the next one: same threads, no claim decided or paid twice
+- [x] The summary matches the records: approved, declined, referred, each payout waiting for sign-off, and each claim left for a handler or in progress
+- [x] Two claim runs get two savers on one pool of at most 4 connections, and a run that finds the pool busy waits. The tests check the savers and the pool's settings, 4 connections and a 120-second wait. The waiting itself is `psycopg`'s, and phase 6 tries it on Supabase
+- [x] Each claim keeps its own session in Langfuse, and its trace has its run's tag, such as `dispatch-7`
+- [x] Seeding a database that still has the old to-do table drops it. Checked on SQLite in a test, and on Supabase in phase 6
+- [x] `git grep -n -i "queue agent\|write_todos\|queue\.md" -- backend agent dashboard/src e2e` prints nothing
+- [x] `uv run -m agent` prints its usage and exits 2, and `uv run -m agent CLM-1001` still works one claim
+- [x] Specification: `agent.md`, `claims.md`, `api.md`, `data.md`, `dashboard.md`, `architecture.md`, `security.md`, BN-11, BN-17 to BN-19, BN-21 and BN-26. `TECH_STACK.md`
 
 ### Phase 3: starting a dispatch from the dashboard
 

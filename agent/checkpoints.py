@@ -15,9 +15,11 @@ from psycopg.rows import DictRow, dict_row
 from psycopg_pool import ConnectionPool
 
 SCHEMA = "undercover"
-# Supabase allows 15 connections in all (docs/specs/data.md). An idle one is
-# closed after this many seconds, before the pooler drops it.
-MAX_CONNECTIONS = 2
+# Supabase allows 15 connections in all (docs/specs/data.md). The claim agents in a
+# process share these, and wait this long for one. An idle one is closed after this
+# many seconds, before the pooler drops it.
+MAX_CONNECTIONS = 4
+WAIT_SECONDS = 120
 IDLE_SECONDS = 240
 CONNECT_SECONDS = 10
 # Two processes that set up a new schema at once get in each other's way, so try
@@ -25,13 +27,15 @@ CONNECT_SECONDS = 10
 SETUP_TRIES = 5
 SETUP_SECONDS = 1.0
 
+Pool = ConnectionPool[Connection[DictRow]]
+
 memory = InMemorySaver()
 
 
 @cache
-def on_supabase(url: str) -> BaseCheckpointSaver:
-    """Open the one small pool of connections to Supabase, over TLS."""
-    pool: ConnectionPool[Connection[DictRow]] = ConnectionPool(
+def on_supabase(url: str) -> Pool:
+    """Open the process's one small pool of connections to Supabase, over TLS."""
+    pool: Pool = ConnectionPool(
         url,
         kwargs={
             "options": f"-c search_path={SCHEMA}",
@@ -43,17 +47,17 @@ def on_supabase(url: str) -> BaseCheckpointSaver:
         },
         min_size=0,
         max_size=MAX_CONNECTIONS,
+        timeout=WAIT_SECONDS,
         max_idle=IDLE_SECONDS,
         open=True,
     )
     atexit.register(pool.close)
-    saver = PostgresSaver(pool)
     try:
-        set_up(saver)
+        set_up(PostgresSaver(pool))
     except Exception:
         pool.close()
         raise
-    return saver
+    return pool
 
 
 def set_up(saver: PostgresSaver) -> None:
@@ -68,6 +72,7 @@ def set_up(saver: PostgresSaver) -> None:
 
 
 def checkpointer() -> BaseCheckpointSaver:
-    """Where to save progress, by the settings."""
+    """Where to save progress, by the settings. PostgresSaver holds a lock around
+    every read and write, so each piece of work gets a saver of its own."""
     url = os.getenv("DATABASE_URL")
-    return on_supabase(url) if url else memory
+    return PostgresSaver(on_supabase(url)) if url else memory

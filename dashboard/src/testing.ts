@@ -1,5 +1,12 @@
 import { vi } from "vitest";
-import type { Claim, ClaimSummary, Policy, PreviousClaim, Run } from "./api";
+import type {
+  Claim,
+  ClaimSummary,
+  Dispatch,
+  Policy,
+  PreviousClaim,
+  RunClaim,
+} from "./api";
 
 // Stands in for the backend: answers "METHOD /path" with the JSON given, or
 // with the status and detail given as an error, and a 404 for anything else.
@@ -102,18 +109,55 @@ export const history: PreviousClaim[] = [
   },
 ];
 
-export const run: Run = {
+export const runClaim: RunClaim = {
+  claim_id: "CLM-1002",
+  customer_name: "Tom Becker",
+  status: "in_progress",
+  decision: null,
+  payout: null,
+  failures: 0,
+  cost: 0.00213,
+  tokens: 14000,
+  seconds: 21.4,
+};
+
+export const dispatch: Dispatch = {
   run_id: 3,
-  started_at: "2026-12-10T14:05:00+00:00",
-  cap: 5,
-  model: "deepseek/deepseek-v4.1-flash",
+  agents: 3,
+  model: "openai/gpt-6-luna",
+  reasoning_effort: "low",
   status: "running",
-  summary: null,
+  started_at: "2026-12-27T14:05:00+00:00",
   finished_at: null,
-  todos: [
-    { content: "Work CLM-1001", status: "done" },
-    { content: "Work CLM-1002", status: "in_progress" },
-    { content: "Work CLM-1009", status: "left_for_handler" },
-    { content: "Check for missed claims", status: "to_do" },
+  seconds: null,
+  claims: [
+    {
+      ...runClaim,
+      claim_id: "CLM-1001",
+      status: "decided",
+      decision: "approve",
+      payout: 420,
+      cost: 0.0041,
+      seconds: 95,
+    },
+    runClaim,
+    { ...runClaim, claim_id: "CLM-1009", cost: null, seconds: 3 },
+    {
+      ...runClaim,
+      claim_id: "CLM-1010",
+      status: "waiting",
+      cost: null,
+      seconds: null,
+    },
   ],
+  cost: 0.00623,
+  summary: {
+    approved: 1,
+    declined: 0,
+    referred: 0,
+    waiting_for_sign_off: [],
+    left_for_handler: [],
+    in_progress: ["CLM-1002", "CLM-1009"],
+    waiting: ["CLM-1010"],
+  },
 };

@@ -1,4 +1,4 @@
-import type { DecisionKind, RunStatus, Status, TodoStatus } from "./api";
+import type { DecisionKind, RunStatus, Status } from "./api";
 
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -20,6 +20,25 @@ const clock = new Intl.DateTimeFormat("en-US", {
 
 export function money(amount: number): string {
   return dollars.format(amount);
+}
+
+const smallDollars = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 4,
+});
+
+// What the model cost. A claim costs less than a cent, so this has four decimals.
+export function cost(amount: number | null): string {
+  return amount === null ? "Not reported" : smallDollars.format(amount);
+}
+
+// A length of time, such as "46 s" or "1 min 35 s".
+export function duration(seconds: number): string {
+  const whole = Math.round(seconds);
+  const minutes = Math.floor(whole / 60);
+  const rest = `${String(whole % 60)} s`;
+  return minutes === 0 ? rest : `${String(minutes)} min ${rest}`;
 }
 
 export function date(isoDate: string): string {
@@ -61,13 +80,6 @@ export const statusLabels: Record<Status, string> = {
   in_progress: "In progress",
   waiting_for_sign_off: "Waiting for sign-off",
   decided: "Decided",
-  left_for_handler: "Left for a handler",
-};
-
-export const todoLabels: Record<TodoStatus, string> = {
-  to_do: "To do",
-  in_progress: "In progress",
-  done: "Done",
   left_for_handler: "Left for a handler",
 };
 

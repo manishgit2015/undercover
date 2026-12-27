@@ -5,8 +5,8 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
-from agent import __main__ as cli
 from agent import checkpoints, tools
+from agent import lock as run_lock
 from backend.main import app
 from backend.tests.conftest import client, database, told
 
@@ -27,9 +27,9 @@ def saved(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def lock(monkeypatch):
-    """Let the command run in a test while a real agent is running. Port 0 is any
-    free port."""
-    monkeypatch.setattr(cli, "LOCK_PORT", 0)
+    """Let a run go in a test while a real agent is running. Port 0 is any free
+    port."""
+    monkeypatch.setattr(run_lock, "LOCK_PORT", 0)
 
 
 @pytest.fixture

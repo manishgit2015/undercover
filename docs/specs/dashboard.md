@@ -1,31 +1,31 @@
 # Dashboard
 
-Part of the product specification. `docs/SPEC.md` summarizes the product, explains the IDs and the labels, and indexes every area file. This file covers the handlers' screens: the queue and the current run, a claim and what the agent read, sign-off and the instructions.
+Part of the product specification. `docs/SPEC.md` summarizes the product, explains the IDs and the labels, and indexes every area file. This file covers the handlers' screens: the queue and the latest dispatch, a claim and what the agent read, sign-off and the instructions.
 
 ## Requirements (FR-UI)
 
 | ID | Requirement | Acceptance criterion |
 | --- | --- | --- |
-| FR-UI-01 | The queue page (`/`) must show a count of claims in each of the five states, a "Current run" panel (FR-UI-09), and one line per claim: id, customer, type, summary, amount claimed, date submitted, state, decision and payout | VC-40 |
+| FR-UI-01 | The queue page (`/`) must show a count of claims in each of the five states, a "Latest dispatch" panel (FR-UI-09), and one line per claim: id, customer, type, summary, amount claimed, date submitted, state, decision and payout | VC-40 |
 | FR-UI-02 | The claim page (`/claims/:claimId`) must show the claim in full: the story, the items, every document, the policy, the customer's earlier claims, the decision with its section and reason, and the payment with who signed it off and when. A claim that has failed must show how many times and the last reason, and a claim left for a handler must say so where the decision would be | VC-41, VC-48 |
 | FR-UI-03 | The claim page must show the agent's steps in order, adding new ones as the agent works. Tool results and the sections read may be folded. A `read` step is labeled "Read" with the section's document, number and title | VC-42, VC-47 |
 | FR-UI-04 | A claim `waiting_for_sign_off` must show a sign-off form that lists only the handlers allowed to approve over the limit. If the backend refuses, the form must show its reason. Once signed off and until it's paid, the claim must say who signed off, when, and that the agent is paying it, and refresh every second. It must show as paid within 5 seconds of the sign-off, with the agent's service running | VC-45. December 25, 2026, on Supabase: 3.4 to 3.5 seconds |
-| FR-UI-05 | The instructions page (`/instructions`) must show what `get_instructions` returns, the queue agent's instructions and the claim agent's in two sections, and must offer no way to change them | VC-43 |
-| FR-UI-06 | The queue page, its run panel and the claim page must refresh from the backend every 2 seconds. A claim page must stop refreshing if the claim isn't found, and asks for the claim's steps only once the claim is found. The run panel keeps refreshing before the first run, so a new run appears without a reload | VC-44, VC-49 |
+| FR-UI-05 | The instructions page (`/instructions`) must show what `get_instructions` returns, the claim agent's instructions, and must offer no way to change them | VC-43 |
+| FR-UI-06 | The queue page, its run panel and the claim page must refresh from the backend every 2 seconds. A claim page must stop refreshing if the claim isn't found, and asks for the claim's steps only once the claim is found. The run panel keeps refreshing before the first dispatch, so a new one appears without a reload | VC-44, VC-49 |
 | FR-UI-07 | An unknown claim must show "not found", an unknown page "Page not found", and a failed load an error message, never a blank screen | The App tests |
 | FR-UI-08 | The screens must follow `BRAND.md` in light and dark mode, and show money as US dollars to the cent, such as $1,250.00 | VC-46 |
-| FR-UI-09 | The run panel must show the latest run: when it started and ended, its cap, its model and its status, its to-do list in order with a chip for each item's status and a count of the items done, and its summary once it has one. Before the first run it says "No run yet" | VC-49 |
+| FR-UI-09 | The run panel must show the latest dispatch: its status, when it started, how many claim agents work at once, its model and reasoning effort, its model cost, its time once it has finished, and each of its claims with where it stands, its cost and its time. When the dispatch ends, it must show a summary from the records: how many claims were approved, declined and referred, each payout waiting for a sign-off, and each claim left for a handler, still in progress or still waiting. Model costs have four decimals, such as $0.0041, and one that wasn't reported says so. Before the first dispatch it says "No dispatch yet" | VC-49 |
 | FR-UI-10 | The claim page must have a "What the agent read" panel that lists each section the agent read once, the wording's first and then the manual's, in section order, each opening to the section's text | VC-47 |
 
 ## Workflows
 
 **W-03: Watch a claim.** A handler opens a claim while the agent works. Within one refresh (2 seconds), each new step appears, including each section the agent reads, which is added to "What the agent read", and then the decision and the payment.
 
-**W-08: Watch a run.** A handler opens the queue while a run works. The run panel shows the queue agent's to-do list, and within one refresh each item's status changes as the agent works through it. When the run finishes, its summary appears, with any claims left for a handler or missed.
+**W-08: Watch a dispatch.** A handler opens the queue while a dispatch works. The run panel lists its claims, and within one refresh each one's state, cost and time change as its claim agent works. When the dispatch finishes, its summary appears, with a link to each claim that needs a handler.
 
 **W-04: Sign off a held payout.** A handler opens a claim that is waiting for sign-off, sees the payout and the reason, picks their name and signs off, with the mouse or the keyboard. The claim says "Signed off by Dana Whitfield at 3:04:12 PM. The agent is paying the claim.", then, within a few seconds, shows as decided and paid, with the handler and the time of the sign-off.
 
-**W-05: Read the instructions.** A handler opens Instructions and reads what the agent is told: how to run the queue, and how to work a claim.
+**W-05: Read the instructions.** A handler opens Instructions and reads what the agent is told about working a claim.
 
 ## Verification cases
 
@@ -40,4 +40,4 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 | VC-46 | FR-UI-08 | Money format, dates and times, and both color modes, including the run panel's in dark mode | `formats money in US dollars`, `formats a moment with its date and time`, e2e `the queue follows the brand in dark mode` |
 | VC-47 | FR-UI-03, FR-UI-10 | The sections read are listed once each, in order, and open to their text. Read steps are labeled. Nothing read yet says so | `lists the sections the agent read, each once`, `says when the agent hasn't read anything`, `reads a section's heading and text`, `keeps a heading it doesn't recognize`, e2e `the claim page lists the sections the agent read` |
 | VC-48 | FR-UI-02 | A failed claim shows its failures and last reason, and a claim left for a handler says so | `shows a claim's failures and the last reason`, `shows a claim that failed once`, `says how often a claim failed` |
-| VC-49 | FR-UI-06, FR-UI-09 | The run panel shows a running run's to-do list and a finished run's summary, "No run yet" on a 404, and an error when the run can't load. A run started through the API appears without a reload and follows each update | `shows the current run with its to-do list`, `shows a finished run's summary`, `says when there's no run yet`, `shows an error when the run can't load`, `labels to-do items and runs`, e2e `the queue page follows a run and its to-do list` |
+| VC-49 | FR-UI-06, FR-UI-09 | The run panel shows a running dispatch's claims, cost and times, and a finished one's summary, "No dispatch yet" on a 404, and an error when it can't load. A dispatch played out through the API appears without a reload and follows each change | `shows a running dispatch with each claim, the cost and the time`, `shows a finished dispatch's summary from the records`, `says when there's no dispatch yet`, `shows an error when the dispatch can't load`, `formats a model's cost to a hundredth of a cent`, `formats a length of time`, `labels runs`, e2e `the queue page follows a dispatch to its summary` |

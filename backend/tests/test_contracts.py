@@ -18,19 +18,23 @@ INTERFACES = {
     "PreviousClaim": "PreviousClaim",
     "Handler": "Handler",
     "Step": "Step",
-    "Todo": "Todo",
     "Run": "Run",
+    "RunClaim": "RunClaim",
+    "HeldPayout": "HeldPayout",
+    "RunSummary": "RunSummary",
+    "Dispatch": "Dispatch",
     "Instructions": "Instructions",
 }
 
 
 def interface_fields(source: str) -> dict[str, set[str]]:
     """Map each exported interface to its top-level field names, and inline
-    object fields to their own names, such as Policy.trip."""
+    object fields to their own names, such as Policy.trip. An interface that
+    extends another has its fields too."""
     found: dict[str, set[str]] = {}
-    for match in re.finditer(r"export interface (\w+) \{", source):
+    for match in re.finditer(r"export interface (\w+)(?: extends (\w+))? \{", source):
         name, depth, parent = match.group(1), 1, [match.group(1)]
-        found[name] = set()
+        found[name] = set(found.get(match.group(2) or "", set()))
         for line in source[match.end() :].splitlines():
             field = re.match(r"\s*(\w+)\??:", line)
             if field:

@@ -9,7 +9,6 @@ Status = Literal[
 ]
 DecisionKind = Literal["approve", "decline", "refer"]
 StepKind = Literal["tool_call", "tool_result", "message", "read"]
-TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
 RunStatus = Literal["running", "finished", "stopped"]
 Benefit = Literal[
     "trip_cancellation",
@@ -29,6 +28,8 @@ MOST_DOLLARS = 10_000_000
 MOST = 10_000
 # The largest whole number Postgres keeps in an integer column.
 LARGEST_ID = 2**31 - 1
+# The most claim agents that may work at once.
+MOST_AGENTS = 25
 
 
 def storable(text: str) -> str:
@@ -45,6 +46,7 @@ def to_cents(amount: float) -> float:
 
 Id = Annotated[str, AfterValidator(storable)]
 Words = Annotated[str, Field(min_length=1), AfterValidator(storable)]
+Agents = Annotated[int, Field(ge=1, le=MOST_AGENTS)]
 Count = Annotated[int, Field(ge=0, le=LARGEST_ID)]
 # A model call costs a small part of a cent, so its cost isn't rounded.
 ModelCost = Annotated[float, Field(ge=0, le=MOST_DOLLARS, allow_inf_nan=False)]
@@ -191,24 +193,57 @@ class ModelCall(BaseModel):
 
 
 class Instructions(BaseModel):
-    queue: str
     claim: str
 
 
-class Todo(BaseModel):
-    content: Words
-    status: TodoStatus
-
-
 class Run(BaseModel):
+    """What a dispatch and an evaluation have in common."""
+
     run_id: int
-    started_at: str
-    cap: int
+    agents: int
     model: str
+    reasoning_effort: str
     status: RunStatus
-    summary: str | None
+    started_at: str
     finished_at: str | None
-    todos: list[Todo]
+    seconds: float | None
+
+
+class RunClaim(BaseModel):
+    """Where one of a run's claims stands, with what its work in the run cost."""
+
+    claim_id: str
+    customer_name: str
+    status: Status
+    decision: DecisionKind | None
+    payout: float | None
+    failures: int
+    cost: float | None
+    tokens: int | None
+    seconds: float | None
+
+
+class HeldPayout(BaseModel):
+    claim_id: str
+    payout: float
+
+
+class RunSummary(BaseModel):
+    """What became of a run's claims."""
+
+    approved: int
+    declined: int
+    referred: int
+    waiting_for_sign_off: list[HeldPayout]
+    left_for_handler: list[str]
+    in_progress: list[str]
+    waiting: list[str]
+
+
+class Dispatch(Run):
+    claims: list[RunClaim]
+    cost: float | None
+    summary: RunSummary
 
 
 class SectionRef(BaseModel):
@@ -321,14 +356,11 @@ class FinishWorkRequest(BaseModel):
     seconds: Seconds = Field(description="The time the work took")
 
 
-class StartRunRequest(BaseModel):
-    cap: int = Field(ge=1, le=MOST, description="The most claims the run may start")
+class CreateDispatchRequest(BaseModel):
+    agents: Agents = Field(description="The most claim agents at once")
     model: Words
+    reasoning_effort: Words = Field(description="none when the model isn't told")
 
 
-class TodosRequest(BaseModel):
-    todos: list[Todo]
-
-
-class FinishRunRequest(BaseModel):
-    summary: Words = Field(description="A short summary for the handlers")
+class RunClaimsRequest(BaseModel):
+    claim_ids: list[Id] = Field(max_length=MOST)

@@ -7,12 +7,10 @@ from pathlib import Path
 import dotenv
 import pytest
 from langchain_core.callbacks import BaseCallbackHandler
-from langchain_core.messages import AIMessage
 
-from agent import graph, main, tracing
+from agent import dispatcher, graph, main, tracing
+from agent.tests.swarm import SwarmModel
 from agent.tests.test_claim import decide, stub
-from agent.tests.test_queue import stub as queue_stub
-from agent.tests.test_queue import work
 
 AGENT = Path(main.__file__).parent
 
@@ -23,12 +21,14 @@ class Recorder(BaseCallbackHandler):
     def __init__(self):
         self.metadata = []
         self.sessions = []
+        self.tags = []
         self.seen = ""
 
     def on_chain_start(self, serialized, inputs, **kwargs):
         self.metadata.append(kwargs["metadata"])
-        if kwargs["parent_run_id"] is None:  # Langfuse takes the session from here
+        if kwargs["parent_run_id"] is None:  # Langfuse takes them from here
             self.sessions.append(kwargs["metadata"].get("langfuse_session_id"))
+            self.tags.append(kwargs["metadata"].get("langfuse_tags"))
         self.seen += repr((serialized, inputs, kwargs))
 
     def on_chat_model_start(self, serialized, messages, **kwargs):
@@ -80,16 +80,30 @@ def test_the_keys_turn_tracing_on(monkeypatch):
 
 
 def test_a_claims_work_is_one_session(client, recorder):
-    main.run("CLM-1001", "thread-1", stub(*decide("refer", 0)))
+    main.start("CLM-1001", "thread-1", llm=stub(*decide("refer", 0)))
     sessions = {m["langfuse_session_id"] for m in recorder.metadata}
     assert sessions == {"CLM-1001-thread-1"}
 
 
-def test_a_claim_worked_from_the_queue_has_its_own_session(client, recorder):
-    llm = queue_stub(work("CLM-1001"), AIMessage("Done."))
-    main.work_queue(cap=1, llm=llm, claim_llm=stub(*decide("refer", 0)))
-    thread_id = client.get("/api/claims/CLM-1001").json()["thread_id"]
-    assert recorder.sessions == [f"CLM-1001-{thread_id}"]
+def test_a_dispatchs_claims_have_their_own_sessions_and_its_tag(
+    client, recorder, monkeypatch
+):
+    monkeypatch.setattr(main, "model", SwarmModel)
+    dispatcher.dispatch(25)
+    threads = {
+        claim["claim_id"]: client.get(f"/api/claims/{claim['claim_id']}").json()
+        for claim in client.get("/api/claims").json()
+    }
+    assert sorted(recorder.sessions) == sorted(
+        f"{claim_id}-{claim['thread_id']}" for claim_id, claim in threads.items()
+    )
+    assert len(recorder.sessions) == 25
+    assert recorder.tags == [["dispatch-1"]] * 25
+
+
+def test_a_claim_worked_on_its_own_has_no_tag(recorder):
+    main.work_claim("CLM-1001", stub(*decide("refer", 0)))
+    assert recorder.tags == [[]]
 
 
 def test_the_keys_stay_out_of_the_trace(client, recorder, monkeypatch):

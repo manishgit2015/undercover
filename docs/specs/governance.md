@@ -6,7 +6,6 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 
 | ID | Assumption | Effect if wrong |
 | --- | --- | --- |
-| A-01 | Claim ids are issued in arrival order, so id order is arrival order, which the queue agent's instructions use | The instructions would need to name `submitted_on` as the order |
 | A-02 | One agent command at a time against one backend process (NFR-CONC-01, FR-AGT-29) | The server database and the durable state are there now (ADR-19, ADR-20). Several runs would also need a way to share out the unfinished claims |
 | A-03 | All data is invented, so sending it to a model provider and keeping it in steps is acceptable | Q-13 must be settled before any real data |
 | A-04 | The product runs on one machine, reached only from localhost | Sign-in and transport security would be needed at once |
@@ -50,7 +49,7 @@ Resolved questions stay in the table, so their IDs and reasoning aren't lost.
 | Q-01 | What accuracy counts as "as accurately as our handlers do"? | Without a number, BN-07 can't be tested | Decision ≥ 90%, payout ≥ 85%, no handler-declined claim approved, on the queue and then the held-out set | Resolved by the reviewer, December 8, 2026. The owner's confirmation pending |
 | Q-02 | Do claims that need the claims manual count toward accuracy? | The agent couldn't see the manual in the pilot | Yes, against the same targets, now the agent reads the manual. The report still breaks the results down by difficulty | Resolved by the forward deployed engineer, December 10, 2026, in change `manish-harness`. Replaces the reviewer's answer of December 8, 2026: reported separately, with no target |
 | Q-03 | Is exactly $1,000.00 under or over the limit? | Decides which claims need a handler | Exactly $1,000.00 isn't held | Resolved by the reviewer, December 8, 2026 |
-| Q-04 | Is queue order claim id order? | Defined the order of FR-AGT-08 | The queue agent chooses the order, in id order unless it has a reason not to (A-01) | Settled with change `manish-harness`, December 10, 2026 |
+| Q-04 | Is queue order claim id order? | Defined the order of FR-AGT-08 | No: a dispatch takes the oldest submitted first, then goes by claim id (change `manish-swarm`, decision D-09). This replaces A-01, which took id order for arrival order | Settled on December 27, 2026 |
 | Q-05 | Is it accepted that anyone with the dashboard can sign off as any allowed handler? | The sign-off record can't prove who signed off | Accepted for the pilot | Resolved by the reviewer, December 8, 2026 |
 | Q-06 | What happens to a referred claim? | Referred claims need a person, but no next step is defined | (a) It shows as decided with "Refer", as built. (b) A separate "referred" state the handlers can work | Open, not blocking |
 | Q-07 | Should the backend refuse a payout above the amount claimed or above the plan's maximum? | The agent can overpay, and only the $1,000 hold catches large mistakes | (a) Refuse above the amount claimed. (b) Also refuse above the plan's benefit maximum. (c) Leave it to scoring. Proposed: (a) | Open, not blocking |

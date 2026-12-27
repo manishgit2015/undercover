@@ -2,7 +2,6 @@
 
 import pytest
 
-from backend.tests.test_runs import start_run
 from backend.tests.test_workflow import start
 
 
@@ -45,7 +44,8 @@ def test_work_on_a_claim_is_recorded_on_its_thread(client):
 
 def test_work_is_recorded_with_its_run(client):
     start(client, "CLM-1001")
-    run_id = start_run(client).json()["run_id"]
+    body = {"agents": 3, "model": "m", "reasoning_effort": "low"}
+    run_id = client.post("/api/dispatches", json=body).json()["run_id"]
     assert pick_up(client, run_id=run_id).json()["run_id"] == run_id
 
 

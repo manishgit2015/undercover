@@ -3,12 +3,15 @@ agent as a kill would, with an exception that no error handling catches, then
 works the claim again with a new graph on the same saved progress."""
 
 import re
+from functools import cache
 from pathlib import Path
 
 import pytest
 from langchain_core.messages import AIMessage
+from langgraph.checkpoint.postgres import PostgresSaver
 from psycopg import OperationalError
 from psycopg.errors import DeadlockDetected, InvalidSchemaName, UniqueViolation
+from psycopg_pool import ConnectionPool
 
 from agent import checkpoints, graph, main, tools
 from agent.tests.test_agent import StubModel, call
@@ -102,7 +105,7 @@ def test_a_claim_stopped_as_its_decision_was_saved_is_decided_once(client, kill_
 
 
 def test_an_approval_stopped_before_its_payment_is_paid_by_the_next_run(
-    client, monkeypatch, capsys
+    client, monkeypatch
 ):
     original = graph.call_backend
 
@@ -116,16 +119,11 @@ def test_an_approval_stopped_before_its_payment_is_paid_by_the_next_run(
         main.work_claim("CLM-1001", stub(*decide("approve", 420.0)))
     monkeypatch.setattr(graph, "call_backend", original)
     assert claim(client)["status"] == "decided"
-    leave_waiting(client)
 
     model = stub()
-    summary = main.work_queue(llm=stub(), claim_llm=model)
-    assert summary == f"{main.CARRIED_ON}\n{LINE}"
-    assert capsys.readouterr().out.startswith(f"{LINE}\n")
+    assert main.work_claim("CLM-1001", model) == LINE
     assert model.prompts == []
     assert claim(client)["payment"]["amount"] == 420.0
-    run = client.get("/api/runs/latest").json()
-    assert (run["status"], run["summary"]) == ("finished", summary)
 
 
 def test_a_claim_stopped_as_it_was_paid_is_paid_once(client, kill_after):
@@ -191,58 +189,23 @@ def test_model_calls_before_a_stop_count_toward_the_limit(client):
     assert len(first.prompts) + len(second.prompts) == 30
 
 
-def leave_waiting(client, *claim_ids):
-    """Refer every waiting claim except these, so the queue holds only them."""
-    for summary in client.get("/api/claims").json():
-        claim_id = summary["claim_id"]
-        if summary["status"] == "waiting" and claim_id not in claim_ids:
-            client.post(f"/api/claims/{claim_id}/start", json={"thread_id": "x"})
-            body = {"decision": "refer", "payout": 0, "section": "S", "reason": "R."}
-            client.post(f"/api/claims/{claim_id}/decision", json=body)
-
-
-def test_a_claim_carried_on_takes_no_place_under_the_cap(client, capsys):
-    dying = DyingModel(messages=iter([call("get_claim")]), dies_on=2)
-    with pytest.raises(Killed):
-        main.work_claim("CLM-1001", dying)
-    leave_waiting(client, "CLM-1003", "CLM-1004")
-    queue = stub(
-        call("work_claim", claim_id="CLM-1003"),
-        call("work_claim", claim_id="CLM-1004"),
-        AIMessage("Worked 1 claim."),
-    )
-    claims = stub(decide("approve", 420.0)[-1], *decide("refer", 0))
-    main.work_queue(1, queue, claims)
-
-    assert capsys.readouterr().out.splitlines() == [
-        LINE,
-        "CLM-1003  refer  $0.00",
-        "Worked 1 claim.",
-    ]
-    assert queue.prompts[0][-1].content == (
-        "Run 1. Work the waiting claims, at most 1 new claims.\n\n"
-        f"{main.CARRIED_ON}\n{LINE}"
-    )
-    assert queue.prompts[-1][-1].text.endswith("cap of 1 claims is reached")
-
-
-def test_a_claim_that_fails_when_carried_on_is_tried_again_in_the_run(client):
-    dying = DyingModel(messages=iter([call("get_claim")]), dies_on=2)
-    with pytest.raises(Killed):
-        main.work_claim("CLM-1001", dying)
-    leave_waiting(client)
-    queue = stub(call("work_claim", claim_id="CLM-1001"), AIMessage("Done."))
-    main.work_queue(1, queue, stub(AIMessage("Hmm."), *decide("approve", 420.0)))
-    done = claim(client)
-    assert (done["failures"], done["payment"]["amount"]) == (1, 420.0)
-
-
 def test_progress_is_saved_on_supabase_when_its_address_is_set(monkeypatch):
     opened = []
-    monkeypatch.setattr(checkpoints, "on_supabase", opened.append)
+
+    @cache
+    def on_supabase(url):
+        opened.append(url)
+        return ConnectionPool(url, open=False)
+
+    monkeypatch.setattr(checkpoints, "on_supabase", on_supabase)
     assert checkpoints.checkpointer() is checkpoints.memory
     monkeypatch.setenv("DATABASE_URL", "postgresql://user:secret@127.0.0.1:9/postgres")
-    checkpoints.checkpointer()
+    first, second = checkpoints.checkpointer(), checkpoints.checkpointer()
+    # Each piece of work gets a saver, with a lock of its own, on the same pool.
+    assert isinstance(first, PostgresSaver)
+    assert isinstance(second, PostgresSaver)
+    assert first.lock is not second.lock
+    assert first.conn is second.conn
     assert opened == ["postgresql://user:secret@127.0.0.1:9/postgres"]
 
 
@@ -265,10 +228,11 @@ def test_supabase_gets_a_small_pool_over_tls_in_our_schema(monkeypatch):
 
     monkeypatch.setattr(checkpoints, "ConnectionPool", Pool)
     monkeypatch.setattr(checkpoints, "PostgresSaver", Saver)
-    saver = checkpoints.on_supabase.__wrapped__("postgresql://127.0.0.1:9/postgres")
-    assert isinstance(saver, Saver)
+    pool = checkpoints.on_supabase.__wrapped__("postgresql://127.0.0.1:9/postgres")
+    assert isinstance(pool, Pool)
     assert seen["set_up"]
-    assert seen["max_size"] == 2
+    assert seen["max_size"] == 4
+    assert seen["timeout"] == 120
     assert seen["kwargs"]["options"] == "-c search_path=undercover"
     assert seen["kwargs"]["sslmode"] == "require"
     assert seen["kwargs"]["autocommit"]

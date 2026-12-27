@@ -32,6 +32,7 @@ from sqlalchemy import (
     table,
     text,
 )
+from sqlalchemy.schema import DropTable
 
 from backend.models import ClaimRecord, Handler, Policy, PreviousClaim
 
@@ -47,6 +48,8 @@ RECYCLE_SECONDS = 240
 CONNECT_SECONDS = 10
 # The tables LangGraph keeps the claim agent's progress in, next to ours.
 CHECKPOINTS = ("checkpoints", "checkpoint_blobs", "checkpoint_writes")
+# Tables of ours that earlier versions had. The seed drops them.
+RETIRED = ("todos",)
 
 metadata = MetaData()
 
@@ -129,20 +132,20 @@ runs = Table(
     "runs",
     metadata,
     Column("run_id", Integer, primary_key=True),
-    Column("started_at", Text, nullable=False),
-    Column("cap", Integer, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("agents", Integer, nullable=False),
     Column("model", Text, nullable=False),
+    Column("reasoning_effort", Text, nullable=False),
     Column("status", Text, nullable=False),
-    Column("summary", Text),
+    Column("started_at", Text, nullable=False),
     Column("finished_at", Text),
 )
-todos = Table(
-    "todos",
+run_claims = Table(
+    "run_claims",
     metadata,
     Column("run_id", ForeignKey(runs.c.run_id), primary_key=True),
-    Column("position", Integer, primary_key=True, autoincrement=False),
-    Column("content", Text, nullable=False),
-    Column("status", Text, nullable=False),
+    Column("claim_id", ForeignKey(claims.c.claim_id), primary_key=True),
+    Column("position", Integer, nullable=False),
 )
 # One row for each piece of work on a claim: a try, or the work that carries on after
 # a stop or a sign-off. It has no run when a run didn't ask for it.
@@ -288,6 +291,8 @@ def seed(target: Engine) -> dict[str, int]:
         else:
             # Python's SQLite driver would otherwise commit each table's drop.
             db.exec_driver_sql("BEGIN IMMEDIATE")
+        for name in RETIRED:
+            db.execute(DropTable(Table(name, MetaData()), if_exists=True))
         metadata.drop_all(db)
         metadata.create_all(db)
         clear_checkpoints(db)
