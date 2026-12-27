@@ -1,6 +1,6 @@
 # Status
 
-The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is built** from `docs/changes/manish-swarm/plan.md`, all six phases. Its first review, on December 27, 2026, found it blocked. The faults it found in the code are fixed, the most serious a way for the agent to read the handlers' decisions, which the live runs never used (`live-run.md`). It added:
+The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is built** from `docs/changes/manish-swarm/plan.md`, all six phases. Its first review, on December 27, 2026, found it blocked. The faults it found in the code are fixed, the most serious a way for the agent to read the handlers' decisions, which the live runs never used (`live-run.md`). Its last review found no fault left in the code, and is still blocked by decisions that wait for people. It added:
 
 - GPT-6 Luna as the default model, and the cost and time of the agent's work recorded for every claim
 - a dispatcher with no model, which works the queue with up to 25 claim agents at once, in place of the queue agent and its to-do list

@@ -219,7 +219,7 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 - [ ] The evaluation set at N=25 and the held-out set's five `tiny` claims at N=5 appear on the scoreboard with every measure, and the queue's counts don't change. **The held-out one did. The other was spoiled** by a stall in the backend, which is fixed and rehearsed with a stub model. Repeating it needs the engineer's approval
 - [x] Langfuse's API finds the N=25 dispatch's claims by its tag
 - [x] `docs/SPEC.md`, the area files, `TECH_STACK.md`, `PROCESS.md`, `STATUS.md` with its runbook, and the architecture document with its diagram describe the product as it is. No document names a claim the agent got wrong, or a handler's decision
-- [ ] The review agent reviews the branch, and `docs/IMPROVE.md` is followed before the last review
+- [x] The review agent reviews the branch, and `docs/IMPROVE.md` is followed before the last review. The last review, of `fa74ab5` on December 27, 2026, found no fault left in the code. Its verdict is still Blocked, on three decisions that wait for people: the missed scores, the record of the live runs, and the changes to the specification made after the first review
 
 ## 6. Risks
 
