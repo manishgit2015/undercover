@@ -269,7 +269,7 @@ Assumptions in this document, each from the spec (section 16):
 
 Unresolved, and owned by UnderCover or the engineer:
 
-- **The quality targets:** the last dispatch missed all three (NFR-QUAL-01). The head of claims operations accepted the shortfall for change `manish-swarm`, as the engineer reported on December 27, 2026.
+- **The quality targets:** the last dispatch missed all three (NFR-QUAL-01). The engineer reported on December 27, 2026 that the head of claims operations accepted the shortfall, which isn't recorded in their own words yet.
 - **Q-13 (also for Supabase and Langfuse, which now hold claim data):** whether claim data may go to an outside model provider, and how long steps are kept. It must be decided before any real claim.
 - **Q-06:** what happens to a referred claim. Today it shows as decided.
 - **Q-07 and Q-10:** payout caps beyond the $1,000 hold, and money as floats.

@@ -1,13 +1,16 @@
 # Status
 
-The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is built** from `docs/changes/manish-swarm/plan.md`, all six phases. Its first review, on December 27, 2026, found it blocked. The faults it found in the code are fixed, the most serious a way for the agent to read the handlers' decisions, which the live runs never used (`live-run.md`). Its later reviews found no fault left in the code. It added:
+The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is built** from `docs/changes/manish-swarm/plan.md`, all six phases. Its first review, on December 27, 2026, found it blocked. The faults it found in the code are fixed, the most serious a way for the agent to read the handlers' decisions, which the live runs never used (`live-run.md`). Its later reviews found a race in recording a run's claims, which is fixed, and a possible one in creating runs, which the product's limit of one run at a time prevents (EC-35). It added:
 
 - GPT-6 Luna as the default model, and the cost and time of the agent's work recorded for every claim
 - a dispatcher with no model, which works the queue with up to 25 claim agents at once, in place of the queue agent and its to-do list
 - a form on the queue page that starts a dispatch
 - evaluations on copies of our labelled claims, scored by the backend and compared on a Scoreboard page
 
-**It misses its quality targets:** every one on the queue, and one of three on the held-out claims. The head of claims operations accepted the shortfall, as the forward deployed engineer reported on December 27, 2026 (`docs/specs/governance.md`). The live runs of that day are below.
+**Two things stand between it and a release.** The live runs of December 27, 2026 are below:
+
+- **It misses its quality targets:** every one on the queue, and one of three on the held-out claims. The engineer reported that the head of claims operations accepted the shortfall. `docs/REVIEW.md` blocks a release until that's recorded in their own words, or the scores meet the targets (RB-14).
+- **A claim carried on after a kill:** one of three was failed by mistake. That's fixed and tested, and not tried again live. The engineer decides whether the test is enough.
 
 Reseed once after updating, because the tables have changed.
 
@@ -109,7 +112,7 @@ On December 27, 2026, on Supabase after a reseed, with `openai/gpt-6-luna` at lo
 | Reasons of two or three sentences | 25 of 25 | None | 10 of 25 |
 | Sections that name the wording | 25 of 25 | | 25 of 25 |
 
-Which claims it missed stays out of the documents (SEC-03). The instructions weren't changed to chase the scores. This was one run, and the model's answers vary from run to run. The head of claims operations accepted them for this change, and hasn't yet confirmed the targets.
+Which claims it missed stays out of the documents (SEC-03). The instructions weren't changed to chase the scores. This was one run, and the model's answers vary from run to run. The engineer reported that the head of claims operations accepted them for this change. That isn't recorded in their own words, and they haven't yet confirmed the targets.
 
 **The evaluations.** The queue was the same before and after each.
 
@@ -163,7 +166,7 @@ The gaps the specification marks, and what became of each:
 | OBS-04: no run record of model, time and tokens per claim | Closed: each piece of work on a claim records its time, and each model call its tokens and cost |
 | NFR-CONC-01: one run at a time | Closed for one machine: a second run is refused (FR-AGT-29). One run works up to 25 claims at once |
 | FR-AGT-06: reasons of two or three sentences | Met in the last run, 25 of 25, against 10 of 25 on December 25, 2026. It's measured, not enforced (Q-09) |
-| NFR-QUAL-01: the quality targets | Open: missed by the queue on every measure, and by the held-out claims on the decision. The head of claims operations accepted that for change `manish-swarm` |
+| NFR-QUAL-01: the quality targets | Open: missed by the queue on every measure, and by the held-out claims on the decision. The head of claims operations is reported to have accepted that for change `manish-swarm`, not yet in their own words |
 | NFR-PERF-01: 95% of claims within 60 seconds | Open at 25 at once: missed, with 72 seconds on average and none of 50 claims within 60. Met by the queue, with up to 12 at once. More connections, or a database nearer the product, would shorten it |
 | FR-PAY-07: several items on one line | Accepted for now (D-22), and open: the limit counts them at the same price each, so a line can hide an item over the limit, and the claim could be overpaid. Telling the agent to split them changes what the model reads, so it needs a scoring run |
 | SEC-13: the agent and the backend share one database user | Open: a user of its own is proposed for the move to the cloud |
