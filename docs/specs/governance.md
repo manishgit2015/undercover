@@ -36,6 +36,7 @@ The head of claims operations approves scope, business rules and accuracy target
 | Change `manish-durable`: the runbook's line on a claim whose payment wasn't confirmed, in `operations.md` and FR-AGT-15 (finding F-24) | Forward deployed engineer | Approved | December 26, 2026 |
 | Change `manish-durable`: the changes to the specification made after its first review, for findings F-12 to F-22 | Forward deployed engineer | Approved | December 26, 2026 |
 | Change `manish-durable`: accepting `live-run.md` as the record of the full live run and its score, which the review agent can't rerun. The score wasn't run again | Forward deployed engineer | Approved | December 26, 2026 |
+| Change `manish-swarm`: its plan, decisions D-01 to D-14, its changes to the specification, `REVIEW.md`, `pyproject.toml` and `uv.lock`, removing `backend/instructions/queue.md`, one reseed of Supabase, and the live runs in its phase 6 | Forward deployed engineer | Approved, with the plan | December 27, 2026 |
 | ADR-06 | Forward deployed engineer, with the business owner | Pending | |
 | Data sent to the model provider (Q-13) | Forward deployed engineer | Pending | |
 | Operational readiness (`specs/operations.md`) | Forward deployed engineer | Pending | |
