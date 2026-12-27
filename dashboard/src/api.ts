@@ -6,6 +6,7 @@ export type Status =
   | "left_for_handler";
 export type DecisionKind = "approve" | "decline" | "refer";
 export type StepKind = "tool_call" | "tool_result" | "message" | "read";
+export type ClaimSet = "evaluation" | "held_out";
 export type RunStatus = "running" | "finished" | "stopped";
 
 export interface ClaimSummary {
@@ -54,6 +55,8 @@ export interface Payment {
 
 export interface Claim {
   claim_id: string;
+  // Set on a copy, which belongs to one evaluation.
+  run_id: number | null;
   policy_id: string;
   customer_id: string;
   customer_name: string;
@@ -163,6 +166,36 @@ export interface Dispatch extends Run {
   claims: RunClaim[];
   cost: number | null;
   summary: RunSummary;
+}
+
+export interface Measures {
+  decision_accuracy: number;
+  accuracy: number;
+  mistake_cost: number;
+  straight_through: number;
+  cost_per_claim: number | null;
+  seconds_per_claim: number | null;
+}
+
+export interface EvaluationSummary extends Run {
+  claim_set: ClaimSet;
+  tiny: boolean;
+  cost: number | null;
+  measures: Measures | null;
+}
+
+export interface EvaluationClaim extends RunClaim {
+  source_id: string;
+  reason: string | null;
+  handler_decision: DecisionKind;
+  handler_payout: number;
+  decision_right: boolean;
+  right: boolean;
+  mistake_cost: number;
+}
+
+export interface Evaluation extends EvaluationSummary {
+  claims: EvaluationClaim[];
 }
 
 export class ApiError extends Error {

@@ -81,7 +81,7 @@ The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01).
 
 ### 3.5 Security and privacy (R-SEC)
 
-- **R-SEC-01:** only `scoring/` reads `data/evals/`, and nothing from it reaches the backend, the agent, an API response or a prompt (SEC-03, VC-53).
+- **R-SEC-01:** in the product, only `backend/evaluations.py` reads `data/evals/`, as the store is seeded, and queries the labels. Only `list_evaluations` and `get_evaluation` return anything from the labels. Nothing from them reaches another operation, a step, a prompt or the agent's code (SEC-03, VC-53, VC-89). `scoring/` reads `data/evals/` outside the product.
 - **R-SEC-02:** no secret, key, token, `.env` file or private key is committed, logged, recorded as a step or returned by the API (SEC-09).
 - **R-SEC-03:** a claim's story and documents are treated as untrusted. The payment controls hold whatever they say (SEC-06).
 - **R-SEC-04:** every request field is validated, and a malformed request changes nothing (SEC-10).
@@ -183,7 +183,7 @@ A change can't be approved while any of these holds, whatever else is true:
 | --- | --- |
 | RB-01 | A check in section 9 fails on the change's head commit, or the reviewer couldn't run it there |
 | RB-02 | A business rule can be bypassed: a held payout paid, a claim paid twice or the wrong amount, a second decision, or a move outside the claim states in `docs/specs/claims.md` |
-| RB-03 | Anything from `data/evals/` reaches the backend, the agent, an API response, a step or a prompt, or code outside `scoring/` refers to it |
+| RB-03 | A handler's decision from `data/evals/` reaches the agent, a prompt, a step or any API response except `list_evaluations` and `get_evaluation`, or code outside `backend/evaluations.py` and `scoring/` refers to `data/evals/` or queries the labels |
 | RB-04 | A secret, key, token, `.env` file or private key is committed, logged, recorded or returned |
 | RB-05 | A coverage threshold lowered, a lint or type rule turned off, a test skipped or weakened, or a file excluded, to get a green run |
 | RB-06 | A high or critical vulnerability that `npm audit` reports in a dependency (section 9), with no recorded waiver |
@@ -227,8 +227,8 @@ The author gathers this evidence on the pull request or in its plan. The reviewe
 
 A change to `backend/instructions/`, the agent's tools, its model or its harness needs a live run, which costs money and needs the engineer's approval first:
 
-- A freshly seeded queue run with `uv run -m agent`, with its console output and wall time.
-- `uv run -m scoring`, with its headline against the targets in NFR-QUAL-01. The held-out claims are scored once SEC-03 allows it.
+- A dispatch of the freshly seeded queue, with its cost, its time and its lines from the service's console output.
+- `uv run -m scoring`, with its headline against the targets in NFR-QUAL-01, and an evaluation of the held-out claims once the change is finished (FR-EVAL-05).
 - No claim left in progress, and every approval over the limit waiting for sign-off.
 
 ## 7. Verdicts
@@ -291,7 +291,7 @@ The reviewer runs these from the repository root, with the head commit checked o
 | Check | Command | Passes when | Blocker if it fails |
 | --- | --- | --- | --- |
 | Every automated check | `npm run check` | It exits 0: ruff, pyright, pytest at 80%, Prettier, ESLint, tsc, vitest at 80%, and Playwright | RB-01 |
-| Answer-key isolation | `git grep -n -i 'evals' -- backend agent dashboard/src e2e ':(exclude)backend/tests' ':(exclude)agent/tests'` | It prints nothing, so only `scoring/` refers to `data/evals/` | RB-03 |
+| Answer-key isolation | `git grep -n -i 'evals' -- backend agent dashboard/src e2e ':(exclude)backend/tests' ':(exclude)agent/tests' ':(exclude)backend/evaluations.py'` | It prints nothing, so in the product only `backend/evaluations.py` refers to `data/evals/` | RB-03 |
 | No tracked secrets or databases | `git ls-files \| grep -E '(^\|/)\.env($\|\.)\|\.(pem\|key\|db\|sqlite\|sqlite3)$' \| grep -vE '\.env\.example$'` | It prints nothing | RB-04 |
 | Coverage thresholds | `grep -E '^fail_under' pyproject.toml` and `grep -E 'statements:' dashboard/vite.config.ts` | Both are still 80 or more | RB-05 |
 | Protected paths | `git diff --name-only <base>...<head>`, compared with R-PROC-03 | Each protected path changed has its owner's recorded approval | RB-08 |

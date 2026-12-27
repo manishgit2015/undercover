@@ -9,6 +9,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.schema import CreateTable
 
 from backend import database as store
+from backend import seed
 from backend.main import Database
 
 
@@ -86,17 +87,17 @@ def test_a_record_with_a_missing_field_leaves_the_old_records(
             del records[-1][field]
         return records
 
-    monkeypatch.setattr(store, "load", load)
+    monkeypatch.setattr(seed, "load", load)
     with pytest.raises((ValidationError, KeyError)):
-        store.seed(store.engine())
+        seed.seed(store.engine())
     assert client.get("/api/claims/CLM-1001").json()["status"] == "in_progress"
 
 
 def test_a_seed_that_fails_partway_leaves_the_old_records(client, monkeypatch):
     client.post("/api/claims/CLM-1001/start", json={"thread_id": "t-1"})
-    rows = store.read_records()
+    rows = seed.read_records()
     rows[store.claims].append(rows[store.claims][0])
-    monkeypatch.setattr(store, "read_records", lambda: rows)
+    monkeypatch.setattr(seed, "read_records", lambda: rows)
     with pytest.raises(Exception, match="UNIQUE"):
-        store.seed(store.engine())
+        seed.seed(store.engine())
     assert client.get("/api/claims/CLM-1001").json()["status"] == "in_progress"

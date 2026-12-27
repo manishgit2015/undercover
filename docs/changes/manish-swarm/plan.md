@@ -5,7 +5,7 @@
 | Change | `manish-swarm`, on the branch of the same name |
 | Intent | `docs/changes/manish-swarm/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and every area file in `docs/specs/`: `claims.md`, `agent.md`, `scoring.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. Phases 1 to 3 are built |
+| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. Phases 1 to 4 are built |
 | Written | December 27, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day4.ipynb` and build the dispatcher in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -178,18 +178,18 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 
 **Why before the page:** the measures can be checked by hand before anything draws them.
 
-- [ ] An evaluation leaves the queue's list, its counts and every queue claim exactly as they were
-- [ ] A copy has its new id in its record too. It never appears in the queue or the unfinished claims, and no dispatch works it
-- [ ] A copy's sign-off is refused with 409, and a held copy still can't be paid
-- [ ] When a copy ends, held ones included, its saved progress is gone
-- [ ] A copy that keeps hitting rate limits counts as a referral, and the evaluation still finishes
-- [ ] Each measure matches one worked out by hand on made-up claims and labels: every kind of mistake, a payout $1.00 off (right) and $1.01 off (wrong), and an undecided claim
-- [ ] `tiny` works exactly five claims, in either set
-- [ ] `get_claim`, `list_steps` and every other claim operation on a copy hold nothing from the labels, and neither does any prompt the stub model saw
-- [ ] No file of the agent's code names the labels, the evaluation results or `data/evals/`, and in the backend only `evaluations.py` does
-- [ ] Two evaluations keep their costs and times apart, and apart from a dispatch's
-- [ ] A reseed empties the scoreboard. A reseed during a run gives no 500
-- [ ] Specification: `scoring.md`, `security.md`, `data.md`, `claims.md`, `api.md`, `quality.md`, `governance.md`, BN-14 and BN-16. `REVIEW.md`
+- [x] An evaluation leaves the queue's list, its counts and every queue claim exactly as they were
+- [x] A copy has its new id in its record too. It never appears in the queue or the unfinished claims, and no dispatch works it
+- [x] A copy's sign-off is refused with 409, and a held copy still can't be paid
+- [x] When a copy ends, held ones included, its saved progress is gone
+- [x] A copy that keeps hitting rate limits counts as a referral, and the evaluation still finishes
+- [x] Each measure matches one worked out by hand on made-up claims and labels: every kind of mistake, a payout $1.00 off (right) and $1.01 off (wrong), and an undecided claim
+- [x] `tiny` works exactly five claims, in either set
+- [x] `get_claim`, `list_steps` and every other claim operation on a copy hold nothing from the labels, and neither does any prompt the stub model saw
+- [x] No file of the agent's code names the labels, the evaluation results or `data/evals/`, and in the backend only `evaluations.py` does
+- [x] Two evaluations keep their costs and times apart, and apart from a dispatch's
+- [x] A reseed empties the scoreboard. A reseed during a run gives no 500
+- [x] Specification: `scoring.md`, `security.md`, `data.md`, `claims.md`, `api.md`, `quality.md`, `governance.md`, BN-14 and BN-16. `REVIEW.md`
 
 ### Phase 5: the Scoreboard page
 

@@ -23,6 +23,10 @@ INTERFACES = {
     "HeldPayout": "HeldPayout",
     "RunSummary": "RunSummary",
     "Dispatch": "Dispatch",
+    "Measures": "Measures",
+    "EvaluationSummary": "EvaluationSummary",
+    "EvaluationClaim": "EvaluationClaim",
+    "Evaluation": "Evaluation",
     "Instructions": "Instructions",
 }
 

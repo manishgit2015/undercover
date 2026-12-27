@@ -1,6 +1,6 @@
 """Score the agent's decisions against the handlers' decisions in data/evals/.
 
-Only this package reads data/evals/. The backend and the agent never import it.
+The backend and the agent never import this package.
 """
 
 import json
@@ -8,17 +8,14 @@ import re
 from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 import httpx
-from sqlalchemy import delete, insert
 
-from backend.database import DATA, claim_rows, claims, open_sqlite, seed
+from backend.database import DATA
 
 BACKEND_URL = "http://127.0.0.1:8000"
 EVALS = DATA / "evals"
-LABELS = {False: "decisions.json", True: "held_out_decisions.json"}
 
 # The targets accepted in docs/specs/quality.md (NFR-QUAL-01, Q-01). Every
 # claim counts toward them, manual ones included (Q-02).
@@ -157,9 +154,9 @@ def report(results: list[Result]) -> list[str]:
     return lines
 
 
-def load_labels(held_out: bool) -> dict[str, dict[str, Any]]:
-    """The handlers' decisions on the queue or the held-out claims, by claim id."""
-    labels = json.loads((EVALS / LABELS[held_out]).read_text(encoding="utf-8"))
+def load_labels() -> dict[str, dict[str, Any]]:
+    """The handlers' decisions on the queue's claims, by claim id."""
+    labels = json.loads((EVALS / "decisions.json").read_text(encoding="utf-8"))
     return {label["claim_id"]: label for label in labels}
 
 
@@ -173,15 +170,3 @@ def fetch_decisions(
         response.raise_for_status()
         found[claim_id] = response.json()["decision"]
     return found
-
-
-def build_held_out(path: Path, claims_file: Path) -> int:
-    """Build a store at path with the held-out claims in place of the queue.
-    The held-out decisions are never loaded."""
-    store = open_sqlite(path)
-    seed(store)
-    held_out = claim_rows(json.loads(claims_file.read_text(encoding="utf-8")))
-    with store.begin() as db:
-        db.execute(delete(claims))
-        db.execute(insert(claims), held_out)
-    return len(held_out)

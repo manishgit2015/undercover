@@ -34,10 +34,17 @@ def product_sources() -> list[Path]:
     ]
 
 
-def test_the_product_never_names_the_eval_data_or_imports_scoring():
+def test_only_one_file_names_the_answer_key_and_nothing_imports_scoring():
+    """That file reads it for the seed, and scores evaluations with it. The agent's
+    code can only create an evaluation, never ask for one's results."""
+    named = r"evals|\blabels\b|held_out_claims|handler_decision|handler_payout"
     for path in product_sources():
         source = path.read_text(encoding="utf-8")
-        assert "evals" not in source, path.name
+        if path.name not in ("evaluations.py", "models.py"):
+            assert not re.search(named, source, re.I), path.name
+        if path.parent.name == "agent":
+            asked = re.findall(r'"(\w+)", f?"/api/evaluations([^"]*)"', source)
+            assert set(asked) <= {("POST", "")}, path.name
         assert not re.search(r"^\s*(from|import) scoring\b", source, re.M), path.name
 
 

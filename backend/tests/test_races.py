@@ -5,7 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import main
-from backend.database import engine, seed
+from backend.database import engine
+from backend.seed import seed
 from backend.tests.test_workflow import (
     approved,
     decide,

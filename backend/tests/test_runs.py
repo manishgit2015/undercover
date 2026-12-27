@@ -6,7 +6,8 @@ from contextlib import closing
 import pytest
 
 from backend import runs
-from backend.database import engine, seed
+from backend.database import engine
+from backend.seed import seed
 from backend.tests.test_work import call_model, pick_up, put_down
 from backend.tests.test_workflow import (
     approved,

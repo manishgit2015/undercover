@@ -2,8 +2,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend import main
-from backend.database import open_sqlite, seed
+from backend.database import open_sqlite
 from backend.main import app
+from backend.seed import seed
 
 # Settings that would send a test to a real service.
 REAL_SERVICES = (

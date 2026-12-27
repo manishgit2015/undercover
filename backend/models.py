@@ -10,6 +10,8 @@ Status = Literal[
 DecisionKind = Literal["approve", "decline", "refer"]
 StepKind = Literal["tool_call", "tool_result", "message", "read"]
 RunStatus = Literal["running", "finished", "stopped"]
+# The claims our handlers have labelled: the queue's, and the ones held out of it.
+ClaimSet = Literal["evaluation", "held_out"]
 Benefit = Literal[
     "trip_cancellation",
     "trip_interruption",
@@ -120,6 +122,7 @@ class ClaimRecord(BaseModel):
 
 
 class Claim(ClaimRecord):
+    run_id: int | None = Field(description="Set on a copy, which belongs to one run")
     customer_name: str
     status: Status
     thread_id: str | None
@@ -246,6 +249,53 @@ class Dispatch(Run):
     summary: RunSummary
 
 
+class Label(BaseModel):
+    """What the product keeps of a handler's decision, to score the agent with."""
+
+    claim_id: str
+    decision: DecisionKind
+    payout: float
+    tiny: bool
+
+
+class CreatedEvaluation(Run):
+    claim_ids: list[str]
+
+
+class Measures(BaseModel):
+    """How well an evaluation went, over every one of its claims."""
+
+    decision_accuracy: float
+    accuracy: float
+    mistake_cost: float
+    straight_through: float
+    cost_per_claim: float | None
+    seconds_per_claim: float | None
+
+
+class EvaluationSummary(Run):
+    claim_set: ClaimSet
+    tiny: bool
+    cost: float | None
+    measures: Measures | None
+
+
+class EvaluationClaim(RunClaim):
+    """One of an evaluation's copies, with the handler's decision on the original."""
+
+    source_id: str
+    reason: str | None
+    handler_decision: DecisionKind
+    handler_payout: float
+    decision_right: bool
+    right: bool
+    mistake_cost: float
+
+
+class Evaluation(EvaluationSummary):
+    claims: list[EvaluationClaim]
+
+
 class SectionRef(BaseModel):
     document: str
     number: int
@@ -364,6 +414,16 @@ class CreateDispatchRequest(BaseModel):
     agents: Agents = Field(description="The most claim agents at once")
     model: Words
     reasoning_effort: Words = Field(description="none when the model isn't told")
+
+
+class StartEvaluationRequest(StartDispatchRequest):
+    claim_set: ClaimSet
+    tiny: bool = Field(description="Only the set's five tiny claims")
+
+
+class CreateEvaluationRequest(CreateDispatchRequest):
+    claim_set: ClaimSet
+    tiny: bool = Field(description="Only the set's five tiny claims")
 
 
 class RunClaimsRequest(BaseModel):

@@ -17,7 +17,7 @@ from langgraph.types import RetryPolicy, Send
 from agent.main import (
     BUSY,
     Run,
-    left_as_it_is,
+    leave,
     model_name,
     reasoning_effort,
     work,
@@ -47,11 +47,8 @@ def dispatcher(run: Run, choose: Callable[[], list[str]]) -> CompiledStateGraph:
     """Build the graph that works the claims chosen for a run."""
 
     def list_claims(state: Dispatch) -> Dispatch:
-        """The claims to work in this run, which the backend keeps with it."""
-        claim_ids = choose()
-        path = f"/api/runs/{run.run_id}/claims"
-        call_backend("POST", path, {"claim_ids": claim_ids})
-        return {"claims": claim_ids}
+        """The claims to work in this run."""
+        return {"claims": choose()}
 
     def fan_out(state: Dispatch) -> list[Send]:
         """Send each claim to a claim agent."""
@@ -62,10 +59,9 @@ def dispatcher(run: Run, choose: Callable[[], list[str]]) -> CompiledStateGraph:
         a part of this one, and its trace would lose its session."""
         Context().run(work, state["claim_id"], run)
 
-    def leave(state: OneClaim, error: NodeError) -> None:
-        """Leave a claim that can't be finished now as it is, for the next dispatch,
-        so that no error stops this one."""
-        print(left_as_it_is(state["claim_id"], error.error), flush=True)
+    def give_up(state: OneClaim, error: NodeError) -> None:
+        """Leave a claim that can't be finished now, so the run goes on."""
+        leave(state["claim_id"], run, error.error)
 
     builder = StateGraph(Dispatch)
     builder.add_node("list_claims", list_claims)
@@ -75,7 +71,7 @@ def dispatcher(run: Run, choose: Callable[[], list[str]]) -> CompiledStateGraph:
         retry_policy=RetryPolicy(
             initial_interval=FIRST_WAIT, max_attempts=TRIES, retry_on=BUSY
         ),
-        error_handler=cast(Any, leave),  # its type leaves out the error it's given
+        error_handler=cast(Any, give_up),  # its type leaves out the error it's given
     )
     builder.add_edge(START, "list_claims")
     builder.add_conditional_edges("list_claims", fan_out, ["work_claim"])
@@ -83,27 +79,38 @@ def dispatcher(run: Run, choose: Callable[[], list[str]]) -> CompiledStateGraph:
     return builder.compile()
 
 
-def to_work(resuming: Set[str]) -> list[str]:
-    """The claims a dispatch works: those in progress or due a payment, and those
-    waiting, oldest submitted first. It leaves out the ones the service is paying
-    after a sign-off."""
+def to_work(run: Run, resuming: Set[str]) -> list[str]:
+    """The claims a dispatch works, which the backend keeps with it: those in
+    progress or due a payment, and those waiting, oldest submitted first. It leaves
+    out the ones the service is paying after a sign-off."""
     queue = call_backend("GET", "/api/claims")
     waiting = [claim for claim in queue if claim["status"] == "waiting"]
     found = waiting + call_backend("GET", "/api/unfinished-claims")
     found.sort(key=lambda claim: (claim["submitted_on"], claim["claim_id"]))
-    return [c["claim_id"] for c in found if c["claim_id"] not in resuming]
+    chosen = [c["claim_id"] for c in found if c["claim_id"] not in resuming]
+    call_backend("POST", f"/api/runs/{run.run_id}/claims", {"claim_ids": chosen})
+    return chosen
+
+
+def settings(agents: int) -> dict[str, Any]:
+    """What a run is recorded with."""
+    effort = reasoning_effort() or "none"
+    return {"agents": agents, "model": model_name(), "reasoning_effort": effort}
 
 
 def dispatch(agents: int, resuming: Set[str] = frozenset()) -> None:
     """Work the queue with up to this many claim agents at once."""
-    settings = {
-        "agents": agents,
-        "model": model_name(),
-        "reasoning_effort": reasoning_effort() or "none",
-    }
-    created = call_backend("POST", "/api/dispatches", settings)
+    created = call_backend("POST", "/api/dispatches", settings(agents))
     run = Run(created["run_id"], "dispatch")
-    swarm(run, agents, lambda: to_work(resuming))
+    swarm(run, agents, lambda: to_work(run, resuming))
+
+
+def evaluate(agents: int, claim_set: str, tiny: bool) -> None:
+    """Work an evaluation's own copies of a set of claims, as a dispatch would."""
+    body = settings(agents) | {"claim_set": claim_set, "tiny": tiny}
+    created = call_backend("POST", "/api/evaluations", body)
+    run = Run(created["run_id"], "evaluation")
+    swarm(run, agents, lambda: created["claim_ids"])
 
 
 def swarm(run: Run, agents: int, choose: Callable[[], list[str]]) -> None:

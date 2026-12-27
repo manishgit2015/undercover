@@ -8,6 +8,7 @@ from contextlib import closing
 import pytest
 
 from backend import database as store
+from backend import seed
 
 
 @pytest.fixture
@@ -142,8 +143,8 @@ def test_the_sign_off_limit_comes_from_the_company_settings(
     assert not calculate(client, "passport", line(250, "expense")).json()[
         "needs_sign_off"
     ]
-    monkeypatch.setattr(store, "load", load)
-    store.seed(store.open_sqlite(database))
+    monkeypatch.setattr(seed, "load", load)
+    seed.seed(store.open_sqlite(database))
     assert calculate(client, "passport", line(250, "expense")).json()["needs_sign_off"]
 
 

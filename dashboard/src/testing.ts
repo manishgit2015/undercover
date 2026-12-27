@@ -38,6 +38,7 @@ export function stubApi(routes: Routes) {
 
 export const claim: Claim = {
   claim_id: "CLM-1002",
+  run_id: null,
   policy_id: "POL-2002",
   customer_id: "CUS-3002",
   customer_name: "Tom Becker",

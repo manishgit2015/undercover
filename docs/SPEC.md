@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | What it describes | The whole product as it stands: the backend, the UnderCover Agent, the dashboard and scoring, running on one developer machine |
-| As of | December 27, 2026, branch `manish-swarm`, with phases 1 to 3 of that change built |
+| As of | December 27, 2026, branch `manish-swarm`, with phases 1 to 4 of that change built |
 | Status | **Approved by the forward deployed engineer on December 10, 2026.** Rewritten that day to describe the product as built, after change `manish-mvp`, then updated by changes `manish-harness`, `manish-durable` and `manish-swarm` under their approved plans. The head of claims operations hasn't yet confirmed the scope or the accuracy targets (`specs/governance.md`) |
 | Owner | The forward deployed engineer, with the head of claims operations for scope, business rules and accuracy targets |
 | Companion documents | `TECH_STACK.md`, `CODE_STANDARDS.md`, `PROCESS.md`, `BRAND.md`, `REVIEW.md`, `STATUS.md`, `architecture/high-level-architecture.md`, `data/README.md` |
@@ -36,7 +36,7 @@ A change updates this file and the area files it affects to describe the product
 | --- | --- | --- |
 | `manish-mvp` | `docs/changes/manish-mvp/` | The claims pilot: the backend, the dashboard and the first agent, then the specification's gaps closed: concurrent requests, scoring, the turn limit, the tools bound to their claim, returning a stuck claim, and the runbook |
 | `manish-durable` | `docs/changes/manish-durable/` | The payout rules in the backend, with a payout tool for the claim agent, tracing in Langfuse, the records on Supabase, a claim agent that carries on after a stop, and a sign-off that the agent picks up to pay |
-| `manish-swarm` | `docs/changes/manish-swarm/` | Working the queue at speed and seeing how well it goes: a dispatcher with no model and up to 25 claim agents at once in place of the queue agent, and the cost and time of every claim, with GPT-6 Luna as the default model |
+| `manish-swarm` | `docs/changes/manish-swarm/` | Working the queue at speed and seeing how well it goes: a dispatcher with no model and up to 25 claim agents at once in place of the queue agent, the cost and time of every claim, and evaluations on copies of our labelled claims, with GPT-6 Luna as the default model |
 | `manish-harness` | `docs/changes/manish-harness/` | Getting ready for harder claims: one run works the queue with a queue agent and a to-do list, a fresh claim agent for each claim, the claims manual and the wording looked up a section at a time, failed claims retried or left for a handler, a cap for trials, and DeepSeek V4.1 Flash as the default model |
 
 ---
@@ -55,7 +55,7 @@ The UnderCover Agent works each claim the way a handler does. A handler starts a
 
 Problems are put right without anyone stepping in: a claim that fails before it's decided goes back in the queue and is tried once more, and a claim that fails twice is left for a handler. A claim that hits a rate limit or a timeout waits and carries on.
 
-Handlers watch the dispatch's claims, with what each cost and how long it took, and the agent's work on each claim in a dashboard, including what it read, and sign off every payout over $1,000 before it's paid. The agent then pays it. The handlers' own decisions on the same claims are used to score the agent, which never sees them.
+Handlers watch the dispatch's claims, with what each cost and how long it took, and the agent's work on each claim in a dashboard, including what it read, and sign off every payout over $1,000 before it's paid. The agent then pays it. The handlers' own decisions on the same claims, and on 25 more that are held out of the queue, are used to score the agent, which never sees them. An evaluation works copies of them, so the queue isn't touched.
 
 ### 1.3 Business needs
 
@@ -74,9 +74,9 @@ Handlers watch the dispatch's claims, with what each cost and how long it took, 
 | BN-11 | The agent's instructions can be read, but not changed. They're written from the policy wording and the manual, never from the handlers' decisions |
 | BN-12 | A payout over $1,000 needs a handler's sign-off. The agent can approve such a claim, but the system blocks the payment until a handler signs off, even if the agent tries to pay |
 | BN-13 | Decisions follow the claims manual as well as the policy wording |
-| BN-14 | The handlers' decisions in `data/evals/` check the agent's work, and the agent never sees them |
+| BN-14 | The handlers' decisions in `data/evals/` check the agent's work, and the agent never sees them. The backend holds them to score evaluations, apart from everything the agent and the claim pages use |
 | BN-15 | Amounts are in US dollars |
-| BN-16 | The records come from `data/`, and the held-out claims in `data/evals/` stay out of the queue |
+| BN-16 | The records come from `data/`, and the held-out claims in `data/evals/` stay out of the queue. Only an evaluation works them, as copies |
 | BN-17 | One dispatch works the whole queue, oldest submitted first, with up to N claims worked at once, N being from 1 to 25. Code chooses the claims, with no model. It finishes with a short summary for the handlers, built from the records. The agent can still be run on one named claim |
 | BN-18 | The queue page shows each of the latest dispatch's claims and where it stands, with the dispatch's model cost and time |
 | BN-19 | Each claim is worked by a claim agent of its own, which is reported in one line. Every step on a claim is recorded on that claim |
@@ -85,6 +85,7 @@ Handlers watch the dispatch's claims, with what each cost and how long it took, 
 | BN-22 | The default model is GPT-6 Luna with low reasoning effort, and `MODEL_NAME` overrides it |
 | BN-29 | The cost and the time of the agent's work are recorded for every claim |
 | BN-30 | A handler starts a dispatch on the queue page, choosing how many claims are worked at once. Only one run goes at a time, and a start that's refused, or that finds the agent's service down, says so |
+| BN-31 | The agent can be evaluated on either labelled set of claims, or its tiny five, without touching the queue, and evaluations can be compared on accuracy, the cost of mistakes, straight-through rate, cost and time |
 | BN-23 | The payout rules are part of our systems, and the claim agent works out payouts with them |
 | BN-24 | Everything the agent does on one claim is traced and easy to find together, including work that carries on after a pause |
 | BN-25 | UnderCover's records are on Supabase, in a schema of their own, and the checks need no Supabase |
@@ -99,7 +100,7 @@ These replace the `INT-` statements of earlier versions, with the same numbers.
 | User | What they do |
 | --- | --- |
 | Claims handler | Starts dispatches, watches the queue and the agent's work, reads the instructions, and signs off payouts over the limit. There are three, in `data/handlers.json` |
-| Operator | Seeds the store, runs the agent on one claim, runs scoring, and returns a stuck claim. In the pilot, the forward deployed engineer |
+| Operator | Seeds the store, runs the agent on one claim, runs scoring and evaluations, and returns a stuck claim. In the pilot, the forward deployed engineer |
 | Head of claims operations | The business owner: approves scope, business rules and accuracy targets |
 
 ### 1.5 Scope
@@ -110,7 +111,7 @@ In scope:
 - The claim lifecycle, recorded decisions, simulated payments, the sign-off hold for payouts over the limit, failed claims counted, retried or left for a handler, and returning a stuck claim to the queue.
 - The UnderCover Agent: a dispatcher that works the queue with up to 25 claim agents at once, started on the dashboard, or a claim agent on one named claim, from the command line.
 - A dashboard for the queue and the latest dispatch, each claim in full, the agent's steps and the sections it read as they happen, sign-off, the start of a dispatch, and the agent's instructions, read only.
-- Scoring of the agent's decisions against the handlers' decisions in `data/evals/`, without the agent ever seeing them.
+- Scoring of the agent's decisions against the handlers' decisions in `data/evals/`, on the queue or in an evaluation on copies of either labelled set, without the agent ever seeing them.
 
 Out of scope:
 
@@ -130,15 +131,16 @@ Out of scope:
 | BN-03 | FR-AGT-02, FR-AGT-03, FR-AGT-04, FR-AGT-10, FR-AGT-13 | VC-20, VC-21, VC-33, VC-52, VC-55 |
 | BN-04, BN-05 | FR-LC-04 to FR-LC-06, FR-LC-09, FR-AGT-06 | VC-10 to VC-13, VC-19 |
 | BN-06 | FR-AGT-06, FR-AGT-07 | VC-12, VC-31 |
-| BN-07 | FR-EVAL-01 to FR-EVAL-06, NFR-QUAL-01 | VC-30 to VC-32 |
+| BN-07 | FR-EVAL-01 to FR-EVAL-05, FR-EVAL-07, FR-EVAL-10, NFR-QUAL-01 | VC-30, VC-31, VC-87 |
+| BN-31 | FR-EVAL-08 to FR-EVAL-12, FR-LC-13, FR-AGT-32 | VC-87, VC-88, VC-90 |
 | BN-08 | FR-UI-01, FR-UI-06, FR-UI-09, FR-LC-01 | VC-40, VC-44, VC-49 |
 | BN-09 | FR-UI-02, FR-UI-10 | VC-41, VC-47, VC-48 |
 | BN-10 | FR-UI-03, FR-AGT-05 | VC-42, VC-22 |
 | BN-11 | FR-UI-05, FR-AGT-03, SEC-08 | VC-43, VC-55 |
 | BN-12 | FR-PAY-01 to FR-PAY-06, SEC-01, SEC-02 | VC-14 to VC-18, VC-50, VC-51 |
 | BN-13 | FR-AGT-10 | VC-30, VC-31, VC-33 |
-| BN-14 | SEC-03, SEC-04, FR-EVAL-02 | VC-53, VC-54 |
-| BN-16 | FR-DATA-01, FR-DATA-02, FR-EVAL-06 | VC-01, VC-02, VC-32, VC-53 |
+| BN-14 | SEC-03, SEC-04, FR-EVAL-02 | VC-53, VC-54, VC-89 |
+| BN-16 | FR-DATA-01, FR-DATA-02, FR-EVAL-09 | VC-01, VC-02, VC-53, VC-87 |
 | BN-17 | FR-AGT-08, FR-AGT-22, FR-AGT-23, FR-AGT-32, W-01, W-02 | VC-24, VC-61, VC-82, VC-84 |
 | BN-18 | FR-UI-09, W-08 | VC-49, VC-61 |
 | BN-30 | FR-UI-11, FR-AGT-29, FR-AGT-32, W-09 | VC-84 to VC-86 |
@@ -168,10 +170,10 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 | [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, working out a payout, deciding, paying, signing off, failing and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, EC-19, EC-20, VC-10 to VC-19, VC-28, VC-29, VC-62, VC-63, VC-72, VC-75 |
 | [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The dispatcher that works the queue with up to 25 claim agents at once, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures and retries, the service, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21, EC-24, EC-26 to EC-30, VC-20 to VC-27, VC-33, VC-34, VC-36, VC-64, VC-69, VC-71, VC-74, VC-76, VC-78, VC-79, VC-82 to VC-84 |
 | [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | The queue and the latest dispatch, a claim and what the agent read, sign-off and the instructions on screen | FR-UI, W-03 to W-05, W-08, W-09, VC-40 to VC-49, VC-86 |
-| [`specs/scoring.md`](specs/scoring.md) | Scoring | Scoring against the handlers' decisions, and the held-out store | FR-EVAL, W-06, EC-16, VC-30 to VC-32 |
+| [`specs/scoring.md`](specs/scoring.md) | Evaluations and scoring | Evaluations on copies of the labelled claims, their measures, and scoring the queue against the handlers' decisions | FR-EVAL, W-06, W-10, EC-16, EC-31, EC-32, VC-30, VC-31, VC-87, VC-88 |
 | [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the store on Supabase or SQLite | FR-DATA, VC-01, VC-02, VC-66 to VC-68, VC-81 |
-| [`specs/api.md`](specs/api.md) | API and data contracts | The API's rules, operations, status codes and data shapes | API-R, EC-11, VC-03, VC-04, VC-61, VC-77, VC-80, VC-85 |
-| [`specs/security.md`](specs/security.md) | Security and privacy | Payment controls, the answer key's isolation, the agent's limits, privacy | SEC, NEG, VC-50 to VC-58 |
+| [`specs/api.md`](specs/api.md) | API and data contracts | The API's rules, operations, status codes and data shapes | API-R, EC-11, VC-03, VC-04, VC-61, VC-77, VC-80, VC-85, VC-90 |
+| [`specs/security.md`](specs/security.md) | Security and privacy | Payment controls, the answer key's isolation, the agent's limits, privacy | SEC, NEG, VC-50 to VC-58, VC-73, VC-89 |
 | [`specs/quality.md`](specs/quality.md) | Quality | Non-functional requirements, verification levels and acceptance criteria | NFR, VC-60, acceptance criteria |
 | [`specs/operations.md`](specs/operations.md) | Operations | Failure handling, observability, deployment and running the product | F, OBS, OPS, VC-65 |
 | [`specs/architecture.md`](specs/architecture.md) | Architecture and decisions | Components, including the dispatcher and the claim agent, principles, integrations, standards and decisions | AP, INTG, ADR |

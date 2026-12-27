@@ -1,5 +1,5 @@
-"""The agent's service, which starts dispatches, and pays a claim once a handler has
-signed it off: uv run -m uvicorn agent.service:app --port 8002"""
+"""The agent's service, which starts dispatches and evaluations, and pays a claim
+once a handler has signed it off: uv run -m uvicorn agent.service:app --port 8002"""
 
 import logging
 import os
@@ -7,13 +7,14 @@ import time
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
+from typing import Literal
 
 import httpx
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
 from agent.checkpoints import checkpointer
-from agent.dispatcher import dispatch
+from agent.dispatcher import dispatch, evaluate
 from agent.lock import AlreadyRunningError, take
 from agent.main import get_claim, work_claim
 from agent.tools import call_backend
@@ -33,6 +34,11 @@ ALREADY_RUNNING = "The agent is already running. Wait for it to finish."
 
 class DispatchRequest(BaseModel):
     agents: int = Field(ge=1, le=25, description="The most claim agents at once")
+
+
+class EvaluationRequest(DispatchRequest):
+    claim_set: Literal["evaluation", "held_out"]
+    tiny: bool
 
 
 def resume(claim_id: str) -> None:
@@ -147,3 +153,10 @@ def run_dispatch(request: DispatchRequest) -> dict[str, int]:
     """Work the queue with up to N claim agents at once, in the background."""
     run_alone(dispatch, request.agents, resuming)
     return {"agents": request.agents}
+
+
+@app.post("/evaluations", status_code=202, operation_id="run_evaluation")
+def run_evaluation(request: EvaluationRequest) -> EvaluationRequest:
+    """Work copies of a labelled set of claims, or its tiny five, in the background."""
+    run_alone(evaluate, request.agents, request.claim_set, request.tiny)
+    return request

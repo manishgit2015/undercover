@@ -46,6 +46,25 @@ def test_starting_a_dispatch_asks_the_service_and_writes_nothing(client, asked):
     assert client.get("/api/dispatches/latest").status_code == 404
 
 
+def test_starting_an_evaluation_asks_the_service_and_writes_nothing(client, asked):
+    calls = asked(202)
+    body = {"agents": 25, "claim_set": "held_out", "tiny": True}
+    response = client.post("/api/evaluations/start", json=body)
+    assert (response.status_code, response.json()) == (202, body)
+    assert calls == [("http://127.0.0.1:8002/evaluations", body, 5)]
+    assert client.get("/api/evaluations").json() == []
+
+
+@pytest.mark.parametrize(
+    "change", [{"agents": 26}, {"claim_set": "queue"}, {"tiny": None}]
+)
+def test_a_start_needs_a_known_set_and_from_1_to_25_agents(client, asked, change):
+    calls = asked(202)
+    body = {"agents": 3, "claim_set": "held_out", "tiny": True} | change
+    assert client.post("/api/evaluations/start", json=body).status_code == 422
+    assert calls == []
+
+
 def test_a_second_start_is_refused_with_the_services_reason(client, asked):
     asked(409, {"detail": "The agent is already running."})
     response = start(client)

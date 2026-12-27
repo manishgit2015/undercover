@@ -8,7 +8,16 @@ from sqlalchemy import Connection, RowMapping, func, insert, select, update
 
 from backend import agent_service
 from backend.common import Database, Statement, now
-from backend.database import claim_view, claims, model_calls, run_claims, runs, work
+from backend.database import (
+    claim_view,
+    claims,
+    customers,
+    decisions,
+    model_calls,
+    run_claims,
+    runs,
+    work,
+)
 from backend.models import (
     LARGEST_ID,
     CreateDispatchRequest,
@@ -54,7 +63,13 @@ usage = (
 )
 # A run's claims in order, each with its decision, cost and time.
 run_claim_view = (
-    claim_view.add_columns(run_claims.c.run_id, *usage.c["cost", "tokens", "seconds"])
+    claim_view.with_only_columns(
+        *claims.c["claim_id", "status", "failures"],
+        customers.c.name.label("customer_name"),
+        *decisions.c["decision", "payout"],
+        run_claims.c.run_id,
+        *usage.c["cost", "tokens", "seconds"],
+    )
     .join(run_claims, run_claims.c.claim_id == claims.c.claim_id)
     .outerjoin(
         usage,

@@ -41,11 +41,11 @@ from backend.database import (
     is_seeded,
     payments,
     policies,
-    seed,
     settings,
     sign_offs,
     steps,
 )
+from backend.evaluations import router as evaluations
 from backend.models import (
     Claim,
     ClaimSummary,
@@ -71,6 +71,7 @@ from backend.models import (
 )
 from backend.payout import Terms, work_out_payout
 from backend.runs import router as runs
+from backend.seed import seed
 from backend.work import router as work
 
 logger = logging.getLogger(__name__)
@@ -91,6 +92,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
+app.include_router(evaluations)
 app.include_router(runs)
 app.include_router(work)
 
@@ -139,6 +141,7 @@ def to_claim(row: RowMapping) -> Claim:
         | {
             "status": row["status"],
             "customer_name": row["customer_name"],
+            "run_id": row["run_id"],
             "thread_id": row["thread_id"],
             "failures": row["failures"],
             "failure": row["failure"],
@@ -245,7 +248,8 @@ def health() -> dict[str, str]:
 @app.get("/api/claims", operation_id="list_claims")
 def list_claims(db: Statement) -> list[ClaimSummary]:
     """List every claim in the queue, in id order."""
-    rows = db.execute(claim_view.order_by(claims.c.claim_id)).mappings()
+    query = claim_view.where(claims.c.run_id.is_(None))
+    rows = db.execute(query.order_by(claims.c.claim_id)).mappings()
     return [to_summary(row) for row in rows]
 
 
@@ -257,7 +261,8 @@ def list_unfinished_claims(db: Statement) -> list[Claim]:
         decisions.c.decision == "approve",
         payments.c.claim_id.is_(None),
     )
-    query = claim_view.where(or_(claims.c.status == "in_progress", unpaid))
+    unfinished = or_(claims.c.status == "in_progress", unpaid)
+    query = claim_view.where(claims.c.run_id.is_(None), unfinished)
     rows = db.execute(query.order_by(claims.c.claim_id)).mappings()
     return [to_claim(row) for row in rows]
 
@@ -399,6 +404,8 @@ def sign_off_claim(
 ) -> Claim:
     """Sign off a held payout as a handler, and tell the agent to pay the claim."""
     claim = find_claim(db, claim_id)
+    if claim["run_id"] is not None:
+        raise HTTPException(409, f"Claim {claim_id} is an evaluation's copy")
     if claim["status"] != "waiting_for_sign_off":
         raise HTTPException(409, f"Claim {claim_id} is not waiting for sign-off")
     query = select(handlers).where(handlers.c.handler_id == request.handler_id)

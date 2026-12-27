@@ -65,6 +65,10 @@ class Run(NamedTuple):
         """What finds the run's claims in Langfuse, such as dispatch-7."""
         return f"{self.kind}-{self.run_id}"
 
+    def on_copies(self) -> bool:
+        """Whether its claims are copies, which nobody carries on after the run."""
+        return self.kind == "evaluation"
+
 
 class NotStarted(BackendError):
     """The backend refused to start a claim, so nothing was done to it."""
@@ -193,11 +197,15 @@ def try_claim(
     try carries on from the last saved step, as the same attempt."""
     problem = NO_DECISION
     claim = get_claim(claim_id)
+    if claim["run_id"] is not None and run is None:
+        return Report(f"{claim_id}  not started: it's an evaluation's copy")
+    stopped = claim["status"] == "in_progress" or due(claim)
+    thread_id = claim["thread_id"] if stopped else str(uuid.uuid4())
     try:
-        if claim["status"] == "in_progress" or due(claim):
+        if stopped:
             carry_on(claim, run, llm)
         else:
-            start(claim_id, str(uuid.uuid4()), run, llm)
+            start(claim_id, thread_id, run, llm)
     except NotStarted as error:
         return Report(f"{claim_id}  not started: {error}")
     except BUSY:
@@ -206,7 +214,10 @@ def try_claim(
         problem = describe(error)
     finally:
         tracing.send()
-    return settle(claim_id, problem)
+    report = settle(claim_id, problem)
+    if run and run.on_copies():
+        checkpointer().delete_thread(thread_id)
+    return report
 
 
 def settle(claim_id: str, problem: str) -> Report:
@@ -234,8 +245,7 @@ def fail_or_pay(claim_id: str, problem: str) -> Report:
 
 def work(claim_id: str, run: Run) -> None:
     """Work one of a run's claims, and once more if it fails and goes back in the
-    queue. Print what became of each try. This is the only part of the claim agent
-    that the dispatcher uses."""
+    queue. Print what became of each try."""
     report = try_claim(claim_id, run)
     print(report.line, flush=True)
     if report.again:
@@ -255,3 +265,14 @@ def left_as_it_is(claim_id: str, error: BaseException) -> str:
     """Report a claim whose work stopped partway, for the next dispatch to finish."""
     left = "left in progress" if isinstance(error, BUSY) else "not reached"
     return f"{claim_id}  {left}: {describe(error)}"
+
+
+def leave(claim_id: str, run: Run, error: BaseException) -> None:
+    """Leave one of a run's claims as it is, for the next dispatch, so that no error
+    stops this run. A copy isn't carried on, so forget its progress."""
+    print(left_as_it_is(claim_id, error), flush=True)
+    if run.on_copies():
+        try:
+            checkpointer().delete_thread(get_claim(claim_id)["thread_id"])
+        except Exception:
+            logger.exception("%s still has saved progress", claim_id)

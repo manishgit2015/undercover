@@ -1,9 +1,5 @@
 """Scoring, on made-up labels and decisions. These tests never read data/evals/."""
 
-import json
-import sqlite3
-from contextlib import closing
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -11,7 +7,6 @@ from backend.database import DATA
 from backend.main import app
 from scoring import __main__ as cli
 from scoring.score import (
-    build_held_out,
     fetch_decisions,
     meets_targets,
     names_a_section,
@@ -180,24 +175,6 @@ def test_decisions_come_from_the_backend(client):
     assert (left.decision, left.decision_right) == (None, False)
 
 
-def held_out_claims(tmp_path):
-    claim = json.loads((DATA / "claims.json").read_text(encoding="utf-8"))[0]
-    claims = [claim | {"claim_id": f"CLM-HO{n}"} for n in (1, 2)]
-    path = tmp_path / "held_out_claims.json"
-    path.write_text(json.dumps(claims), encoding="utf-8")
-    return path
-
-
-def test_the_held_out_store_holds_only_the_held_out_claims(tmp_path):
-    store = tmp_path / "held_out.db"
-    assert build_held_out(store, held_out_claims(tmp_path)) == 2
-    with closing(sqlite3.connect(store)) as db:
-        claims = db.execute("SELECT claim_id, status FROM claims").fetchall()
-        decisions = db.execute("SELECT COUNT(*) FROM decisions").fetchone()[0]
-    assert sorted(claims) == [("CLM-HO1", "waiting"), ("CLM-HO2", "waiting")]
-    assert decisions == 0
-
-
 @pytest.fixture
 def served(client, monkeypatch):
     """Send the scoring command's requests to the test backend."""
@@ -205,29 +182,12 @@ def served(client, monkeypatch):
     return client
 
 
-@pytest.mark.parametrize(("args", "held_out"), [([], False), (["--held-out"], True)])
-def test_the_command_scores_and_exits(served, monkeypatch, capsys, args, held_out):
+def test_the_command_scores_and_exits(served, monkeypatch, capsys):
     client = served
-    asked = []
-
-    def load_labels(held_out):
-        asked.append(held_out)
-        return {"CLM-1001": label("refer", 0)}
-
-    monkeypatch.setattr(cli, "load_labels", load_labels)
-    assert cli.main(args) == 1
+    labels = {"CLM-1001": label("refer", 0)}
+    monkeypatch.setattr(cli, "load_labels", lambda: labels)
+    assert cli.main() == 1
     client.post("/api/claims/CLM-1001/start", json={"thread_id": "t"})
     client.post("/api/claims/CLM-1001/decision", json=recorded("refer", 0))
-    assert cli.main(args) == 0
-    assert asked == [held_out, held_out]
+    assert cli.main() == 0
     assert capsys.readouterr().out.rstrip().endswith("Targets met")
-
-
-def test_the_command_builds_the_held_out_store(tmp_path, monkeypatch, capsys):
-    held_out_claims(tmp_path)
-    monkeypatch.setattr(cli, "EVALS", tmp_path)
-    monkeypatch.setattr(cli, "HELD_OUT_DB", tmp_path / "held_out.db")
-    assert cli.main(["build-held-out"]) == 0
-    assert capsys.readouterr().out == (
-        "Built held_out.db with 2 held-out claims waiting\n"
-    )

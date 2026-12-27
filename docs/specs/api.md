@@ -12,13 +12,13 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 
 ## Operations
 
-All paths start with `/api`. There are 28 operations.
+All paths start with `/api`. There are 32 operations.
 
 | Operation id | Method and path | Request | Success | Refusals |
 | --- | --- | --- | --- | --- |
 | `health` | GET `/health` | none | 200 `{"status":"ok"}` | none |
-| `list_claims` | GET `/claims` | none | 200 `ClaimSummary[]` in id order | none |
-| `list_unfinished_claims` | GET `/unfinished-claims` | none | 200 `Claim[]` in id order: in progress, or approved, not held and unpaid | none |
+| `list_claims` | GET `/claims` | none | 200 `ClaimSummary[]` in id order, without the evaluations' copies | none |
+| `list_unfinished_claims` | GET `/unfinished-claims` | none | 200 `Claim[]` in id order: in progress, or approved, not held and unpaid. No copies | none |
 | `get_claim` | GET `/claims/{claim_id}` | none | 200 `Claim` | 404 |
 | `get_policy` | GET `/policies/{policy_id}` | none | 200 `Policy` | 404 |
 | `get_claim_history` | GET `/customers/{customer_id}/claims` | none | 200 `PreviousClaim[]`, with no contact details | 404 |
@@ -31,7 +31,7 @@ All paths start with `/api`. There are 28 operations.
 | `calculate_payout` | POST `/claims/{claim_id}/payout` | `{"benefit", "lines": CoveredLine[] ≥1, "paid_by_others" ≥0}` | 200 `Payout`, and nothing changes | 404, 422 |
 | `record_decision` | POST `/claims/{claim_id}/decision` | `{"decision", "payout" ≥0, "section" ≥1 char, "reason" ≥1 char}` | 200 `Claim`, also when this decision was recorded already | 404, 409 not in progress, or decided differently, 422 |
 | `pay_claim` | POST `/claims/{claim_id}/payment` | `{"amount" >0}` | 200 `Claim`, also when it was paid this amount already | 404, 409 not approved, 403 held, 422 wrong amount, 409 already paid another amount |
-| `sign_off_claim` | POST `/claims/{claim_id}/sign-off` | `{"handler_id": str ≥1 char}` | 200 `Claim`, now `in_progress` and signed off. The backend then tells the agent, which pays | 404 claim or handler, 409 not held, 403 handler not allowed |
+| `sign_off_claim` | POST `/claims/{claim_id}/sign-off` | `{"handler_id": str ≥1 char}` | 200 `Claim`, now `in_progress` and signed off. The backend then tells the agent, which pays | 404 claim or handler, 409 a copy or not held, 403 handler not allowed |
 | `fail_claim` | POST `/claims/{claim_id}/fail` | `{"reason": str ≥1 char}` | 200 `Claim`, now `waiting`, or `left_for_handler` on its second failure | 404, 409 not in progress or decided, 422 |
 | `start_work` | POST `/claims/{claim_id}/work` | `{"run_id": int \| null}` | 200 `Work`, on the claim's thread | 404 claim or run, 409 not started, 422 |
 | `record_model_call` | POST `/work/{work_id}/model-calls` | `{"input_tokens" ≥0, "output_tokens" ≥0, "cost" ≥0 \| null, "seconds" ≥0}` | 200 `ModelCall` | 404, 422 |
@@ -42,6 +42,10 @@ All paths start with `/api`. There are 28 operations.
 | `get_latest_dispatch` | GET `/dispatches/latest` | none | 200 `Dispatch`, the newest | 404 no dispatch yet |
 | `record_run_claims` | POST `/runs/{run_id}/claims` | `{"claim_ids": str[]}` | 200 `Run`, with its claims kept in order | 404 run or claim, 409 not running, 422 |
 | `finish_run` | POST `/runs/{run_id}/finish` | none | 200 `Run`, `finished` | 404, 409 not running, 422 |
+| `start_evaluation` | POST `/evaluations/start` | `{"agents": int 1 to 25, "claim_set": "evaluation"\|"held_out", "tiny": bool}` | 202 with the same body. The backend writes nothing, and asks the agent's service, which creates the evaluation | As `start_dispatch` |
+| `create_evaluation` | POST `/evaluations` | `{"agents", "model", "reasoning_effort", "claim_set", "tiny"}` | 200 `Run`, `running`, with the `claim_ids[]` of its copies, oldest submitted first. Any earlier run still running becomes `stopped` | 422 |
+| `list_evaluations` | GET `/evaluations` | none | 200 `EvaluationSummary[]`, newest first | none |
+| `get_evaluation` | GET `/evaluations/{run_id}` | none | 200 `Evaluation` | 404 no such evaluation, 422 |
 | `list_sections` | GET `/sections` | none | 200 `SectionRef[]`: the wording's sections, then the manual's | none |
 | `read_section` | GET `/sections/{document}/{number}` | none | 200 `Section` | 404 |
 
@@ -65,7 +69,7 @@ Request validation (422 for a malformed body, such as a zero or negative amount)
 These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in step (VC-03).
 
 - **ClaimSummary**: `claim_id`, `customer_name`, `claim_type`, `summary`, `amount_claimed`, `submitted_on`, `status`, `decision` (or null), `payout` (or null).
-- **Claim**: everything in ClaimSummary except `decision` and `payout`, plus `policy_id`, `customer_id`, `incident_date`, `incident_location`, `story`, `items[]` (`description`, `category`, `amount`), `documents[]` (`name`, `type`, `content`), `thread_id` (or null), `failures` (how many times it has failed), `failure` (the last reason, or null), `decision` (a Decision, or null), `sign_off` (a SignOff, or null) and `payment` (or null).
+- **Claim**: everything in ClaimSummary except `decision` and `payout`, plus `policy_id`, `customer_id`, `incident_date`, `incident_location`, `story`, `items[]` (`description`, `category`, `amount`), `documents[]` (`name`, `type`, `content`), `run_id` (the evaluation a copy belongs to, or null), `thread_id` (or null), `failures` (how many times it has failed), `failure` (the last reason, or null), `decision` (a Decision, or null), `sign_off` (a SignOff, or null) and `payment` (or null).
 - **Decision**: `decision`, `payout`, `section`, `reason`, `decided_at`.
 - **SignOff**: `signed_off_by` (the handler's name), `signed_off_at`.
 - **Payment**: `amount`, `paid_at`, and `signed_off_by` and `signed_off_at` from the sign-off, both null for a payout within the limit.
@@ -81,6 +85,10 @@ These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in s
 - **Run**: `run_id`, `agents` (N), `model`, `reasoning_effort` (`none` when the model isn't told), `status` (`running`, `finished` or `stopped`), `started_at`, `finished_at` (or null), `seconds` (or null until it's finished).
 - **Dispatch**: everything in Run, plus `claims[]` (RunClaim, in the order they were taken), `cost` (or null when no cost was reported) and `summary` (RunSummary).
 - **RunClaim**: `claim_id`, `customer_name`, `status`, `decision` (or null), `payout` (or null), `failures`, and the `cost`, `tokens` and `seconds` of the work on it in this run, every try included, or null.
+- **EvaluationSummary**: everything in Run, plus `claim_set` (`evaluation` or `held_out`), `tiny`, `cost` (or null) and `measures` (Measures, or null unless it's finished).
+- **Measures**: `decision_accuracy`, `accuracy` and `straight_through`, which are shares from 0 to 1, `mistake_cost` in dollars, and `cost_per_claim` and `seconds_per_claim`, each null when nothing was reported (FR-EVAL-10).
+- **Evaluation**: everything in EvaluationSummary, plus `claims[]` (EvaluationClaim, in the order they were taken).
+- **EvaluationClaim**: everything in RunClaim, plus `source_id` (the claim it was copied from), `reason` (the agent's, or null), `handler_decision`, `handler_payout`, `decision_right`, `right` (the decision and the payout) and `mistake_cost`.
 - **RunSummary**: `approved`, `declined` and `referred`, which are counts, `waiting_for_sign_off[]` (`claim_id`, `payout`), and the claim ids `left_for_handler[]`, `in_progress[]` and `waiting[]`.
 - **SectionRef**: `document` (`wording` or `manual`), `number`, `title`.
 - **Section**: everything in SectionRef, plus `text`, the section without its heading.
@@ -98,6 +106,7 @@ These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in s
 | VC-03 | Data shapes | Backend models and dashboard types have the same fields | `test_the_dashboards_types_match_the_backends_models` |
 | VC-61 | Operations | Dispatches: create, the latest with its claims in order, its cost, its time and its summary from the records, finish, and their refusals. Sections: the 12 of the wording and the 14 of the manual, one at a time | `test_create_a_dispatch`, `test_no_dispatch_yet`, `test_a_dispatch_has_from_1_to_25_agents`, `test_a_dispatch_shows_its_claims_in_order`, `test_the_summary_comes_from_the_records`, `test_each_run_has_its_own_cost_and_time`, `test_killed_work_has_its_time_up_to_its_last_call`, `test_a_run_takes_claims_only_while_it_runs`, `test_finish_run`, `test_a_run_removed_by_a_reseed_is_not_found`, `test_list_sections`, `test_read_section` |
 | VC-85 | Operations | Starting a dispatch asks the service with N and writes nothing. A 409 passes on the service's reason, and a service that's down, slow or broken gives a 503. `stop_runs` marks only what's still running | `test_starting_a_dispatch_asks_the_service_and_writes_nothing`, `test_a_second_start_is_refused_with_the_services_reason`, `test_a_start_says_when_the_service_cant_be_asked`, `test_a_service_that_breaks_is_not_an_error_in_the_backend`, `test_a_start_needs_from_1_to_25_agents`, `test_stop_runs_marks_what_is_still_running` |
+| VC-90 | Operations | Starting an evaluation asks the service with the set, `tiny` and N, and writes nothing. An unknown set, or an N outside 1 to 25, is refused | `test_starting_an_evaluation_asks_the_service_and_writes_nothing`, `test_a_start_needs_a_known_set_and_from_1_to_25_agents` |
 | VC-80 | Operations | Work on a claim is recorded on its thread, with its run or with none, and refused for a claim that isn't started and for ids that don't exist | `test_work_on_a_claim_is_recorded_on_its_thread`, `test_work_is_recorded_with_its_run`, `test_work_needs_a_started_claim_and_a_known_run`, `test_a_cost_or_a_time_that_makes_no_sense_is_refused` |
 | VC-04 | API-R1 | Every operation has an id, a one-line docstring and only required inputs | `test_every_operation_follows_the_api_rules` |
 | VC-77 | API-R3, API-R5, SEC-10 | A value out of range gets 422 and changes nothing, in a body or a path. December 26, 2026: these tests passed on Postgres too, for the operations of that day | `test_a_value_out_of_range_is_refused`, `test_an_id_with_a_nul_character_is_refused` |

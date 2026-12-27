@@ -1,4 +1,4 @@
-"""The UnderCover database, seeded from the business data in data/.
+"""The UnderCover database: its tables, and how to open it.
 
 It's Supabase's Postgres when DATABASE_URL is set, and a SQLite file otherwise.
 The same tables and queries serve both.
@@ -14,7 +14,6 @@ from sqlalchemy import (
     JSON,
     Boolean,
     Column,
-    Connection,
     Double,
     Engine,
     ForeignKey,
@@ -24,17 +23,12 @@ from sqlalchemy import (
     Table,
     Text,
     create_engine,
-    delete,
-    insert,
     inspect,
     make_url,
     select,
-    table,
-    text,
 )
-from sqlalchemy.schema import DropTable
 
-from backend.models import ClaimRecord, Handler, Policy, PreviousClaim
+from backend.models import ClaimRecord
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
@@ -46,10 +40,6 @@ MAX_CONNECTIONS = 4
 # Reopen a connection after this long, before the pooler drops it as idle.
 RECYCLE_SECONDS = 240
 CONNECT_SECONDS = 10
-# The tables LangGraph keeps the claim agent's progress in, next to ours.
-CHECKPOINTS = ("checkpoints", "checkpoint_blobs", "checkpoint_writes")
-# Tables of ours that earlier versions had. The seed drops them.
-RETIRED = ("todos",)
 
 metadata = MetaData()
 
@@ -93,6 +83,10 @@ claims = Table(
     Column("thread_id", Text),
     Column("failures", Integer, nullable=False, server_default="0"),
     Column("failure", Text),
+    # Both are empty for the queue's claims. An evaluation works copies, each with
+    # the evaluation it belongs to and the claim it was copied from.
+    Column("run_id", ForeignKey("runs.run_id"), index=True),
+    Column("source_id", Text),
 )
 decisions = Table(
     "decisions",
@@ -136,6 +130,9 @@ runs = Table(
     Column("agents", Integer, nullable=False),
     Column("model", Text, nullable=False),
     Column("reasoning_effort", Text, nullable=False),
+    # Which labelled claims an evaluation works, and whether it's only the tiny five.
+    Column("claim_set", Text),
+    Column("tiny", Boolean),
     Column("status", Text, nullable=False),
     Column("started_at", Text, nullable=False),
     Column("finished_at", Text),
@@ -175,6 +172,7 @@ model_calls = Table(
 # A claim with its customer, decision, sign-off and payment.
 claim_view = select(
     *claims.c["claim_id", "record", "status", "thread_id", "failures", "failure"],
+    claims.c.run_id,
     customers.c.name.label("customer_name"),
     *decisions.c["decision", "payout", "section", "reason", "decided_at"],
     *sign_offs.c["signed_off_by", "signed_off_at"],
@@ -230,37 +228,6 @@ def load(name: str) -> Any:
     return json.loads((DATA / name).read_text(encoding="utf-8"))
 
 
-def read_records() -> dict[Table, list[dict[str, Any]]]:
-    """Read data/ as rows for each table, and check that every record is whole."""
-    company = load("company.json")
-    rows = {
-        settings: [
-            {
-                "payout_approval_limit": company["payout_approval_limit"],
-                "policy_wording": (DATA / "policy_wording.md").read_text("utf-8"),
-                "claims_manual": (DATA / "claims_manual.md").read_text("utf-8"),
-                "plans": load("plans.json"),
-                "meal_allowance": company["meal_allowance_without_receipts"]["amount"],
-            }
-        ],
-        handlers: [Handler(**h).model_dump() for h in load("handlers.json")],
-        customers: [
-            {"customer_id": c["customer_id"], "name": c["name"], "record": c}
-            for c in load("customers.json")
-        ],
-        policies: [
-            {"policy_id": p["policy_id"], "record": p} for p in load("policies.json")
-        ],
-        claims: claim_rows(load("claims.json")),
-    }
-    for row in rows[customers]:
-        for previous in row["record"]["previous_claims"]:
-            PreviousClaim(**previous)
-    for row in rows[policies]:
-        Policy(**row["record"])
-    return rows
-
-
 def claim_rows(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Claims as rows, after checking that each record is whole."""
     return [
@@ -271,31 +238,3 @@ def claim_rows(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
         }
         for record in records
     ]
-
-
-def clear_checkpoints(db: Connection) -> None:
-    """Forget the agent's saved progress. Its tables stay, because the agent may
-    be running."""
-    for name in inspect(db).get_table_names():
-        if name in CHECKPOINTS:
-            db.execute(delete(table(name)))
-
-
-def seed(target: Engine) -> dict[str, int]:
-    """Replace what the database holds with data/, and count what it holds. It's
-    all or nothing, so a failure leaves the old records in place."""
-    rows = read_records()
-    with target.begin() as db:
-        if target.dialect.name == "postgresql":
-            db.execute(text(f"CREATE SCHEMA IF NOT EXISTS {SCHEMA}"))
-        else:
-            # Python's SQLite driver would otherwise commit each table's drop.
-            db.exec_driver_sql("BEGIN IMMEDIATE")
-        for name in RETIRED:
-            db.execute(DropTable(Table(name, MetaData()), if_exists=True))
-        metadata.drop_all(db)
-        metadata.create_all(db)
-        clear_checkpoints(db)
-        for target_table, records in rows.items():
-            db.execute(insert(target_table), records)
-    return {t.name: len(rows[t]) for t in (claims, policies, customers, handlers)}
