@@ -9,9 +9,7 @@ The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is built**
 
 **These stand between it and a release.** The live runs of December 27, 2026 are below:
 
-- **It misses every quality target.** `docs/REVIEW.md` blocks a release until the head of claims operations accepts the shortfall in writing, or the scores meet the targets (RB-14).
-- **The evaluation of all 25 claims was spoiled** by a fault in the backend, which is fixed. Running it again needs the engineer's approval.
-- **The held-out claims:** only the tiny five have been evaluated. Whether to run all 25 is for the engineer.
+- **It misses its quality targets:** every one on the queue, and one of three on the held-out claims. `docs/REVIEW.md` blocks a release until the head of claims operations accepts the shortfall in writing, or the scores meet the targets (RB-14).
 - **The changes to the specification made after the first review** need the engineer's approval.
 - **The record of the live runs** needs the engineer's acceptance, because a reviewer can't rerun them (RB-11).
 - **`AGENTS.md` is out of date:** it says that `uv run -m agent` works every waiting claim, which a dispatch does now. Changing it needs the engineer's approval.
@@ -99,7 +97,7 @@ The tests run on SQLite, so the fixes that depend on Postgres were also checked 
 
 ## Last live run
 
-On December 27, 2026, on Supabase after a reseed, with `openai/gpt-6-luna` at low reasoning effort. The runs' figures are in `docs/changes/manish-swarm/live-run.md`. They cost $0.052 in all.
+On December 27, 2026, on Supabase after a reseed, with `openai/gpt-6-luna` at low reasoning effort. The runs' figures are in `docs/changes/manish-swarm/live-run.md`. They cost $0.106 in all.
 
 **The queue.** A dispatch with 3 claim agents was killed after 13 claims, with 3 in progress. One with 25 then finished those and worked the other 9, in 46 seconds. All 25 claims were decided: 17 approve, 4 decline and 4 refer. The 3 approvals over $1,000 waited for sign-off, the other 14 were paid, and none was left in progress.
 
@@ -118,16 +116,20 @@ On December 27, 2026, on Supabase after a reseed, with `openai/gpt-6-luna` at lo
 
 Which claims it missed stays out of the documents (SEC-03). The instructions weren't changed to chase the scores. This was one run, and the model's answers vary from run to run. Whether they're good enough is for the head of claims operations, who hasn't yet confirmed the targets.
 
-**The evaluations.** The queue was the same before and after both.
+**The evaluations.** The queue was the same before and after each.
 
 | Evaluation | Decision accuracy | Accuracy | Cost of mistakes | Straight through | Cost per claim | Time per claim |
 |---|---|---|---|---|---|---|
 | Held-out set, tiny five, 5 at once | 100% | 100% | $0 | 80% | $0.0011 | 25 s |
 | Evaluation set, 25 at once. **Spoiled, don't use** | 40% | 40% | $750 | 16% | $0.0008 | 119 s |
+| Evaluation set again, 25 at once, on the fixed backend | 88% | 80% | $522 | 88% | $0.0011 | 74 s |
+| Held-out set, all 25, 25 at once | 88% | 88% | $1,666 | 88% | $0.0011 | 70 s |
+
+Neither of the last two approved a claim that the handlers declined. On the held-out claims only the decision misses its target, by one claim. The queue's 25 claims scored 84% on payouts as a dispatch and 80% as an evaluation, so one run's score can move by a claim or two.
 
 **What the runs found,** each fixed with a test that failed before:
 
-- **The backend stalled with 25 claims at once.** More than 40 requests at once filled every thread of the server, so the ones holding a connection couldn't finish. Most of that evaluation's claims failed twice for want of an answer, so its scores say nothing about the agent. Requests now wait without holding a thread (EC-34). A rehearsal of the same evaluation, with a stub model and Supabase's delay, then finished with no failure, and no answer took over 3.6 seconds.
+- **The backend stalled with 25 claims at once.** More than 40 requests at once filled every thread of the server, so the ones holding a connection couldn't finish. Most of that evaluation's claims failed twice for want of an answer, so its scores say nothing about the agent. Requests now wait without holding a thread (EC-34). A rehearsal of the same evaluation, with a stub model and Supabase's delay, then finished with no failure, and no answer took over 3.6 seconds. The two evaluations of 25 since then had no failure and no timeout.
 - **A claim killed at an unlucky moment was failed by mistake.** Of the 3 claims in progress at the kill, 2 carried on as the same attempt. The third had saved a step's result but not yet moved on, and was failed once, then worked afresh and decided. Such a claim now carries on too (EC-33).
 
 **Speed (NFR-PERF-01).** A claim took 23 seconds on average with 3 at once, and 36 with 12 at once. Where the time went, from the traces:
@@ -140,11 +142,11 @@ Which claims it missed stays out of the documents (SEC-03). The instructions wer
 | Saving progress, and the rest | 3.9 s | 4.8 s |
 | Paying | 0.5 s | 1.1 s |
 
-So the extra time is spent waiting for the backend, which has 4 connections, and each statement is a trip to Supabase. Speed with 25 at once hasn't been measured since the fix.
+So the extra time is spent waiting for the backend, which has 4 connections, and each statement is a trip to Supabase. **With 25 at once, a claim took 72 seconds on average, and none of the 50 finished within the proposed 60.** The whole evaluation is still quicker: 25 claims in under 90 seconds. For a quick answer on each claim, choose a smaller N.
 
 - **Tokens and cost (NFR-COST-01):** 488,144 tokens and $0.027 for the queue's 25 claims.
 - **A sign-off** was paid after 3.8 seconds.
-- **Connections:** at most 9 of Supabase's 15 during the dispatch with 25, and 11 just after it with the checks connected, against our limit of 12. No claim in it failed for want of one. They were counted with a query every 5 seconds, because the Supabase MCP server wasn't signed in. During the evaluation of 25 they were counted for its first 46 seconds only: 11, with the checks connected too.
+- **Connections:** at most 9 of Supabase's 15 during the dispatch with 25, and 11 just after it with the checks connected, against our limit of 12. No claim in it failed for want of one. They were counted with a query every 5 seconds, because the Supabase MCP server wasn't signed in. During the two clean evaluations of 25 there were at most 8. The spoiled one was counted for its first 46 seconds only: 11, with the checks connected too.
 - **Langfuse:** its API finds the dispatch's 12 claims by the tag `dispatch-2`. Run numbers start again after a reseed, so look at the time as well.
 - **Browser checks** used the browser in the coding agent's app, since the Playwright MCP server didn't start.
 
@@ -166,8 +168,8 @@ The gaps the specification marks, and what became of each:
 | OBS-04: no run record of model, time and tokens per claim | Closed: each piece of work on a claim records its time, and each model call its tokens and cost |
 | NFR-CONC-01: one run at a time | Closed for one machine: a second run is refused (FR-AGT-29). One run works up to 25 claims at once |
 | FR-AGT-06: reasons of two or three sentences | Met in the last run, 25 of 25, against 10 of 25 on December 25, 2026. It's measured, not enforced (Q-09) |
-| NFR-QUAL-01: the quality targets | Open: missed by the last run, on every measure. Accepting that is for the head of claims operations |
-| NFR-PERF-01: 95% of claims within 60 seconds | Open at 25 at once: a rehearsal with a stub model averaged 63 seconds a claim. More connections, or a database nearer the product, would shorten it |
+| NFR-QUAL-01: the quality targets | Open: missed by the queue on every measure, and by the held-out claims on the decision. Accepting that is for the head of claims operations |
+| NFR-PERF-01: 95% of claims within 60 seconds | Open at 25 at once: missed, with 72 seconds on average and none of 50 claims within 60. Met by the queue, with up to 12 at once. More connections, or a database nearer the product, would shorten it |
 | FR-PAY-07: several items on one line | Accepted for now (D-22), and open: the limit counts them at the same price each, so a line can hide an item over the limit, and the claim could be overpaid. Telling the agent to split them changes what the model reads, so it needs a scoring run |
 | SEC-13: the agent and the backend share one database user | Open: a user of its own is proposed for the move to the cloud |
 | OBS-06: the scoring report isn't saved | Open: G-06 not approved. Rerun `uv run -m scoring` against the backend to see it again |
