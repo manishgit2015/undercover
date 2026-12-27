@@ -5,6 +5,7 @@ import sqlite3
 from contextlib import closing
 
 import pytest
+from pydantic import ValidationError
 
 from agent import dispatcher, main, tools
 from agent.tests.swarm import SwarmModel, decide
@@ -88,6 +89,27 @@ def test_an_id_the_model_writes_leads_nowhere_else(tool, name, hostile, monkeypa
 
     monkeypatch.setattr(tools, "backend", sent)
     assert tool.invoke({name: hostile}).startswith("Refused with status 422")
+
+
+@pytest.mark.parametrize(
+    ("document", "number"),
+    [
+        ("../evaluations", 1),
+        ("wording/../../evaluations", 1),
+        ("wording", "1/../../../evaluations/1"),
+        ("wording", "../evaluations/1"),
+        ("manual", "1?x="),
+    ],
+)
+def test_a_section_the_model_asks_for_leads_nowhere_else(document, number, monkeypatch):
+    """The tool's types refuse it before the tool runs."""
+
+    def sent():
+        raise AssertionError("A request was sent")
+
+    monkeypatch.setattr(tools, "backend", sent)
+    with pytest.raises(ValidationError):
+        tools.read_section.invoke({"document": document, "number": number})
 
 
 def test_an_agent_that_asks_for_an_evaluation_gets_nothing(client, monkeypatch):

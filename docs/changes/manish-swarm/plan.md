@@ -5,7 +5,7 @@
 | Change | `manish-swarm`, on the branch of the same name |
 | Intent | `docs/changes/manish-swarm/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and every area file in `docs/specs/`: `claims.md`, `agent.md`, `scoring.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. All six phases are built. Two criteria of phase 6 wait for the engineer: see below |
+| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. All six phases are built. One criterion of phase 6 is open: carrying on the third claim after a kill, which is fixed and tested, wasn't tried again live |
 | Written | December 27, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day4.ipynb` and build the dispatcher in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -231,7 +231,7 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 | Whoever checks the Scoreboard sees the misses, and that includes me | Scores go in `docs/` as totals only, as `AGENTS.md` says |
 | `npm run dev` restarts the service when a file in `agent/` changes, which stops a run | The run shows as stopped, and the next dispatch finishes its claims. It goes in the runbook |
 | OpenRouter reports a rate limit in a form LangChain doesn't recognize | The claim counts as failed and is tried once more, so it isn't lost. I watch for it in the live runs |
-| The held-out set is only partly measured | The brief's runs cover five of its claims, so our target on all 25 stays unmeasured, and `quality.md` keeps saying so |
+| The held-out set is only partly measured | The brief's runs cover five of its claims. The engineer approved an evaluation of all 25 on December 27, 2026, and `quality.md` has the result |
 
 ## 7. Improvements to the harness
 
