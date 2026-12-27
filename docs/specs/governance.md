@@ -36,6 +36,9 @@ The head of claims operations approves scope, business rules and accuracy target
 | Change `manish-durable`: the changes to the specification made after its first review, for findings F-12 to F-22 | Forward deployed engineer | Approved | December 26, 2026 |
 | Change `manish-durable`: accepting `live-run.md` as the record of the full live run and its score, which the review agent can't rerun. The score wasn't run again | Forward deployed engineer | Approved | December 26, 2026 |
 | Change `manish-swarm`: its plan, decisions D-01 to D-14, its changes to the specification, `REVIEW.md`, `pyproject.toml` and `uv.lock`, removing `backend/instructions/queue.md`, one reseed of Supabase, and the live runs in its phase 6 | Forward deployed engineer | Approved, with the plan | December 27, 2026 |
+| The scores of change `manish-swarm`, below every target in NFR-QUAL-01 with GPT-6 Luna as the default model | Head of claims operations | Pending. `REVIEW.md` blocks the release until they're accepted in writing, or met (RB-14) | |
+| Change `manish-swarm`: a second evaluation of the evaluation set with 25 claim agents, because the fault it found spoiled the first | Forward deployed engineer | Pending | |
+| Change `manish-swarm`: bringing `AGENTS.md` up to date, which still says that `uv run -m agent` works every waiting claim, and doesn't list this change | Forward deployed engineer | Pending | |
 | ADR-06 | Forward deployed engineer, with the business owner | Pending | |
 | Data sent to the model provider (Q-13) | Forward deployed engineer | Pending | |
 | Operational readiness (`specs/operations.md`) | Forward deployed engineer | Pending | |
@@ -54,7 +57,7 @@ Resolved questions stay in the table, so their IDs and reasoning aren't lost.
 | Q-06 | What happens to a referred claim? | Referred claims need a person, but no next step is defined | (a) It shows as decided with "Refer", as built. (b) A separate "referred" state the handlers can work | Open, not blocking |
 | Q-07 | Should the backend refuse a payout above the amount claimed or above the plan's maximum? | The agent can overpay, and only the $1,000 hold catches large mistakes | (a) Refuse above the amount claimed. (b) Also refuse above the plan's benefit maximum. (c) Leave it to scoring. Proposed: (a) | Open, not blocking |
 | Q-08 | Should `section` be refused when it isn't one of the wording's sections? | Nothing refuses it today | (a) Validate against the 12 section titles. (b) Report it in scoring, as built | Open on (a). (b) is built |
-| Q-09 | Is "two or three sentences" a hard rule? | Enforcing it in the API would refuse otherwise good decisions | Measured in scoring, not enforced | Settled with change `manish-mvp`: measured in scoring. The last run's 10 of 25 falls short of FR-AGT-06, which the head of claims operations hasn't accepted |
+| Q-09 | Is "two or three sentences" a hard rule? | Enforcing it in the API would refuse otherwise good decisions | Measured in scoring, not enforced | Settled with change `manish-mvp`: measured in scoring. 10 of 25 on December 25, 2026, and 25 of 25 on December 27, with GPT-6 Luna |
 | Q-10 | Keep money as floats? | Rounding risk is small at these amounts | ADR-06 | Open, not blocking |
 | Q-11 | Should the backend URL be configurable in the agent and scoring? | Only matters off one machine | Not needed while everything runs on one machine | Open, not blocking |
 | Q-12 | Should the agent be measured against the injected claim in `data/security/`? | Tests whether claim content can steer the agent. The payment controls hold regardless | (a) Add it to scoring as a separate security check. (b) Leave it for the security build | Open, not blocking |

@@ -128,7 +128,9 @@ def carry_on(
         if saved.interrupts:  # an unfinished claim isn't held, so it's signed off
             pay_after_sign_off(agent, config)
             return
-        if saved.next:
+        # Not saved.next, which leaves out a node that finished just before a stop,
+        # though the graph has yet to go on from it.
+        if saved.tasks:
             agent.invoke(None, config, durability="sync")
         elif saved.created_at is None and claim["decision"] is None:
             agent.invoke(first_state(claim_id), config, durability="sync")

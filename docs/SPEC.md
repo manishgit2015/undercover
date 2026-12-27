@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | What it describes | The whole product as it stands: the backend, the UnderCover Agent, the dashboard and scoring, running on one developer machine |
-| As of | December 27, 2026, branch `manish-swarm`, with phases 1 to 5 of that change built |
+| As of | December 27, 2026, branch `manish-swarm`, with that change built |
 | Status | **Approved by the forward deployed engineer on December 10, 2026.** Rewritten that day to describe the product as built, after change `manish-mvp`, then updated by changes `manish-harness`, `manish-durable` and `manish-swarm` under their approved plans. The head of claims operations hasn't yet confirmed the scope or the accuracy targets (`specs/governance.md`) |
 | Owner | The forward deployed engineer, with the head of claims operations for scope, business rules and accuracy targets |
 | Companion documents | `TECH_STACK.md`, `CODE_STANDARDS.md`, `PROCESS.md`, `BRAND.md`, `REVIEW.md`, `STATUS.md`, `architecture/high-level-architecture.md`, `data/README.md` |
@@ -141,7 +141,7 @@ Out of scope:
 | BN-13 | FR-AGT-10 | VC-30, VC-31, VC-33 |
 | BN-14 | SEC-03, SEC-04, FR-EVAL-02 | VC-53, VC-54, VC-89 |
 | BN-16 | FR-DATA-01, FR-DATA-02, FR-EVAL-09 | VC-01, VC-02, VC-53, VC-87 |
-| BN-17 | FR-AGT-08, FR-AGT-22, FR-AGT-23, FR-AGT-32, W-01, W-02 | VC-24, VC-61, VC-82, VC-84 |
+| BN-17 | FR-AGT-08, FR-AGT-22, FR-AGT-23, FR-AGT-32, W-01, W-02 | VC-24, VC-61, VC-82, VC-84, VC-94 |
 | BN-18 | FR-UI-09, W-08 | VC-49, VC-61 |
 | BN-30 | FR-UI-11, FR-AGT-29, FR-AGT-32, W-09 | VC-84 to VC-86 |
 | BN-19 | FR-AGT-01, FR-AGT-05, FR-AGT-13, FR-AGT-15 | VC-20, VC-22, VC-34, VC-52 |
@@ -168,10 +168,10 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 | File | Area | What it covers | IDs |
 | --- | --- | --- | --- |
 | [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, working out a payout, deciding, paying, signing off, failing and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, EC-19, EC-20, VC-10 to VC-19, VC-28, VC-29, VC-62, VC-63, VC-72, VC-75 |
-| [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The dispatcher that works the queue with up to 25 claim agents at once, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures and retries, the service, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21, EC-24, EC-26 to EC-30, VC-20 to VC-27, VC-33, VC-34, VC-36, VC-64, VC-69, VC-71, VC-74, VC-76, VC-78, VC-79, VC-82 to VC-84 |
+| [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The dispatcher that works the queue with up to 25 claim agents at once, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures and retries, the service, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21, EC-24, EC-26 to EC-30, EC-33, VC-20 to VC-27, VC-33, VC-34, VC-36, VC-64, VC-69, VC-71, VC-74, VC-76, VC-78, VC-79, VC-82 to VC-84 |
 | [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | The queue and the latest dispatch, a claim and what the agent read, sign-off, the scoreboard and the instructions on screen | FR-UI, W-03 to W-05, W-08, W-09, W-11, VC-40 to VC-49, VC-86, VC-91 to VC-93 |
 | [`specs/scoring.md`](specs/scoring.md) | Evaluations and scoring | Evaluations on copies of the labelled claims, their measures, and scoring the queue against the handlers' decisions | FR-EVAL, W-06, W-10, EC-16, EC-31, EC-32, VC-30, VC-31, VC-87, VC-88 |
-| [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the store on Supabase or SQLite | FR-DATA, VC-01, VC-02, VC-66 to VC-68, VC-81 |
+| [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the store on Supabase or SQLite | FR-DATA, EC-34, VC-01, VC-02, VC-66 to VC-68, VC-81, VC-94 |
 | [`specs/api.md`](specs/api.md) | API and data contracts | The API's rules, operations, status codes and data shapes | API-R, EC-11, VC-03, VC-04, VC-61, VC-77, VC-80, VC-85, VC-90 |
 | [`specs/security.md`](specs/security.md) | Security and privacy | Payment controls, the answer key's isolation, the agent's limits, privacy | SEC, NEG, VC-50 to VC-58, VC-73, VC-89 |
 | [`specs/quality.md`](specs/quality.md) | Quality | Non-functional requirements, verification levels and acceptance criteria | NFR, VC-60, acceptance criteria |

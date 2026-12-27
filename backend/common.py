@@ -1,6 +1,7 @@
 """What the backend's operations share."""
 
-from collections.abc import Iterator
+import asyncio
+from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
@@ -15,16 +16,30 @@ from sqlalchemy import (
     select,
 )
 
-from backend.database import claim_view, claims, engine
+from backend.database import MAX_CONNECTIONS, claim_view, claims, engine
+
+# The requests that can use the database at once, one for each connection.
+turns = asyncio.Semaphore(MAX_CONNECTIONS)
 
 
-def database() -> Iterator[Connection]:
+async def turn() -> AsyncIterator[None]:
+    """Wait for a connection to be free before taking one of the server's threads.
+    If requests waited in the threads, a busy dispatch would fill them all, and the
+    requests that hold the connections couldn't get a thread to finish on."""
+    async with turns:
+        yield
+
+
+Turn = Annotated[None, Depends(turn, scope="function")]
+
+
+def database(_: Turn) -> Iterator[Connection]:
     """Open the database for one request and commit if the request succeeds."""
     with engine().begin() as connection:
         yield connection
 
 
-def statement() -> Iterator[Connection]:
+def statement(_: Turn) -> Iterator[Connection]:
     """Open the database for a request that only reads, or whose change is a single
     statement. With no transaction, each statement is one trip to the database."""
     with engine().connect() as connection:

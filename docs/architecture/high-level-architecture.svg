@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="2020" height="1000" viewBox="0 0 2020 1000" role="img" aria-labelledby="title desc">
   <title id="title">UnderCover claims platform: container architecture</title>
-  <desc id="desc">C4 level 2 view of the claims platform as built: the dashboard, backend API, seed command, the UnderCover Agent as a queue agent, a claim agent and a service, scoring, the records on Supabase or in SQLite, the OpenRouter model gateway and Langfuse, with the localhost trust boundary and the evaluation zone.</desc>
+  <desc id="desc">C4 level 2 view of the claims platform as built: the dashboard, backend API, seed command, the UnderCover Agent as a service, a dispatcher and claim agents, scoring, the records on Supabase or in SQLite, the OpenRouter model gateway and Langfuse, with the localhost trust boundary and the evaluation zone.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M0,0 L10,5 L0,10 z" fill="#073B4C"/>
@@ -21,7 +21,6 @@
       .mid { text-anchor: middle; }
       .box { fill: #FFFFFF; stroke: #073B4C; stroke-width: 1.4; }
       .store { fill: #E6FAF4; stroke: #073B4C; stroke-width: 1.4; }
-      .pending { fill: #FFFFFF; stroke: #073B4C; stroke-width: 1.4; stroke-dasharray: 5 4; }
       .person { fill: #073B4C; }
       .ext { fill: #118AB2; }
       .flow { fill: none; stroke: #073B4C; stroke-width: 1.5; marker-end: url(#arrow); }
@@ -32,7 +31,7 @@
   <rect width="2020" height="1000" fill="#F0F4F5"/>
 
   <text class="h1" x="40" y="42">UnderCover claims platform: container architecture</text>
-  <text class="sub" x="40" y="66">C4 level 2, as built on December 25, 2026 with change manish-durable. Every box exists in the code; the dashed store is built but not yet in use.</text>
+  <text class="sub" x="40" y="66">C4 level 2, as built on December 27, 2026 with change manish-swarm. Every box exists in the code.</text>
 
   <!-- Trust boundary: the developer machine -->
   <rect x="230" y="90" width="1080" height="885" rx="14" fill="none" stroke="#EF476F" stroke-width="2" stroke-dasharray="7 5"/>
@@ -44,11 +43,11 @@
 
   <!-- Agent process zone -->
   <rect x="1000" y="165" width="290" height="315" rx="12" fill="none" stroke="#073B4C" stroke-width="1.2" stroke-dasharray="3 3"/>
-  <text class="zone" x="1014" y="186" style="font-size:12px">The agent: a run and a service</text>
+  <text class="zone" x="1014" y="186" style="font-size:12px">The agent: a service and a command</text>
 
   <!-- Evaluation zone -->
-  <rect x="560" y="700" width="560" height="248" rx="12" fill="#FFF6E0" stroke="#C98A00" stroke-width="1.6" stroke-dasharray="7 5"/>
-  <text class="zone" x="576" y="722" style="font-size:12.5px;fill:#8A5F00">Evaluation zone: only scoring reads data/evals/ (SEC-03)</text>
+  <rect x="560" y="700" width="300" height="248" rx="12" fill="#FFF6E0" stroke="#C98A00" stroke-width="1.6" stroke-dasharray="7 5"/>
+  <text class="zone" x="576" y="722" style="font-size:12.5px;fill:#8A5F00">Evaluation zone: data/evals/ (SEC-03)</text>
 
   <!-- ===== Flows (drawn under the nodes) ===== -->
   <!-- handler -> dashboard -->
@@ -59,7 +58,7 @@
   <path class="flow" d="M510,250 L618,250"/>
   <text class="lbl mid" x="565" y="242">/api proxy</text>
   <text class="lbl mid" x="565" y="266">poll every 2 s,</text>
-  <text class="lbl mid" x="565" y="280">sign-off</text>
+  <text class="lbl mid" x="565" y="280">start, sign-off</text>
 
   <!-- backend -> instructions -->
   <path class="flow" d="M750,215 L750,177"/>
@@ -74,45 +73,46 @@
   <path class="flow" d="M850,355 L850,635 L1378,635"/>
   <text class="lbl mid" x="1090" y="627">SQL over TLS, 4 connections</text>
 
-  <!-- agent -> supabase -->
-  <path class="flow" d="M1270,480 L1270,595 L1378,595"/>
-  <text class="lbl" x="1228" y="530" text-anchor="end">the claim agent's progress,</text>
-  <text class="lbl" x="1228" y="544" text-anchor="end">2 connections a process</text>
+  <!-- claim agent -> supabase -->
+  <path class="flow" d="M1240,466 L1240,595 L1378,595"/>
+  <text class="lbl mid" x="1310" y="587">progress, 4 connections</text>
 
   <!-- backend -> agent's service -->
-  <path class="flow" d="M868,353 L868,434 L1023,434"/>
-  <text class="lbl" x="876" y="426">resume a claim</text>
+  <path class="flow" d="M880,235 L1023,235"/>
+  <text class="lbl mid" x="952" y="213">start a run,</text>
+  <text class="lbl mid" x="952" y="227">resume a claim</text>
+
+  <!-- service -> dispatcher -->
+  <path class="flow" d="M1145,264 L1145,284"/>
+  <text class="lbl" x="1136" y="279" text-anchor="end">starts a run</text>
 
   <!-- service -> claim agent -->
-  <path class="flow" d="M1145,398 L1145,382"/>
-  <text class="lbl" x="1154" y="394">resumes its graph</text>
+  <path class="flow" d="M1265,231 L1280,231 L1280,384 L1267,384"/>
+  <text class="lbl" x="1274" y="279" text-anchor="end">resumes a claim</text>
 
-  <!-- queue agent -> backend -->
-  <path class="flow" d="M1025,240 L882,240"/>
-  <text class="lbl mid" x="943" y="218">HTTP JSON: claims,</text>
-  <text class="lbl mid" x="943" y="232">run, to-do list</text>
+  <!-- dispatcher -> claim agent -->
+  <path class="flow" d="M1145,352 L1145,374"/>
+  <text class="lbl" x="1154" y="368">one per claim</text>
+
+  <!-- dispatcher -> backend -->
+  <path class="flow" d="M1025,302 L882,302"/>
+  <text class="lbl mid" x="952" y="280">HTTP JSON:</text>
+  <text class="lbl mid" x="952" y="294">run, claims, finish</text>
 
   <!-- claim agent -> backend -->
-  <path class="flow" d="M1025,300 L882,300"/>
-  <text class="lbl mid" x="943" y="292">HTTP JSON: start,</text>
-  <text class="lbl mid" x="943" y="316">read, look up, decide,</text>
-  <text class="lbl mid" x="943" y="330">pay, steps, fail</text>
-
-  <!-- queue agent -> claim agent -->
-  <path class="flow" d="M1145,272 L1145,288"/>
-  <text class="lbl" x="1154" y="285" style="stroke:#FFFFFF">work_claim</text>
-
-  <!-- queue agent -> openrouter -->
-  <path class="flow" d="M1265,235 L1378,235"/>
-  <text class="lbl mid" x="1322" y="227">HTTPS chat API</text>
+  <path class="flow" d="M1025,400 L960,400 L960,330 L882,330"/>
+  <text class="lbl mid" x="966" y="420">HTTP JSON: start,</text>
+  <text class="lbl mid" x="966" y="434">read, look up, decide,</text>
+  <text class="lbl mid" x="966" y="448">pay, steps, cost, fail</text>
 
   <!-- claim agent -> openrouter -->
-  <path class="flow" d="M1265,312 L1325,312 L1325,270 L1378,270"/>
-  <text class="lbl mid" x="1322" y="327">claim content</text>
+  <path class="flow" d="M1265,400 L1325,400 L1325,250 L1378,250"/>
+  <text class="lbl mid" x="1322" y="228">HTTPS chat API:</text>
+  <text class="lbl mid" x="1322" y="242">claim content</text>
 
   <!-- claim agent -> langfuse -->
-  <path class="flow" d="M1265,362 L1378,362"/>
-  <text class="lbl mid" x="1322" y="354">traces</text>
+  <path class="flow" d="M1265,440 L1352,440 L1352,362 L1378,362"/>
+  <text class="lbl mid" x="1312" y="432">traces</text>
 
   <!-- secrets -> agent, backend -->
   <path class="flow" d="M1145,152 L1145,163"/>
@@ -140,22 +140,23 @@
   <text class="lbl mid" x="320" y="684">runs</text>
 
   <!-- operator -> agent process -->
-  <path class="flow" d="M110,724 L110,962 L1240,962 L1240,482"/>
-  <text class="lbl mid" x="420" y="954">runs the queue, capped for a trial, or one claim</text>
+  <path class="flow" d="M110,724 L110,962 L1180,962 L1180,482"/>
+  <text class="lbl mid" x="420" y="954">works one claim from the command line</text>
+
+  <!-- seed -> answer key -->
+  <path class="flow" d="M490,504 L490,530 L540,530 L540,895 L598,895"/>
+  <text class="lbl" x="530" y="850" text-anchor="end">reads the labels and</text>
+  <text class="lbl" x="530" y="864" text-anchor="end">the held-out claims</text>
 
   <!-- scoring -> backend -->
-  <path class="flow" d="M830,752 L940,752 L940,343 L882,343"/>
-  <text class="lbl" x="950" y="548">HTTP GET:</text>
-  <text class="lbl" x="950" y="562">recorded</text>
-  <text class="lbl" x="950" y="576">decisions</text>
+  <path class="flow" d="M830,752 L895,752 L895,345 L882,345"/>
+  <text class="lbl" x="905" y="548">HTTP GET:</text>
+  <text class="lbl" x="905" y="562">recorded</text>
+  <text class="lbl" x="905" y="576">decisions</text>
 
   <!-- scoring -> answer key -->
   <path class="flow" d="M710,830 L710,853"/>
   <text class="lble" x="720" y="847">reads labels</text>
-
-  <!-- scoring -> held-out store -->
-  <path class="flow" d="M830,800 L985,800 L985,818"/>
-  <text class="lble mid" x="905" y="792">builds</text>
 
   <!-- ===== People ===== -->
   <rect class="person" x="30" y="220" width="160" height="64" rx="32"/>
@@ -171,8 +172,8 @@
   <text class="t" x="395" y="226">Dashboard</text>
   <text class="d" x="395" y="246">React, Vite, TypeScript</text>
   <text class="m" x="395" y="263">localhost:5173</text>
-  <text class="d" x="395" y="283">Queue and run, claim, steps,</text>
-  <text class="d" x="395" y="299">sections read, sign-off</text>
+  <text class="d" x="395" y="283">Queue and dispatch, claim,</text>
+  <text class="d" x="395" y="299">sign-off, scoreboard</text>
 
   <rect class="box" x="640" y="125" width="220" height="50" rx="8"/>
   <text class="t13" x="750" y="146">Agent instructions</text>
@@ -181,30 +182,30 @@
   <rect class="box" x="620" y="215" width="260" height="140" rx="10"/>
   <text class="t" x="750" y="241">Backend API</text>
   <text class="d" x="750" y="261">FastAPI on uvicorn</text>
-  <text class="m" x="750" y="279">127.0.0.1:8000, 23 operations</text>
+  <text class="m" x="750" y="279">127.0.0.1:8000, 32 operations</text>
   <text class="d" x="750" y="303">Owns state and every rule (ADR-01):</text>
   <text class="d" x="750" y="320">lifecycle, payouts, hold, sign-off,</text>
-  <text class="d" x="750" y="337">failures, runs, sections</text>
+  <text class="d" x="750" y="337">failures, runs, evaluations</text>
 
   <rect class="box" x="280" y="440" width="230" height="64" rx="10"/>
   <text class="t" x="395" y="466">Seed command</text>
   <text class="m" x="395" y="487">npm run seed</text>
 
-  <rect class="box" x="1025" y="198" width="240" height="74" rx="10"/>
-  <text class="t" x="1145" y="220">Queue agent</text>
-  <text class="m" x="1145" y="238">uv run -m agent [--cap N]</text>
-  <text class="d" x="1145" y="256">To-do list, cap, retries, missed claims</text>
+  <rect class="box" x="1025" y="198" width="240" height="66" rx="10"/>
+  <text class="t" x="1145" y="220">Agent's service</text>
+  <text class="m" x="1145" y="237">127.0.0.1:8002</text>
+  <text class="d" x="1145" y="254">One run at a time, signed-off claims</text>
 
-  <rect class="box" x="1025" y="290" width="240" height="90" rx="10"/>
-  <text class="t" x="1145" y="312">Claim agent</text>
-  <text class="d" x="1145" y="330">A LangGraph graph, one per claim</text>
-  <text class="d" x="1145" y="346">Tools bound to its claim,</text>
-  <text class="d" x="1145" y="362">30 model calls, saved every step</text>
+  <rect class="box" x="1025" y="286" width="240" height="66" rx="10"/>
+  <text class="t" x="1145" y="308">Dispatcher</text>
+  <text class="d" x="1145" y="326">A LangGraph graph with no model</text>
+  <text class="d" x="1145" y="342">Up to 25 claim agents at once</text>
 
-  <rect class="box" x="1025" y="400" width="240" height="66" rx="10"/>
-  <text class="t" x="1145" y="422">Agent's service</text>
-  <text class="m" x="1145" y="439">127.0.0.1:8002</text>
-  <text class="d" x="1145" y="456">Pays a claim after a sign-off</text>
+  <rect class="box" x="1025" y="376" width="240" height="90" rx="10"/>
+  <text class="t" x="1145" y="398">Claim agent</text>
+  <text class="d" x="1145" y="416">A LangGraph graph, one per claim</text>
+  <text class="d" x="1145" y="432">Tools bound to its claim,</text>
+  <text class="d" x="1145" y="448">30 model calls, saved every step</text>
 
   <rect class="box" x="1035" y="104" width="220" height="48" rx="8"/>
   <text class="t13" x="1145" y="124">Secrets: .env</text>
@@ -213,7 +214,7 @@
   <rect class="box" x="590" y="740" width="240" height="90" rx="10"/>
   <text class="t" x="710" y="766">Scoring</text>
   <text class="m" x="710" y="785">uv run -m scoring</text>
-  <text class="d" x="710" y="806">Scores, held-out build, latency</text>
+  <text class="d" x="710" y="806">Scores the queue, latency</text>
 
   <!-- ===== Data stores (cylinders) ===== -->
   <path class="store" d="M590,430 V520 A110,10 0 0 0 810,520 V430 A110,10 0 0 0 590,430 Z"/>
@@ -233,17 +234,11 @@
   <text class="t13" x="710" y="896">Answer key</text>
   <text class="m" x="710" y="915">data/evals/</text>
 
-  <path class="pending" d="M880,830 V920 A105,10 0 0 0 1090,920 V830 A105,10 0 0 0 880,830 Z"/>
-  <ellipse class="pending" cx="985" cy="830" rx="105" ry="10"/>
-  <text class="t13" x="985" y="864">Held-out store</text>
-  <text class="m" x="985" y="882">scoring/held_out.db</text>
-  <text class="d" x="985" y="902">built, not yet served (D-03)</text>
-
   <!-- ===== External system ===== -->
   <rect class="ext" x="1380" y="205" width="240" height="90" rx="10"/>
   <text class="t w" x="1500" y="232">OpenRouter</text>
   <text class="d wd" x="1500" y="252">External model gateway</text>
-  <text class="m wd" x="1500" y="270">deepseek/deepseek-v4.1-flash</text>
+  <text class="m wd" x="1500" y="270">openai/gpt-6-luna</text>
 
   <rect class="ext" x="1380" y="330" width="240" height="64" rx="10"/>
   <text class="t w" x="1500" y="357">Langfuse</text>
@@ -254,12 +249,12 @@
   <text class="t" x="1500" y="600">Supabase Postgres</text>
   <text class="m" x="1500" y="620">schema undercover</text>
   <text class="d" x="1500" y="642">Records: claims, decisions,</text>
-  <text class="d" x="1500" y="658">sign-offs, payments, runs, steps</text>
+  <text class="d" x="1500" y="658">payments, runs, steps, labels</text>
   <text class="d" x="1500" y="682">The claim agent's saved progress</text>
 
   <!-- ===== Legend ===== -->
   <g transform="translate(350,-275)">
-  <rect x="1340" y="440" width="310" height="480" rx="12" fill="#FFFFFF"/>
+  <rect x="1340" y="440" width="310" height="436" rx="12" fill="#FFFFFF"/>
   <text x="1360" y="470" style="font-size:15px;font-weight:700">Legend</text>
 
   <rect class="person" x="1360" y="486" width="60" height="26" rx="13"/>
@@ -272,10 +267,7 @@
   <ellipse class="store" cx="1390" cy="580" rx="25" ry="6"/>
   <text class="leg" x="1435" y="596">Data store</text>
 
-  <path class="pending" d="M1365,628 V648 A25,6 0 0 0 1415,648 V628 A25,6 0 0 0 1365,628 Z"/>
-  <ellipse class="pending" cx="1390" cy="628" rx="25" ry="6"/>
-  <text class="leg" x="1435" y="644">Built, not yet in use</text>
-
+  <g transform="translate(0,-44)">
   <rect class="ext" x="1360" y="670" width="60" height="28" rx="6"/>
   <text class="leg" x="1435" y="689">External system</text>
 
@@ -291,6 +283,7 @@
   <path class="flow" d="M1360,860 L1418,860"/>
   <text class="leg" x="1435" y="864">Synchronous call or file read</text>
 
-  <text class="leg" x="1360" y="896" style="fill:#3F5F69">A resume call is answered before its work.</text>
+  <text class="leg" x="1360" y="896" style="fill:#3F5F69">Starting a run or resuming a claim is answered first.</text>
+  </g>
   </g>
 </svg>

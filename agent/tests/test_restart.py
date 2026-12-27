@@ -4,6 +4,7 @@ works the claim again with a new graph on the same saved progress."""
 
 import re
 from functools import cache
+from itertools import count
 from pathlib import Path
 
 import pytest
@@ -89,6 +90,32 @@ def test_a_claim_stopped_partway_carries_on(client):
         *(["tool_call", "tool_result"] * 2),
         "message",
     ]
+
+
+@pytest.mark.parametrize("save", [1, 2, 3, 4, 5, 6, 7])
+def test_a_claim_stopped_between_a_nodes_result_and_its_checkpoint_carries_on(
+    client, monkeypatch, save
+):
+    """LangGraph saves what a node returned, then the step after it. A kill between
+    the two leaves work to do that it doesn't list as next."""
+    original = checkpoints.memory.put
+    saves = count(1)
+
+    def put(*args):
+        if next(saves) == save:
+            raise Killed
+        return original(*args)
+
+    model = stub(call("get_claim"), *decide("approve", 420.0))
+    monkeypatch.setattr(checkpoints.memory, "put", put)
+    with pytest.raises(Killed):
+        main.work_claim("CLM-1001", model)
+    stopped = claim(client)
+
+    assert main.work_claim("CLM-1001", model) == LINE
+    done = claim(client)
+    assert (done["thread_id"], done["failures"]) == (stopped["thread_id"], 0)
+    assert len(model.prompts) == 3  # no model call is repeated
 
 
 def test_a_claim_stopped_as_its_decision_was_saved_is_decided_once(client, kill_after):

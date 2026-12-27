@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 from itertools import count
 
 import pytest
@@ -14,9 +15,13 @@ __all__ = ["client", "database", "told"]
 
 
 @pytest.fixture(autouse=True)
-def backend(monkeypatch):
-    """Send the agent's requests to the test backend."""
-    monkeypatch.setattr(tools, "backend", lambda: TestClient(app))
+def backend(database, monkeypatch):
+    """Send the agent's requests to the test backend. All of a test's requests go to
+    one running backend, as they do outside the tests, so they wait their turns
+    together."""
+    with TestClient(app) as running:
+        monkeypatch.setattr(tools, "backend", lambda: nullcontext(running))
+        yield
 
 
 @pytest.fixture(autouse=True)

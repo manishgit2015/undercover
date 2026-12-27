@@ -5,7 +5,7 @@
 | Change | `manish-swarm`, on the branch of the same name |
 | Intent | `docs/changes/manish-swarm/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and every area file in `docs/specs/`: `claims.md`, `agent.md`, `scoring.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. Phases 1 to 5 are built |
+| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. All six phases are built. Two criteria of phase 6 wait for the engineer: see below |
 | Written | December 27, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day4.ipynb` and build the dispatcher in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -206,19 +206,19 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 
 ### Phase 6: live runs and documents
 
-**Builds:** nothing new, apart from fixes to what the live runs find. The order below needs one reseed and no other run.
+**Builds:** nothing new, apart from fixes to what the live runs find. The order below needs one reseed and no other run. The record of the runs is in `live-run.md`.
 
-- [ ] `npm run check` exits 0 with `.env` moved away, then restored
-- [ ] `npm run seed` on Supabase, which drops the old to-do table
-- [ ] A dispatch at N=3 is killed after several claims have finished, by stopping every process on port 8002 with PowerShell. `npm run dev` stops the others and starts again cleanly
-- [ ] A dispatch at N=25 carries on the claims left in progress on the same threads, and starts the rest together. It takes well under the sum of its claims' times
-- [ ] Time per claim at N=25 against N=3, for claims worked from the start. If it's slower, a breakdown of where the time goes
-- [ ] No claim fails for want of a connection, and at most 12 `postgres` connections show during the dispatch
-- [ ] Held claims wait, and a sign-off is paid within 5 seconds
-- [ ] `uv run -m scoring` on the finished queue, against NFR-QUAL-01. It costs nothing, and `REVIEW.md` asks for a scored run when the model changes
-- [ ] The evaluation set at N=25 and the held-out set's five `tiny` claims at N=5 appear on the scoreboard with every measure, and the queue's counts don't change
-- [ ] Langfuse's API finds the N=25 dispatch's claims by its tag
-- [ ] `docs/SPEC.md`, the area files, `TECH_STACK.md`, `PROCESS.md`, `STATUS.md` with its runbook, and the architecture document with its diagram describe the product as it is. No document names a claim the agent got wrong, or a handler's decision
+- [x] `npm run check` exits 0 with `.env` moved away, then restored
+- [x] `npm run seed` on Supabase, which drops the old to-do table
+- [x] A dispatch at N=3 is killed after several claims have finished, by stopping every process on port 8002 with PowerShell. `npm run dev` stops the others and starts again cleanly
+- [ ] A dispatch at N=25 carries on the claims left in progress on the same threads, and starts the rest together. It takes well under the sum of its claims' times. **Two of the three did.** The third was failed by mistake, which is fixed and tested, and not tried again live: that needs another reseed
+- [x] Time per claim at N=25 against N=3, for claims worked from the start. If it's slower, a breakdown of where the time goes. 23 seconds at N=3 and 36 at N=25, where 12 were worked at once. The difference is waiting for the backend
+- [x] No claim fails for want of a connection, and at most 12 `postgres` connections show during the dispatch. At most 11. The evaluation at N=25 then did fail for want of one, and is the open criterion below
+- [x] Held claims wait, and a sign-off is paid within 5 seconds. 3.8 seconds
+- [x] `uv run -m scoring` on the finished queue, against NFR-QUAL-01. It costs nothing, and `REVIEW.md` asks for a scored run when the model changes. **It missed every target:** decision 88%, payout 84%, and one declined claim approved
+- [ ] The evaluation set at N=25 and the held-out set's five `tiny` claims at N=5 appear on the scoreboard with every measure, and the queue's counts don't change. **The held-out one did. The other was spoiled** by a stall in the backend, which is fixed and rehearsed with a stub model. Repeating it needs the engineer's approval
+- [x] Langfuse's API finds the N=25 dispatch's claims by its tag
+- [x] `docs/SPEC.md`, the area files, `TECH_STACK.md`, `PROCESS.md`, `STATUS.md` with its runbook, and the architecture document with its diagram describe the product as it is. No document names a claim the agent got wrong, or a handler's decision
 - [ ] The review agent reviews the branch, and `docs/IMPROVE.md` is followed before the last review
 
 ## 6. Risks

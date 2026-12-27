@@ -1,6 +1,19 @@
 # Status
 
-The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is being built** from `docs/changes/manish-swarm/plan.md`. Phase 1 is done: GPT-6 Luna is the default model, and the cost and time of the agent's work are recorded for every claim. So is phase 2: a dispatcher with no model works the queue with up to 25 claim agents at once, in place of the queue agent and its to-do list. And phase 3: a handler starts a dispatch on the queue page. And phase 4: evaluations on copies of our labelled claims, scored by the backend. And phase 5: a Scoreboard page that starts evaluations and compares them. Reseed once after updating, because the tables have changed. The last live run, below, was with the queue agent.
+The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is built** from `docs/changes/manish-swarm/plan.md`, all six phases, and waits for its review. It added:
+
+- GPT-6 Luna as the default model, and the cost and time of the agent's work recorded for every claim
+- a dispatcher with no model, which works the queue with up to 25 claim agents at once, in place of the queue agent and its to-do list
+- a form on the queue page that starts a dispatch
+- evaluations on copies of our labelled claims, scored by the backend and compared on a Scoreboard page
+
+**Three things stand between it and a release,** all from the live runs of December 27, 2026 below:
+
+- **It misses every quality target.** `docs/REVIEW.md` blocks a release until the head of claims operations accepts the shortfall in writing, or the scores meet the targets (RB-14).
+- **The evaluation of all 25 claims was spoiled** by a fault in the backend, which is fixed. Running it again needs the engineer's approval.
+- **`AGENTS.md` is out of date:** it says that `uv run -m agent` works every waiting claim, which a dispatch does now. Changing it needs the engineer's approval.
+
+Reseed once after updating, because the tables have changed.
 
 The change before it, `manish-durable`, is built from `docs/changes/manish-durable/plan.md`, all six phases. The reviews of December 26, 2026 found faults in the product and its documents. They're fixed, except for three things the engineer decided to leave: a line of several items can hide one over the limit, so a claim could be overpaid (D-22, accepted for now), paying a signed-off claim saves once and not after every step (D-21), and old commits still hold some of the handlers' decisions (F-14). Section 9 of the plan has the details, and the known limits are listed below. It added:
 
@@ -9,8 +22,6 @@ The change before it, `manish-durable`, is built from `docs/changes/manish-durab
 - UnderCover's records on Supabase
 - a claim agent that carries on from its last saved step after a stop
 - a sign-off that the agent picks up by itself, to pay the claim
-
-The held-out claims haven't been run yet. The engineer settled how on December 27, 2026 (Q-17): an evaluation works copies of them.
 
 ## Running it
 
@@ -60,6 +71,8 @@ Every change is reviewed against `docs/REVIEW.md`, the quality and governance co
 
 On December 25, 2026, the section 9 checks passed on this branch, with `.env` moved away: `npm run check`, the answer-key, secrets and threshold checks, `uv lock --check`, `npm ls --all` and `npm audit --audit-level=high`. The audit first failed on a new high-severity advisory for `parse5` (GHSA-wp8c-jm64-5g84), which only the dashboard's tests use. The engineer approved `npm audit fix` that day, which changed `package-lock.json` only: `parse5` to 8.1.1, `entities` to 9.0.0 and `semver` to 6.3.2. All the checks then passed again. The audit still reports 3 moderate advisories in `vitest` 5.0.2 and its packages, which `npm audit fix` leaves. `vitest` 5.1.2 is out, and is outside the affected versions.
 
+On December 27, 2026, `npm run check` passed with `.env` moved away before the live runs, and its checks passed again after the fixes they led to, on change `manish-swarm`: 388 Python tests with 99.12% coverage, 50 dashboard tests with every statement covered, and 12 end-to-end tests.
+
 On December 26, 2026, after the review's fixes, `npm run check` passed again: 302 Python tests with 98.80% coverage, 36 dashboard tests with every statement covered, and 9 end-to-end tests.
 
 The tests run on SQLite, so the fixes that depend on Postgres were also checked by hand that day, on a local Postgres 17 without TLS:
@@ -83,42 +96,56 @@ The tests run on SQLite, so the fixes that depend on Postgres were also checked 
 
 ## Last live run
 
-On December 25, 2026, on Supabase after a reseed, `uv run -m agent` with `deepseek/deepseek-v4.1-flash` (the default, at low reasoning effort) worked all 25 claims in 21 minutes: 16 approve, 5 decline and 4 refer, with no failures and none undecided. Three approvals were over $1,000 and waited for sign-off (CLM-1003 at $3,750, CLM-1008 at $2,240 and CLM-1011 at $1,150). The other 13 were each paid their payout, and no decline or referral was paid. No claim was left in progress.
+On December 27, 2026, on Supabase after a reseed, with `openai/gpt-6-luna` at low reasoning effort. The runs' figures are in `docs/changes/manish-swarm/live-run.md`. They cost $0.052 in all.
 
-`uv run -m scoring` on that run met every target and exited 0:
+**The queue.** A dispatch with 3 claim agents was killed after 13 claims, with 3 in progress. One with 25 then finished those and worked the other 9, in 46 seconds. All 25 claims were decided: 17 approve, 4 decline and 4 refer. The 3 approvals over $1,000 waited for sign-off, the other 14 were paid, and none was left in progress.
 
-| Measure | Result | Target (NFR-QUAL-01) |
+`uv run -m scoring` on it **missed every target** and exited 1:
+
+| Measure | Result | Target (NFR-QUAL-01) | December 25, 2026, with DeepSeek V4.1 Flash |
+|---|---|---|---|
+| Decision matches the handler | 88% (22 of 25) | At least 90% | 92% |
+| Payout matches the handler | 84% (21 of 25) | At least 85% | 92% |
+| Handler-declined claims approved | 1 | 0 | 0 |
+| Routine claims (15) | Decision 93%, payout 93% | | 100%, 100% |
+| Hard claims (5) | Decision 80%, payout 80% | | 80%, 80% |
+| Manual claims (5) | Decision 80%, payout 60% | | 80%, 80% |
+| Reasons of two or three sentences | 25 of 25 | None | 10 of 25 |
+| Sections that name the wording | 25 of 25 | | 25 of 25 |
+
+Which claims it missed stays out of the documents (SEC-03). The instructions weren't changed to chase the scores. This was one run, and the model's answers vary from run to run. Whether they're good enough is for the head of claims operations, who hasn't yet confirmed the targets.
+
+**The evaluations.** The queue was the same before and after both.
+
+| Evaluation | Decision accuracy | Accuracy | Cost of mistakes | Straight through | Cost per claim | Time per claim |
+|---|---|---|---|---|---|---|
+| Held-out set, tiny five, 5 at once | 100% | 100% | $0 | 80% | $0.0011 | 25 s |
+| Evaluation set, 25 at once. **Spoiled, don't use** | 40% | 40% | $750 | 16% | $0.0008 | 119 s |
+
+**What the runs found,** each fixed with a test that failed before:
+
+- **The backend stalled with 25 claims at once.** More than 40 requests at once filled every thread of the server, so the ones holding a connection couldn't finish. Most of that evaluation's claims failed twice for want of an answer, so its scores say nothing about the agent. Requests now wait without holding a thread (EC-34). A rehearsal of the same evaluation, with a stub model and Supabase's delay, then finished with no failure, and no answer took over 3.6 seconds.
+- **A claim killed at an unlucky moment was failed by mistake.** Of the 3 claims in progress at the kill, 2 carried on as the same attempt. The third had saved a step's result but not yet moved on, and was failed once, then worked afresh and decided. Such a claim now carries on too (EC-33).
+
+**Speed (NFR-PERF-01).** A claim took 23 seconds on average with 3 at once, and 36 with 12 at once. Where the time went, from the traces:
+
+| Average for a claim | 3 at once | 12 at once |
 |---|---|---|
-| Decision matches the handler | 92% (23 of 25) | At least 90% |
-| Payout matches the handler | 92% (23 of 25) | At least 85% |
-| Handler-declined claims approved | 0 | 0 |
-| Routine claims (15) | Decision 100%, payout 100% | |
-| Hard claims (5) | Decision 80%, payout 80% | |
-| Manual claims (5) | Decision 80%, payout 80% | |
-| Reasons of two or three sentences | 10 of 25 | None. In the pilot's run it was 25 of 25 |
-| Sections that name the wording | 25 of 25 | |
+| The model | 7.6 s | 7.1 s |
+| Tools, which call the backend | 6.1 s | 12.7 s |
+| Recording steps, cost and time after each model call | 4.4 s | 9.4 s |
+| Saving progress, and the rest | 3.9 s | 4.8 s |
+| Paying | 0.5 s | 1.1 s |
 
-The agent missed one hard claim and one manual one. Which claims they were, and what the handlers decided, stays out of the documents, because agents that work on the product read them (SEC-03). `uv run -m scoring` shows them. The instructions weren't changed to chase the scores (D-03). This was one run, and the model's answers vary from run to run. Whether they're good enough is for the head of claims operations, who hasn't yet confirmed the targets.
+So the extra time is spent waiting for the backend, which has 4 connections, and each statement is a trip to Supabase. Speed with 25 at once hasn't been measured since the fix.
 
-- **Time per claim (NFR-PERF-01):** from the traces, half the claims took 46 seconds or less, 95% took 53 seconds or less, and the longest took 61 seconds.
-- **Tokens (NFR-COST-01):** 734,378 in 148 model calls, about 29,400 a claim, from the traces. Langfuse has no price for this model, so it shows no cost in dollars.
-- **Connections:** at most 8 of Supabase's 15 during these runs, against our limit of 12. They were counted with a query every 5 seconds, because the Supabase MCP server wasn't signed in.
-- **Traces:** each of the 25 claims has its own session. A held claim's session has a trace from before the sign-off and one from after it.
-
-The other live checks that day, each on Supabase after a reseed:
-
-- **A capped run:** `uv run -m agent --cap 5` worked CLM-1001 to CLM-1005 in 4 minutes 32 seconds and left 20 waiting. All 5 were approved, 4 were paid, and CLM-1003 waited for sign-off.
-- **A sign-off:** on the dashboard, CLM-1003 first showed as paid after 5.2 seconds, over the 5-second target. After a fix, three sign-offs in a row, on claims held with a stub model, took 3.4 to 3.5 seconds.
-- **A kill:** `uv run -m agent CLM-1003` was killed after its first 4 steps. The next command carried on with the same thread and no failure counted, and decided once.
+- **Tokens and cost (NFR-COST-01):** 488,144 tokens and $0.027 for the queue's 25 claims.
+- **A sign-off** was paid after 3.8 seconds.
+- **Connections:** at most 11 of Supabase's 15 during the dispatch with 25, against our limit of 12, and no claim in it failed for want of one. They were counted with a query every 5 seconds, because the Supabase MCP server wasn't signed in. They weren't counted during the evaluation of 25.
+- **Langfuse:** its API finds the dispatch's 12 claims by the tag `dispatch-2`.
 - **Browser checks** used the browser in the coding agent's app, since the Playwright MCP server didn't start.
 
-The full run's console output and its score are in `docs/changes/manish-durable/live-run.md`.
-
-The live run also found that claims worked from the queue lost their session in Langfuse, because the claim's graph ran as part of the queue agent's. That's fixed, with a test that failed before.
-
-The pilot's live run, on December 8, 2026, scored 95% on decisions and 85% on payouts over the 20 claims that don't need the manual.
-
-- **Held-out run:** not run.
+Earlier runs are in their changes' folders: `docs/changes/manish-durable/live-run.md` for December 25, 2026.
 
 ## Known limits
 
@@ -135,7 +162,9 @@ The gaps the specification marks, and what became of each:
 | EC-08: a section that isn't in the wording isn't refused | Reported in scoring, as Q-08 (b) proposes: 25 of 25 named the wording in the last run |
 | OBS-04: no run record of model, time and tokens per claim | Closed: each piece of work on a claim records its time, and each model call its tokens and cost |
 | NFR-CONC-01: one run at a time | Closed for one machine: a second run is refused (FR-AGT-29). One run works up to 25 claims at once |
-| FR-AGT-06: reasons of two or three sentences | Open: 10 of 25 in the last run. It's measured, not enforced (Q-09), and the head of claims operations hasn't accepted the shortfall |
+| FR-AGT-06: reasons of two or three sentences | Met in the last run, 25 of 25, against 10 of 25 on December 25, 2026. It's measured, not enforced (Q-09) |
+| NFR-QUAL-01: the quality targets | Open: missed by the last run, on every measure. Accepting that is for the head of claims operations |
+| NFR-PERF-01: 95% of claims within 60 seconds | Open at 25 at once: a rehearsal with a stub model averaged 63 seconds a claim. More connections, or a database nearer the product, would shorten it |
 | FR-PAY-07: several items on one line | Accepted for now (D-22), and open: the limit counts them at the same price each, so a line can hide an item over the limit, and the claim could be overpaid. Telling the agent to split them changes what the model reads, so it needs a scoring run |
 | SEC-13: the agent and the backend share one database user | Open: a user of its own is proposed for the move to the cloud |
 | OBS-06: the scoring report isn't saved | Open: G-06 not approved. Rerun `uv run -m scoring` against the backend to see it again |

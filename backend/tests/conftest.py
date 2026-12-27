@@ -1,8 +1,10 @@
+import asyncio
+
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import main
-from backend.database import open_sqlite
+from backend import common, main
+from backend.database import MAX_CONNECTIONS, open_sqlite
 from backend.main import app
 from backend.seed import seed
 
@@ -18,7 +20,9 @@ REAL_SERVICES = (
 
 @pytest.fixture(autouse=True)
 def database(tmp_path, monkeypatch):
-    """Give every test its own freshly seeded database."""
+    """Give every test its own freshly seeded database, and its own turns at it,
+    because each test runs the backend on an event loop of its own."""
+    monkeypatch.setattr(common, "turns", asyncio.Semaphore(MAX_CONNECTIONS))
     for name in REAL_SERVICES:
         monkeypatch.delenv(name, raising=False)
     path = tmp_path / "undercover.db"

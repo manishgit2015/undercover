@@ -20,7 +20,15 @@ Supabase's Postgres for UnderCover's records, and a SQLite file for the tests an
 
 A request that changes something is one transaction, saved before the response is sent. A request that only reads uses no transaction, so each query is one trip to the database. The same goes for the busiest writes, which are single statements: starting a claim, and recording a step, a piece of work or a model call. A claim that takes 5 model calls and 9 tool calls makes 55 trips (VC-81). The backend holds at most 4 connections to Supabase, which allows 15 in all, and reopens each after 4 minutes. A connection must be made within 10 seconds.
 
+The backend works on as many requests at once as it has connections, 4, and the rest wait their turn, without holding one of the server's 40 threads (`turn` in `backend/common.py`). Without that, more than 40 requests at once stall it: the ones that wait for a connection hold every thread, so the ones that have a connection can't finish (EC-34). 25 claim agents, each reading several sections at once, send that many.
+
 Money is double precision, rounded to cents on the way in. That's exact enough for these amounts. **[OPEN] Q-10**: integer cents would remove rounding risk, at the cost of a schema and API change (ADR-06).
+
+## Edge cases
+
+| ID | Case | What happens |
+| --- | --- | --- |
+| EC-34 | More requests arrive at once than the server has threads, as when 25 claim agents each read several sections | They wait their turn, and all of them are answered |
 
 ## Verification cases
 
@@ -31,4 +39,5 @@ Money is double precision, rounded to cents on the way in. That's exact enough f
 | VC-67 | FR-DATA-02 | A seed that fails, on a missing field or partway, leaves the old records | `test_a_record_with_a_missing_field_leaves_the_old_records`, `test_a_seed_that_fails_partway_leaves_the_old_records` |
 | VC-68 | FR-LC-09 | A request's change is saved before its background task runs | `test_a_change_is_saved_before_its_background_task_runs` |
 | VC-81 | NFR-PERF-01 | A claim with 5 model calls and 9 tool calls makes at most 60 trips to the database, counting each statement, and the start and the end of each transaction | `test_a_claim_makes_few_trips_to_the_database` |
+| VC-94 | NFR-CONC-01, EC-34 | 120 requests at once, on 4 connections, are all answered, and of 60 starts of one claim, one succeeds | `test_more_requests_at_once_than_threads_all_finish` |
 | VC-02 | FR-DATA-03 | A missing database is seeded on startup, and an existing one kept | `test_startup_seeds_a_missing_database`, `test_startup_keeps_an_existing_database` |
