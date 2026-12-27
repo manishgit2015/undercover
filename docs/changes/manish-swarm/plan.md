@@ -5,7 +5,7 @@
 | Change | `manish-swarm`, on the branch of the same name |
 | Intent | `docs/changes/manish-swarm/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and every area file in `docs/specs/`: `claims.md`, `agent.md`, `scoring.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. All six phases are built. One criterion of phase 6 is open: carrying on the third claim after a kill, which is fixed and tested, wasn't tried again live |
+| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. All six phases are built. For one criterion of phase 6, carrying on a claim after a kill, the engineer accepted a test in place of a second live try |
 | Written | December 27, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day4.ipynb` and build the dispatcher in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -211,7 +211,7 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 - [x] `npm run check` exits 0 with `.env` moved away, then restored
 - [x] `npm run seed` on Supabase, which drops the old to-do table
 - [x] A dispatch at N=3 is killed after several claims have finished, by stopping every process on port 8002 with PowerShell. `npm run dev` stops the others and starts again cleanly
-- [ ] A dispatch at N=25 carries on the claims left in progress on the same threads, and starts the rest together. It takes well under the sum of its claims' times. **Two of the three did.** The third was failed by mistake, which is fixed and tested, and not tried again live: that needs another reseed
+- [x] A dispatch at N=25 carries on the claims left in progress on the same threads, and starts the rest together. It takes well under the sum of its claims' times. **Two of the three did.** The third was failed by mistake, which is fixed and tested. The engineer accepted that test on December 27, 2026, in place of another live kill
 - [x] Time per claim at N=25 against N=3, for claims worked from the start. If it's slower, a breakdown of where the time goes. 23 seconds at N=3 and 36 at N=25, where 12 were worked at once. The difference is waiting for the backend
 - [x] No claim fails for want of a connection, and at most 12 `postgres` connections show during the dispatch. At most 9. The evaluation at N=25 then did fail for want of one, and finished cleanly once that was fixed
 - [x] Held claims wait, and a sign-off is paid within 5 seconds. 3.8 seconds

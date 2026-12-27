@@ -7,10 +7,9 @@ The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is built**
 - a form on the queue page that starts a dispatch
 - evaluations on copies of our labelled claims, scored by the backend and compared on a Scoreboard page
 
-**Two things stand between it and a release.** The live runs of December 27, 2026 are below:
+**One thing stands between it and a release.** The live runs of December 27, 2026 are below:
 
 - **It misses its quality targets:** every one on the queue, and one of three on the held-out claims. The engineer reported that the head of claims operations accepted the shortfall. `docs/REVIEW.md` blocks a release until that's recorded in their own words, or the scores meet the targets (RB-14).
-- **A claim carried on after a kill:** one of three was failed by mistake. That's fixed and tested, and not tried again live. The engineer decides whether the test is enough.
 
 Reseed once after updating, because the tables have changed.
 
