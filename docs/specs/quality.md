@@ -28,10 +28,10 @@ UnderCover hasn't set service levels. Thresholds marked **[PROPOSED]** are sized
 | Agent | pytest with a stub chat model | Tools, steps, the decide-and-pay flow, the dispatcher, the turn limit, the injected claim | No model calls: a stub model (`PROCESS.md`) |
 | Scoring | pytest with synthetic labels | The measures, the scoring rules and the report | Checks the numbers on made-up labels, never on the handlers' real ones |
 | Dashboard | vitest with Testing Library | Pages, states, errors, sign-off | Mocked `fetch` |
-| End to end | Playwright | The pages, live steps, sign-off with the mouse and the keyboard, dark mode | Own backend on 8001, own dashboard on 5174 (with `npm run dev` stopped, since Vite allows one dev server for a project), and a stand-in for the agent's service on 8003 |
+| End to end | Playwright | The pages, live steps, sign-off with the mouse and the keyboard, starting a run, the scoreboard, dark mode | Own backend on 8001, own dashboard on 5174 (with `npm run dev` stopped, since Vite allows one dev server for a project), and a stand-in for the agent's service on 8003 |
 | Live | `uv run -m agent` with the real model | Decisions on the real queue | Run by hand. Costs money |
 | Scoring run | `uv run -m scoring` | Accuracy on the queue against `data/evals/` | Run by hand, after a live run |
-| Evaluation | `start_evaluation` | The measures on copies of either labelled set (FR-EVAL-10) | Run by hand, with the real model. Costs money |
+| Evaluation | The scoreboard | The measures on copies of either labelled set (FR-EVAL-10) | Run by hand, with the real model. Costs money |
 
 `npm run check` and the pre-commit hook run every automated level. The live and scoring runs are by hand. `REVIEW.md` section 9 lists the checks a reviewer reruns.
 

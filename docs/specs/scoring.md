@@ -24,7 +24,7 @@ FR-EVAL-06 described a separate store for the held-out claims. Change `manish-sw
 
 **W-06: Score the queue.** After a dispatch, the operator runs `uv run -m scoring` and reads the accuracy by decision and by payout, by difficulty and against the targets.
 
-**W-10: Evaluate the agent.** `start_evaluation` takes a set, `tiny` or all of it, and N. The backend asks the agent's service, which creates the evaluation with its copies and works them. The scoreboard then lists it with its measures. It gives what the command can't, the held-out set and the cost of mistakes. The command gives what it doesn't: the results by difficulty, the length of the reasons, and our accepted targets, with payouts right to the cent.
+**W-10: Evaluate the agent.** On the scoreboard, a handler starts an evaluation with a set, all of it or its tiny five, and N (W-11). The backend asks the agent's service, which creates the evaluation with its copies and works them. The scoreboard then lists it with its measures. It gives what the command can't, the held-out set and the cost of mistakes. The command gives what it doesn't: the results by difficulty, the length of the reasons, and our accepted targets, with payouts right to the cent.
 
 ## Edge cases
 

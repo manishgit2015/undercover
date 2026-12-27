@@ -1,4 +1,4 @@
-import type { DecisionKind, RunStatus, Status } from "./api";
+import type { ClaimSet, DecisionKind, RunStatus, Status } from "./api";
 
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -34,7 +34,8 @@ export function cost(amount: number | null): string {
 }
 
 // A length of time, such as "46 s" or "1 min 35 s".
-export function duration(seconds: number): string {
+export function duration(seconds: number | null): string {
+  if (seconds === null) return "Not recorded";
   const whole = Math.round(seconds);
   const minutes = Math.floor(whole / 60);
   const rest = `${String(whole % 60)} s`;
@@ -88,6 +89,25 @@ export const runLabels: Record<RunStatus, string> = {
   finished: "Finished",
   stopped: "Stopped",
 };
+
+export const claimSetLabels: Record<ClaimSet, string> = {
+  evaluation: "Evaluation set",
+  held_out: "Held-out set",
+};
+
+// Which claims an evaluation works, such as "Held-out set, tiny five".
+export function claimsWorked(run: {
+  claim_set: ClaimSet;
+  tiny: boolean;
+}): string {
+  return `${claimSetLabels[run.claim_set]}${run.tiny ? ", tiny five" : ""}`;
+}
+
+const wholePercent = new Intl.NumberFormat("en-US", { style: "percent" });
+
+export function percent(share: number): string {
+  return wholePercent.format(share);
+}
 
 export const decisionLabels: Record<DecisionKind, string> = {
   approve: "Approved",

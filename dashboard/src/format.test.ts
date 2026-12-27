@@ -52,6 +52,7 @@ it("formats a length of time", () => {
   expect(duration(46.4)).toBe("46 s");
   expect(duration(59.6)).toBe("1 min 0 s");
   expect(duration(754)).toBe("12 min 34 s");
+  expect(duration(null)).toBe("Not recorded");
 });
 
 it("labels runs", () => {

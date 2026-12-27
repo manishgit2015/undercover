@@ -13,6 +13,12 @@ const waiting: Record<Status, string> = {
   decided: "",
 };
 
+function undecided(claim: Claim): string {
+  return claim.run_id === null
+    ? waiting[claim.status]
+    : "The agent hasn't decided this claim.";
+}
+
 export function DecisionPanel({
   claim,
   onSignedOff,
@@ -22,7 +28,7 @@ export function DecisionPanel({
   return (
     <section className="panel" aria-labelledby="decision-title">
       <h2 id="decision-title">Decision</h2>
-      {!decision && <p className="muted">{waiting[claim.status]}</p>}
+      {!decision && <p className="muted">{undecided(claim)}</p>}
       {decision && (
         <>
           <div className="decision-line">
@@ -53,15 +59,34 @@ export function DecisionPanel({
         !payment &&
         claim.status === "decided" && <p className="payment">Not paid yet</p>}
       {decision && claim.status === "waiting_for_sign_off" && (
-        <div className="sign-off">
-          <p>
-            The payment of{" "}
-            <span className="mono">{money(decision.payout)}</span> is over the
-            approval limit and waits for a handler's sign-off.
-          </p>
-          <SignOffForm claimId={claim.claim_id} onSignedOff={onSignedOff} />
-        </div>
+        <HeldPayout
+          claim={claim}
+          payout={decision.payout}
+          onSignedOff={onSignedOff}
+        />
       )}
     </section>
+  );
+}
+
+function HeldPayout({
+  claim,
+  payout,
+  onSignedOff,
+}: Readonly<{ claim: Claim; payout: number; onSignedOff: () => void }>) {
+  const isCopy = claim.run_id !== null;
+  return (
+    <div className="sign-off">
+      <p>
+        The payment of <span className="mono">{money(payout)}</span> is over the
+        approval limit
+        {isCopy
+          ? ". This is an evaluation's copy of a claim, so nobody signs it off and it's never paid."
+          : " and waits for a handler's sign-off."}
+      </p>
+      {!isCopy && (
+        <SignOffForm claimId={claim.claim_id} onSignedOff={onSignedOff} />
+      )}
+    </div>
   );
 }

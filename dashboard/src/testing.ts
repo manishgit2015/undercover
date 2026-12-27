@@ -3,6 +3,8 @@ import type {
   Claim,
   ClaimSummary,
   Dispatch,
+  Evaluation,
+  EvaluationClaim,
   Policy,
   PreviousClaim,
   RunClaim,
@@ -161,4 +163,42 @@ export const dispatch: Dispatch = {
     in_progress: ["CLM-1002", "CLM-1009"],
     waiting: ["CLM-1010"],
   },
+};
+
+export const evaluationClaim: EvaluationClaim = {
+  ...runClaim,
+  claim_id: "CLM-1002-8",
+  source_id: "CLM-1002",
+  status: "decided",
+  decision: "approve",
+  payout: 420,
+  reason: "The delay was covered.",
+  handler_decision: "approve",
+  handler_payout: 420,
+  decision_right: true,
+  right: true,
+  mistake_cost: 0,
+};
+
+export const evaluation: Evaluation = {
+  run_id: 8,
+  agents: 25,
+  model: "openai/gpt-6-luna",
+  reasoning_effort: "low",
+  claim_set: "held_out",
+  tiny: true,
+  status: "finished",
+  started_at: "2026-12-27T14:05:00+00:00",
+  finished_at: "2026-12-27T14:06:10+00:00",
+  seconds: 70,
+  cost: 0.0205,
+  measures: {
+    decision_accuracy: 0.8,
+    accuracy: 0.6,
+    mistake_cost: 1530.5,
+    straight_through: 0.92,
+    cost_per_claim: 0.0041,
+    seconds_per_claim: 34,
+  },
+  claims: [evaluationClaim],
 };

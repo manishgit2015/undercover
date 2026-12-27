@@ -145,7 +145,7 @@ it("starts a dispatch with the number of claim agents chosen", async () => {
   renderAt("/");
   const panel = await startDispatch("12");
   expect((await panel.findByRole("status")).textContent).toMatch(
-    /^Started at .+ Its claims appear here in a few seconds\.$/,
+    /^Started at .+ It appears here in a few seconds\.$/,
   );
   const call = fetchMock.mock.calls.find(([, init]) => init?.method === "POST");
   expect(call?.[0]).toBe("/api/dispatches/start");

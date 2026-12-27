@@ -175,7 +175,8 @@ p {
 
 .status-decided,
 .decision-approve,
-.run-finished {
+.run-finished,
+.result-right {
   background: var(--sea-green);
 }
 
@@ -187,7 +188,8 @@ p {
 
 .status-waiting_for_sign_off,
 .decision-decline,
-.run-stopped {
+.run-stopped,
+.result-payout {
   background: var(--coral);
 }
 
@@ -196,7 +198,8 @@ p {
   color: #ffffff;
 }
 
-.status-left_for_handler {
+.status-left_for_handler,
+.result-wrong {
   background: var(--raspberry);
   color: #ffffff;
 }
@@ -334,6 +337,20 @@ p {
 .table .num {
   text-align: right;
   white-space: nowrap;
+}
+
+.table.scoreboard thead th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+.table-note {
+  margin-top: 12px;
+  max-width: 75ch;
+}
+
+.reason-cell {
+  min-width: 280px;
 }
 
 .claim-heading {

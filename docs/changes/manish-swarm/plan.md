@@ -5,7 +5,7 @@
 | Change | `manish-swarm`, on the branch of the same name |
 | Intent | `docs/changes/manish-swarm/intent.md`, from the head of claims operations with the IT team |
 | Specification | `docs/SPEC.md`, and every area file in `docs/specs/`: `claims.md`, `agent.md`, `scoring.md`, `api.md`, `data.md`, `dashboard.md`, `security.md`, `quality.md`, `operations.md`, `architecture.md`, `governance.md` |
-| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. Phases 1 to 4 are built |
+| Status | **Approved by the forward deployed engineer on December 27, 2026, as recommended:** decisions D-01 to D-14, and the protected paths, the reseed and the live runs in section 4. Phases 1 to 5 are built |
 | Written | December 27, 2026 |
 
 > **Sidenote, from the intent:** For consistency with the course, please read `labs/week2day4.ipynb` and build the dispatcher in the same style as the lab. Where the lab and this brief differ, follow the brief.
@@ -195,14 +195,14 @@ Each phase leaves the product working, updates the specification and `STATUS.md`
 
 **Builds:** the Scoreboard page with its start form and its list; a page for each evaluation; and the claim page without a sign-off form for a copy.
 
-- [ ] The list shows the newest first, with the set, N, model, effort, status and every measure in the brief
-- [ ] A handler starts an evaluation with a set, whole or `tiny`, and N, and sees a refusal or a stopped service explained
-- [ ] An evaluation opens to its claims, with the handler's decision and payout beside the agent's, its reason, cost and time. Misses are marked by a word as well as a color, and each claim links to its page
-- [ ] A stopped evaluation says so, and shows no measures
-- [ ] A held copy's page has no sign-off form and says that it's an evaluation's copy
-- [ ] End to end, in `e2e/run.spec.ts`: a start reaches the stand-in with the set and N, and the scoreboard shows an evaluation that the test plays out through the API
-- [ ] Both pages follow `BRAND.md` in light and dark mode, checked in the browser
-- [ ] Specification: `dashboard.md`
+- [x] The list shows the newest first, with the set, N, model, effort, status and every measure in the brief
+- [x] A handler starts an evaluation with a set, whole or `tiny`, and N, and sees a refusal or a stopped service explained
+- [x] An evaluation opens to its claims, with the handler's decision and payout beside the agent's, its reason, cost and time. Misses are marked by a word as well as a color, and each claim links to its page
+- [x] A stopped evaluation says so, and shows no measures
+- [x] A held copy's page has no sign-off form and says that it's an evaluation's copy
+- [x] End to end, in `e2e/run.spec.ts`: a start reaches the stand-in with the set and N, and the scoreboard shows an evaluation that the test plays out through the API
+- [x] Both pages follow `BRAND.md` in light and dark mode, checked in the browser
+- [x] Specification: `dashboard.md`
 
 ### Phase 6: live runs and documents
 

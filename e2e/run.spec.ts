@@ -94,3 +94,77 @@ test("a dispatch started on the queue page reaches the agent", async ({
     body: { agents: 7 },
   });
 });
+
+test("an evaluation started on the scoreboard reaches the agent", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Scoreboard" }).click();
+  await page
+    .getByRole("combobox", { name: "Claims" })
+    .selectOption("Held-out set");
+  await page.getByLabel("How many").selectOption("The tiny five");
+  await page
+    .getByRole("spinbutton", { name: "Claim agents at once" })
+    .fill("5");
+  await page.getByRole("button", { name: "Start an evaluation" }).click();
+  await expect(page.getByRole("status")).toHaveText(/^Started at /);
+
+  const started = await request.get(`${agentsService}/started`);
+  expect(await started.json()).toContainEqual({
+    path: "/evaluations",
+    body: { agents: 5, claim_set: "held_out", tiny: true },
+  });
+});
+
+test("the scoreboard follows an evaluation to its scores", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/scoreboard");
+  await expect(page.getByRole("heading", { name: "Scoreboard" })).toBeVisible();
+
+  const { run_id: runId, claim_ids: copies } = await send<{
+    run_id: number;
+    claim_ids: string[];
+  }>(request, "/api/evaluations", {
+    agents: 5,
+    model: "e2e-model",
+    reasoning_effort: "low",
+    claim_set: "evaluation",
+    tiny: true,
+  });
+  const row = page.getByRole("row").filter({
+    has: page.getByRole("link", { name: `Evaluation ${String(runId)}` }),
+  });
+  await expect(row.getByText("Running")).toBeVisible();
+  await expect(row.getByText("Evaluation set, tiny five")).toBeVisible();
+
+  const [held = ""] = copies;
+  for (const copy of copies) {
+    await send(request, `${claimsPath}/${copy}/start`, { thread_id: copy });
+    await send(request, `${claimsPath}/${copy}/decision`, {
+      decision: copy === held ? "approve" : "refer",
+      payout: copy === held ? 1500 : 0,
+      section: "Section 3, Trip Delay",
+      reason: "The papers don't settle it.",
+    });
+  }
+  await send(request, `/api/runs/${String(runId)}/finish`);
+  await expect(row.getByText("Finished")).toBeVisible();
+  // One of the five was not referred.
+  await expect(row.getByText("20%", { exact: true }).first()).toBeVisible();
+
+  await row.getByRole("link").click();
+  await expect(page).toHaveURL(`/scoreboard/${String(runId)}`);
+  const claims = page.getByRole("table", { name: "The evaluation's claims" });
+  await expect(claims.locator("tbody tr")).toHaveCount(5);
+  await claims.getByRole("link", { name: held }).click();
+  await expect(page.getByText(/an evaluation's copy/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign off" })).toHaveCount(0);
+
+  const queue = await (await request.get(claimsPath)).text();
+  expect(queue.match(/"claim_id"/g)).toHaveLength(25);
+  expect(queue).not.toContain(held);
+});

@@ -1,18 +1,21 @@
-import { type SyntheticEvent, useState } from "react";
+import { type ReactNode, type SyntheticEvent, useState } from "react";
 import { time } from "../format";
 
 const MOST_AGENTS = 25;
 
-// Starts a run with up to N claim agents at once. The agent's service does the
+// Starts a run with up to N claim agents at once, and any other choices in its
+// children. The agent's service does the
 // work, so a start is refused when it's busy or isn't running.
 export function StartForm({
   action,
   start,
   onStarted,
+  children,
 }: Readonly<{
   action: string;
   start: (agents: number) => Promise<unknown>;
   onStarted: () => void;
+  children?: ReactNode;
 }>) {
   const [agents, setAgents] = useState("3");
   const [error, setError] = useState<string>();
@@ -43,6 +46,7 @@ export function StartForm({
 
   return (
     <form className="form start" onSubmit={submit}>
+      {children}
       <label>
         Claim agents at once
         <input
@@ -61,7 +65,7 @@ export function StartForm({
       </button>
       {startedAt && (
         <p className="form-note" role="status">
-          Started at {time(startedAt)}. Its claims appear here in a few seconds.
+          Started at {time(startedAt)}. It appears here in a few seconds.
         </p>
       )}
       {error && (

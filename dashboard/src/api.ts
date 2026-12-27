@@ -249,6 +249,15 @@ export const api = {
     }),
   startDispatch: (agents: number) =>
     post<{ agents: number }>("/api/dispatches/start", { agents }),
+  listEvaluations: () => request<EvaluationSummary[]>("/api/evaluations"),
+  getEvaluation: (runId: string) =>
+    request<Evaluation>(`/api/evaluations/${encodeURIComponent(runId)}`),
+  startEvaluation: (agents: number, claimSet: ClaimSet, tiny: boolean) =>
+    post<{ agents: number }>("/api/evaluations/start", {
+      agents,
+      claim_set: claimSet,
+      tiny,
+    }),
   listHandlers: () => request<Handler[]>("/api/handlers"),
   signOff: (claimId: string, handlerId: string) =>
     post<Claim>(`${claimPath(claimId)}/sign-off`, { handler_id: handlerId }),
