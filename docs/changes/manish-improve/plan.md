@@ -231,17 +231,17 @@ How it differs from the design in section 4, with nothing changed in what a hand
 
 ### Phase 6: The look, the documents and the live runs
 
-- [ ] Every page has the same header, spacing, buttons and tables, and loading, empty and error states that say what to do next
-- [ ] Nothing on the existing pages works differently, apart from the sign-off. Their tests pass with only the sign-in added
+- [x] Every page has the same header, spacing, buttons and tables, and loading, empty and error states that say what to do next
+- [x] Nothing on the existing pages works differently, apart from the sign-off. Their tests pass with only the sign-in added, except that the sign-off's now expects the date as well as the time
 - [ ] The documents in section 6 describe the product as built
-- [ ] `npm run check` passes with `.env` moved away
+- [x] `npm run check` passes with `.env` moved away. Its three parts ran side by side
 - [ ] **Live, after one reseed.** You sign in as Dana. Two rounds: the first proposal rejected with a reason, the next approved, and the rest approved
 - [ ] The rounds show their scores, verdicts and costs, the Configuration page its versions, and Langfuse's API one session for each round
 - [ ] Report how far version 1's two held-out runs differed on each measure, beside its noise and tolerance
 - [ ] A dispatch with 25 agents on the current version, then `uv run -m scoring`, which costs nothing
 - [ ] You sign in as Marcus, who can't sign off a held payout or change a setting. Then as Dana, and the same payout is signed off and paid
 - [ ] At most 12 database connections, and nothing from the held-out answer key in any step or prompt
-- [ ] Screenshots of every page in both modes. A fresh subagent reviews them once as a senior product designer, and I fix what it finds
+- [x] Screenshots of every page in both modes. A fresh subagent reviews them once as a senior product designer, and I fix what it finds. Section 9 says what it found and what I left
 - [ ] Report what the live checks spent
 - [ ] Then, when you ask: the independent review, its fixes and `docs/IMPROVE.md`
 
@@ -302,4 +302,8 @@ The brief changes several approved requirements, so approving this plan approves
 
 ## 9. Results
 
-Filled in as the phases are built.
+**The design review**, December 28, 2026, from 30 screenshots of made-up data. It found one coherent product, and 15 points.
+
+- **Fixed:** the reject and stop buttons no longer look like approval, an evaluation's copy says it's never paid and sits under the scoreboard, every field has a visible edge, decisions and sign-offs show their date, an open round no longer says "No change tried", a handler isn't told twice what they can't do, a diff's line numbers are readable, an evaluation leads with its scores, and the pages say what the held-out claims are.
+- **For the engineer to decide**, in `docs/specs/governance.md`: a question before a sign-off, claims that need a handler first in the queue, and the contrast of the brand's Cerulean and Raspberry chips.
+- **Left as it is:** the form that starts a dispatch stays usable while one shows as running, because a dispatch that crashed shows as running until the next start. The settings' amounts are typed as plain numbers. The agent's steps keep their tool names, which are optional points.

@@ -1,5 +1,5 @@
 import type { Claim, Status } from "../api";
-import { money, time } from "../format";
+import { dateTime, money } from "../format";
 import { useHandler } from "../handler";
 import { DecisionChip } from "./Chips";
 import { NotAllowed } from "./NotAllowed";
@@ -41,25 +41,31 @@ export function DecisionPanel({
           </div>
           <p className="section-ref">{decision.section}</p>
           <p className="reason">{decision.reason}</p>
-          <p className="small muted">Decided at {time(decision.decided_at)}</p>
+          <p className="small muted">Decided {dateTime(decision.decided_at)}</p>
         </>
       )}
       {payment && (
         <p className="payment">
           Paid <span className="mono">{money(payment.amount)}</span>
           {signOff &&
-            `, signed off by ${signOff.signed_off_by} at ${time(signOff.signed_off_at)}`}
+            `, signed off by ${signOff.signed_off_by} at ${dateTime(signOff.signed_off_at)}`}
         </p>
       )}
       {signOff && !payment && (
         <p className="payment">
-          Signed off by {signOff.signed_off_by} at {time(signOff.signed_off_at)}
-          . The agent is paying the claim.
+          Signed off by {signOff.signed_off_by} at{" "}
+          {dateTime(signOff.signed_off_at)}. The agent is paying the claim.
         </p>
       )}
       {decision?.decision === "approve" &&
         !payment &&
-        claim.status === "decided" && <p className="payment">Not paid yet</p>}
+        claim.status === "decided" && (
+          <p className="payment">
+            {claim.run_id === null
+              ? "Not paid yet"
+              : "This is an evaluation's copy of a claim, so it's never paid."}
+          </p>
+        )}
       {decision && claim.status === "waiting_for_sign_off" && (
         <HeldPayout
           claim={claim}

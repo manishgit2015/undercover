@@ -3,6 +3,7 @@ import { api, type EvaluationSummary } from "../api";
 import { RunChip } from "../components/Chips";
 import { EvaluationForm } from "../components/EvaluationForm";
 import { Message } from "../components/Message";
+import { PageHeader } from "../components/PageHeader";
 import { VersionLink } from "../components/VersionLink";
 import {
   claimsWorked,
@@ -24,17 +25,21 @@ export function ScoreboardPage() {
 
   return (
     <>
-      <h1>Scoreboard</h1>
-      <p className="lead">
+      <PageHeader title="Scoreboard">
         How the agent does on copies of claims our handlers have already
         decided. The queue isn't touched.
-      </p>
+      </PageHeader>
       <section className="panel" aria-labelledby="evaluations-title">
         <h2 id="evaluations-title">Evaluations</h2>
         <EvaluationForm onStarted={reload} />
         {!evaluations && <Message error={error} />}
         {evaluations?.length === 0 && (
-          <p className="muted">No evaluation yet.</p>
+          <>
+            <p className="muted">No evaluation yet.</p>
+            <p className="muted">
+              Start one to see how the current configuration does.
+            </p>
+          </>
         )}
         {evaluations && evaluations.length > 0 && (
           <EvaluationTable evaluations={evaluations} />
@@ -81,7 +86,8 @@ function EvaluationTable({
         Straight through is the share the agent didn't refer. The grade is how
         well the agent explained its decisions against the handlers' reasons,
         from 0 for an F to 3 for an A. Cost and time per claim leave out claims
-        with none recorded.
+        with none recorded. The held-out set is 25 claims that aren't in the
+        queue, and whose answers the improver never sees.
       </p>
     </>
   );

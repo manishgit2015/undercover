@@ -4,6 +4,7 @@ import { api } from "../api";
 import { VersionChip } from "../components/Chips";
 import { ConfigurationDiffView } from "../components/ConfigurationDiffView";
 import { Message } from "../components/Message";
+import { NotFound } from "../components/NotFound";
 import { PageHeader } from "../components/PageHeader";
 import { VersionFacts } from "../components/VersionFacts";
 import { useLoad } from "../useLoad";
@@ -15,7 +16,13 @@ export function VersionPage() {
   const { data: versions, error } = useLoad(api.listConfigurations);
   if (!versions) return <Message error={error} />;
   const version = versions.find((v) => String(v.version) === wanted);
-  if (!version) return <p className="message">Version not found</p>;
+  if (!version)
+    return (
+      <NotFound
+        what="Version"
+        parent={{ ...parent, name: "the configuration" }}
+      />
+    );
 
   return (
     <>
@@ -23,7 +30,9 @@ export function VersionPage() {
         title={`Version ${String(version.version)}`}
         parent={parent}
         chip={<VersionChip version={version} />}
-      />
+      >
+        One version of what the claim agent works from, and what it changed.
+      </PageHeader>
       <div className="stack">
         <section className="panel" aria-labelledby="about-title">
           <h2 id="about-title">About this version</h2>

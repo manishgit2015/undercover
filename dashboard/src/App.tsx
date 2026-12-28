@@ -22,8 +22,7 @@ export function App() {
 
 function Dashboard() {
   const handler = useHandler();
-  // A claim is opened from the queue, so the navigation shows the queue there too.
-  const onClaim = useLocation().pathname.startsWith("/claims/");
+  const area = claimArea(useLocation().pathname);
   return (
     <>
       <header className="header">
@@ -34,11 +33,20 @@ function Dashboard() {
           <NavLink
             to="/"
             end
-            className={({ isActive }) => (isActive || onClaim ? "active" : "")}
+            className={({ isActive }) =>
+              isActive || area === "queue" ? "active" : ""
+            }
           >
             Queue
           </NavLink>
-          <NavLink to="/scoreboard">Scoreboard</NavLink>
+          <NavLink
+            to="/scoreboard"
+            className={({ isActive }) =>
+              isActive || area === "scoreboard" ? "active" : ""
+            }
+          >
+            Scoreboard
+          </NavLink>
           <NavLink to="/configuration">Configuration</NavLink>
           <NavLink to="/improvement">Improvement</NavLink>
           <NavLink to="/settings">Settings</NavLink>
@@ -77,4 +85,11 @@ function Dashboard() {
       </main>
     </>
   );
+}
+
+// Where a claim's page belongs in the navigation: a claim in the queue, and an
+// evaluation's copy, such as CLM-1002-8, on the scoreboard.
+function claimArea(path: string): "queue" | "scoreboard" | undefined {
+  if (!path.startsWith("/claims/")) return undefined;
+  return /-\d+-\d+$/.test(path) ? "scoreboard" : "queue";
 }

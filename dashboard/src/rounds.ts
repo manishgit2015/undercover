@@ -83,9 +83,11 @@ function progress(round: Round, version: number | null): string {
 
 // What became of the version that a round tried.
 export function verdict(round: Round): string {
-  if (round.version === null) return "No change tried";
   if (round.kept !== null) return round.kept ? "Kept" : "Rolled back";
-  return isOpen(round) ? "No verdict yet" : "Rolled back without a verdict";
+  if (isOpen(round)) return "No verdict yet";
+  return round.version === null
+    ? "No change tried"
+    : "Rolled back without a verdict";
 }
 
 export const proposalNames: Record<Proposal["kind"], string> = {

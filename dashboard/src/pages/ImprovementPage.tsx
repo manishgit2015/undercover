@@ -45,7 +45,7 @@ export function ImprovementPage() {
         better on claims whose answers the improver never sees.
       </PageHeader>
       <div className="stack">
-        {!handler.can_approve_over_limit && (
+        {!handler.can_approve_over_limit && !proposal && (
           <NotAllowed action="start or stop a round, or decide on a proposal" />
         )}
         {data ? (
@@ -70,7 +70,8 @@ export function ImprovementPage() {
               <h2 id="chart-title">Each version on the held-out claims</h2>
               <p className="panel-lead">
                 The average of a version's evaluations in rounds. The objective
-                is the least a version may score to be kept.
+                is the least a version may score to be kept. The held-out claims
+                are 25 whose answers the improver never sees.
               </p>
               <HeldOutChart
                 scores={data.scores}
@@ -188,6 +189,7 @@ function OpenRound({
         <ConfirmDialog
           title={`Stop round ${String(round.round_id)}?`}
           action="Stop the round"
+          danger
           onConfirm={() => api.stopRound(round.round_id)}
           onDone={onStopped}
           onClose={() => {

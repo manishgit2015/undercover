@@ -247,4 +247,14 @@ it("says when a page doesn't exist", async () => {
   stubApi({});
   renderAt("/nowhere");
   expect(await screen.findByText("Page not found")).toBeDefined();
+  const link = screen.getByRole("link", { name: "Go to the queue" });
+  expect(link.getAttribute("href")).toBe("/");
+});
+
+it("leads back to the queue from a claim", async () => {
+  stubApi({ "GET /api/claims/CLM-1002": claim });
+  renderAt("/claims/CLM-1002");
+  const back = await screen.findByRole("link", { name: "Claims queue" });
+  expect(back.getAttribute("href")).toBe("/");
+  expect(screen.getByRole("link", { name: "Queue" }).className).toBe("active");
 });

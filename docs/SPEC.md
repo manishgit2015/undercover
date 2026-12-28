@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | What it describes | The whole product as it stands: the backend, the UnderCover Agent, the dashboard and scoring, running on one developer machine |
-| As of | December 28, 2026, branch `manish-improve`, with that change being built. Its `plan.md` says which phases are done |
+| As of | December 28, 2026, branch `manish-improve`, with that change built |
 | Status | **Approved by the forward deployed engineer on December 10, 2026.** Rewritten that day to describe the product as built, after change `manish-mvp`, then updated by changes `manish-harness`, `manish-durable`, `manish-swarm` and `manish-improve` under their approved plans. The head of claims operations hasn't yet confirmed the scope or the accuracy targets (`specs/governance.md`) |
 | Owner | The forward deployed engineer, with the head of claims operations for scope, business rules and accuracy targets |
 | Companion documents | `TECH_STACK.md`, `CODE_STANDARDS.md`, `PROCESS.md`, `BRAND.md`, `REVIEW.md`, `STATUS.md`, `architecture/high-level-architecture.md`, `data/README.md` |
@@ -36,7 +36,7 @@ A change updates this file and the area files it affects to describe the product
 | --- | --- | --- |
 | `manish-mvp` | `docs/changes/manish-mvp/` | The claims pilot: the backend, the dashboard and the first agent, then the specification's gaps closed: concurrent requests, scoring, the turn limit, the tools bound to their claim, returning a stuck claim, and the runbook |
 | `manish-durable` | `docs/changes/manish-durable/` | The payout rules in the backend, with a payout tool for the claim agent, tracing in Langfuse, the records on Supabase, a claim agent that carries on after a stop, and a sign-off that the agent picks up to pay |
-| `manish-improve` | `docs/changes/manish-improve/` | Being built: handlers sign in, the claim agent's configuration in versions, a judge for its explanations, an improver that proposes changes for a handler to approve, and a Settings page |
+| `manish-improve` | `docs/changes/manish-improve/` | Built, not yet reviewed: handlers sign in, the claim agent's configuration in versions, a judge for its explanations, an improver that proposes changes for a handler to approve, and a Settings page |
 | `manish-swarm` | `docs/changes/manish-swarm/` | Working the queue at speed and seeing how well it goes: a dispatcher with no model and up to 25 claim agents at once in place of the queue agent, the cost and time of every claim, and evaluations on copies of our labelled claims, compared on a scoreboard, with GPT-6 Luna as the default model |
 | `manish-harness` | `docs/changes/manish-harness/` | Getting ready for harder claims: one run works the queue with a queue agent and a to-do list, a fresh claim agent for each claim, the claims manual and the wording looked up a section at a time, failed claims retried or left for a handler, a cap for trials, and DeepSeek V4.1 Flash as the default model |
 
@@ -140,7 +140,7 @@ Out of scope:
 | BN-06 | FR-AGT-06, FR-AGT-07 | VC-12, VC-31 |
 | BN-07 | FR-EVAL-01 to FR-EVAL-05, FR-EVAL-07, FR-EVAL-10, NFR-QUAL-01 | VC-30, VC-31, VC-87 |
 | BN-31 | FR-EVAL-08 to FR-EVAL-12, FR-LC-13, FR-AGT-32, FR-UI-12 to FR-UI-14, W-10, W-11 | VC-87, VC-88, VC-90 to VC-93 |
-| BN-08 | FR-UI-01, FR-UI-06, FR-UI-09, FR-LC-01 | VC-40, VC-44, VC-49 |
+| BN-08 | FR-UI-01, FR-UI-06, FR-UI-07, FR-UI-09, FR-UI-21, FR-LC-01 | VC-40, VC-44, VC-49, VC-112 |
 | BN-09 | FR-UI-02, FR-UI-10 | VC-41, VC-47, VC-48 |
 | BN-10 | FR-UI-03, FR-AGT-05 | VC-42, VC-22 |
 | BN-11 | FR-UI-05, FR-AGT-03, FR-IMP-01, SEC-08 | VC-43, VC-55 |
@@ -181,7 +181,7 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 | --- | --- | --- | --- |
 | [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, working out a payout, deciding, paying, signing off, failing and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, EC-19, EC-20, EC-35, VC-10 to VC-19, VC-28, VC-29, VC-62, VC-63, VC-72, VC-75 |
 | [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The dispatcher that works the queue with up to 25 claim agents at once, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures and retries, the service, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21, EC-24, EC-26 to EC-30, EC-33, VC-20 to VC-27, VC-33, VC-34, VC-36, VC-64, VC-69, VC-71, VC-74, VC-76, VC-78, VC-79, VC-82 to VC-84 |
-| [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | Signing in, the queue and the latest dispatch, a claim and what the agent read, sign-off, the scoreboard, the agent's configuration, the improvement rounds and the settings on screen | FR-UI, W-03 to W-05, W-08, W-09, W-11 to W-13, VC-40 to VC-49, VC-86, VC-91 to VC-93, VC-98, VC-101, VC-102, VC-110, VC-111 |
+| [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | Signing in, the queue and the latest dispatch, a claim and what the agent read, sign-off, the scoreboard, the agent's configuration, the improvement rounds and the settings on screen | FR-UI, W-03 to W-05, W-08, W-09, W-11 to W-13, VC-40 to VC-49, VC-86, VC-91 to VC-93, VC-98, VC-101, VC-102, VC-110 to VC-112 |
 | [`specs/scoring.md`](specs/scoring.md) | Evaluations and scoring | Evaluations on copies of the labelled claims, their measures, and scoring the queue against the handlers' decisions | FR-EVAL, W-06, W-10, EC-16, EC-31, EC-32, VC-30, VC-31, VC-87, VC-88 |
 | [`specs/improvement.md`](specs/improvement.md) | The agent's configuration and its improvement | The versions of the claim agent's configuration, the improver's recipe, the platform's settings, the models allowed, the judge, and the improver and its rounds | FR-IMP, W-14, EC-36 to EC-39, VC-99, VC-100, VC-103 to VC-108 |
 | [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the store on Supabase or SQLite | FR-DATA, EC-34, VC-01, VC-02, VC-66 to VC-68, VC-81, VC-94 |

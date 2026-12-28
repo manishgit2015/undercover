@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router";
 import { expect, it, vi } from "vitest";
 import { App } from "./App";
 import type { Claim, Decision, Step } from "./api";
-import { time } from "./format";
+import { dateTime } from "./format";
 import {
   Refusal,
   TOKEN,
@@ -200,6 +200,13 @@ it("shows an approval that hasn't been paid yet", async () => {
   expect(panel.getByText("Not paid yet")).toBeDefined();
 });
 
+it("says that an evaluation's copy is never paid", async () => {
+  showClaim({ ...approved, run_id: 8, payment: null });
+  const panel = await decisionPanel();
+  expect(panel.getByText(/so it's never paid/)).toBeDefined();
+  expect(panel.queryByText("Not paid yet")).toBeNull();
+});
+
 it("shows a decline without a payout", async () => {
   showClaim({
     ...approved,
@@ -263,7 +270,7 @@ it("lets a handler sign off a held payment", async () => {
   routes["GET /api/claims/CLM-1002"] = signedOff;
   fireEvent.click(panel.getByRole("button", { name: "Sign off" }));
 
-  const at = time(signOff.signed_off_at);
+  const at = dateTime(signOff.signed_off_at);
   const paying = await panel.findByText(/^Signed off by/);
   expect(paying.textContent).toBe(
     `Signed off by Dana Whitfield at ${at}. The agent is paying the claim.`,

@@ -128,7 +128,8 @@ it("says what's happening at every stage", () => {
 });
 
 it("says what became of the version a round tried", () => {
-  expect(verdict(round)).toBe("No change tried");
+  expect(verdict(round)).toBe("No verdict yet");
+  expect(verdict({ ...round, stage: "stopped" })).toBe("No change tried");
   expect(verdict({ ...round, version: 2 })).toBe("No verdict yet");
   expect(verdict({ ...round, version: 2, kept: true })).toBe("Kept");
   expect(verdict({ ...round, version: 2, kept: false })).toBe("Rolled back");
@@ -270,13 +271,12 @@ it("tells Marcus what he can't do, and why", async () => {
     [ROUNDS]: [waiting],
     [PROPOSAL]: proposal,
   });
-  expect(
-    screen.getByText(/^Marcus Oyelaran, you can't start or stop a round/)
-      .textContent,
-  ).toMatch(/Only a handler who can sign off payouts over the approval limit/);
-  expect(
-    await screen.findByText(/you can't approve or reject this change/),
-  ).toBeDefined();
+  const told = await screen.findByText(
+    /^Marcus Oyelaran, you can't approve or reject this change, or stop the round\./,
+  );
+  expect(told.textContent).toMatch(
+    /Only a handler who can sign off payouts over the approval limit/,
+  );
   for (const name of ["Stop the round", "Approve", "Reject"])
     expect(screen.queryByRole("button", { name })).toBeNull();
 });

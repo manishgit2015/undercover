@@ -50,7 +50,9 @@ function Decide({
   if (!handler.can_approve_over_limit)
     return (
       <div className="proposal-actions">
-        <NotAllowed action={`approve or reject this ${what}`} />
+        <NotAllowed
+          action={`approve or reject this ${what}, or stop the round`}
+        />
       </div>
     );
 
@@ -81,6 +83,7 @@ function Decide({
         <ConfirmDialog
           title={`${approving ? "Approve" : "Reject"} this ${what}?`}
           action={`${approving ? "Approve" : "Reject"} the ${what}`}
+          danger={!approving}
           onConfirm={() =>
             api.decideProposal(
               proposal.proposal_id,

@@ -27,7 +27,14 @@ export function RunPanel() {
         onStarted={reload}
       />
       {run === undefined && <Message error={error} />}
-      {run === null && <p className="muted">No dispatch yet.</p>}
+      {run === null && (
+        <>
+          <p className="muted">No dispatch yet.</p>
+          <p className="muted">
+            Start one to have the agent work every waiting claim.
+          </p>
+        </>
+      )}
       {run && <RunDetails run={run} />}
     </section>
   );

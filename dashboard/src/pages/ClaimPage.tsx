@@ -4,6 +4,8 @@ import { ApiError, api, type Claim } from "../api";
 import { StatusChip } from "../components/Chips";
 import { DecisionPanel } from "../components/DecisionPanel";
 import { Message } from "../components/Message";
+import { NotFound } from "../components/NotFound";
+import { PageHeader } from "../components/PageHeader";
 import { HistoryPanel, PolicyPanel } from "../components/PolicyPanels";
 import { ReadPanel } from "../components/ReadPanel";
 import { StepList } from "../components/StepList";
@@ -29,7 +31,7 @@ export function ClaimPage() {
 
   if (!claim) {
     if (error instanceof ApiError && error.status === 404)
-      return <p className="message">Claim not found</p>;
+      return <NotFound what="Claim" parent={{ to: "/", name: "the queue" }} />;
     return <Message error={error} />;
   }
   return <ClaimView claim={claim} reload={reload} />;
@@ -47,7 +49,15 @@ function ClaimView({
   return (
     <>
       <div className="claim-heading">
-        <p className="muted">
+        <PageHeader
+          title={claim.summary}
+          parent={
+            claim.run_id === null
+              ? { to: "/", name: "Claims queue" }
+              : { to: "/scoreboard", name: "Scoreboard" }
+          }
+          chip={<StatusChip status={claim.status} />}
+        >
           <span className="mono">{claim.claim_id}</span>
           {claim.run_id !== null && (
             <>
@@ -57,9 +67,7 @@ function ClaimView({
               </Link>
             </>
           )}
-        </p>
-        <h1>{claim.summary}</h1>
-        <StatusChip status={claim.status} />
+        </PageHeader>
       </div>
       <div className="claim-layout">
         <div className="column">

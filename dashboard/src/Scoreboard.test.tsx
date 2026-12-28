@@ -282,6 +282,9 @@ it("shows a held copy with no way to sign it off", async () => {
   expect(screen.queryByRole("button", { name: "Sign off" })).toBeNull();
   const link = screen.getByRole("link", { name: "evaluation 8" });
   expect(link.getAttribute("href")).toBe("/scoreboard/8");
+  const main = within(screen.getByRole("navigation", { name: "Main" }));
+  const marked = main.getByRole("link", { name: "Scoreboard" });
+  expect(marked.className).toBe("active");
 });
 
 it("shows a copy the agent hasn't decided", async () => {

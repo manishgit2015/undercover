@@ -15,6 +15,7 @@ export function ConfirmDialog({
   onConfirm,
   onDone,
   onClose,
+  danger = false,
   children,
 }: Readonly<{
   title: string;
@@ -22,6 +23,8 @@ export function ConfirmDialog({
   onConfirm: () => Promise<unknown>;
   onDone: () => void;
   onClose: () => void;
+  // The action turns something down or can't be undone.
+  danger?: boolean;
   children: ReactNode;
 }>) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -58,7 +61,11 @@ export function ConfirmDialog({
           <button type="button" className="button secondary" onClick={close}>
             Cancel
           </button>
-          <button type="submit" className="button" disabled={sending}>
+          <button
+            type="submit"
+            className={danger ? "button danger" : "button"}
+            disabled={sending}
+          >
             {action}
           </button>
         </div>

@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { type ReactNode, useCallback } from "react";
 import { Link, useParams } from "react-router";
 import {
   ApiError,
@@ -17,6 +17,9 @@ import {
   StatusChip,
 } from "../components/Chips";
 import { Message } from "../components/Message";
+import { NotFound } from "../components/NotFound";
+import { PageHeader } from "../components/PageHeader";
+import { VersionLink } from "../components/VersionLink";
 import {
   claimsWorked,
   cost,
@@ -28,25 +31,33 @@ import {
 } from "../format";
 import { REFRESH_MS, useLoad } from "../useLoad";
 
+const parent = { to: "/scoreboard", name: "Scoreboard" };
+
 export function EvaluationPage() {
   const { runId = "" } = useParams();
   const load = useCallback(() => api.getEvaluation(runId), [runId]);
   const { data: evaluation, error } = useLoad(load, REFRESH_MS);
   if (!evaluation) {
     if (error instanceof ApiError && error.status === 404)
-      return <p className="message">Evaluation not found</p>;
+      return (
+        <NotFound
+          what="Evaluation"
+          parent={{ ...parent, name: "the scoreboard" }}
+        />
+      );
     return <Message error={error} />;
   }
 
   return (
     <>
-      <div className="claim-heading">
-        <p>
-          <Link to="/scoreboard">Scoreboard</Link>
-        </p>
-        <h1>Evaluation {evaluation.run_id}</h1>
-        <RunChip status={evaluation.status} />
-      </div>
+      <PageHeader
+        title={`Evaluation ${String(evaluation.run_id)}`}
+        parent={parent}
+        chip={<RunChip status={evaluation.status} />}
+      >
+        How the agent decided and explained copies of claims our handlers have
+        already decided.
+      </PageHeader>
       <Results evaluation={evaluation} />
       <ClaimTable evaluation={evaluation} />
     </>
@@ -55,16 +66,19 @@ export function EvaluationPage() {
 
 function Results({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
   const { measures } = evaluation;
-  const facts = [
+  const facts: [string, ReactNode][] = [
+    ...(measures ? scores(measures, evaluation.seconds) : []),
     ["Claims", claimsWorked(evaluation)],
     ["Started", dateTime(evaluation.started_at)],
     ["Claim agents at once", String(evaluation.agents)],
-    ["Configuration", `Version ${String(evaluation.version)}`],
+    [
+      "Configuration",
+      <VersionLink key="version" version={evaluation.version} />,
+    ],
     ["Model", evaluation.model],
     ["Reasoning effort", evaluation.reasoning_effort],
     ["Model cost", cost(evaluation.cost)],
     ["Judge's cost", cost(evaluation.judge_cost)],
-    ...(measures ? scores(measures, evaluation.seconds) : []),
   ];
   return (
     <section className="panel run" aria-labelledby="results-title">
@@ -73,7 +87,7 @@ function Results({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
         {facts.map(([title, value]) => (
           <div key={title}>
             <dt>{title}</dt>
-            <dd>{value}</dd>
+            <dd className={isNumber(value) ? "mono" : undefined}>{value}</dd>
           </div>
         ))}
       </dl>
@@ -87,7 +101,14 @@ function Results({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
   );
 }
 
-function scores(measures: Measures, seconds: number | null) {
+// A count, a share, an amount or a time, such as 25, 88%, $0.0011 and 20 s.
+const isNumber = (value: ReactNode) =>
+  typeof value === "string" && /^\$?\d/.test(value);
+
+function scores(
+  measures: Measures,
+  seconds: number | null,
+): [string, string][] {
   return [
     ["Decision accuracy", percent(measures.decision_accuracy)],
     ["Accuracy, payout within $1", percent(measures.accuracy)],
@@ -103,32 +124,35 @@ function scores(measures: Measures, seconds: number | null) {
 function ClaimTable({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
   const finished = evaluation.status === "finished";
   return (
-    <section className="panel table-scroll">
-      <table className="table" aria-label="The evaluation's claims">
-        <thead>
-          <tr>
-            <th>Claim</th>
-            <th>Result</th>
-            <th>Handler</th>
-            <th>Agent</th>
-            <th>The agent's reason</th>
-            <th>Explanation</th>
-            <th className="num">Cost of mistake</th>
-            <th className="num">Model cost</th>
-            <th className="num">Time</th>
-          </tr>
-        </thead>
-        <tbody>
-          {evaluation.claims.map((claim) => (
-            <ClaimRow
-              key={claim.claim_id}
-              claim={claim}
-              scored={finished || claim.decision !== null}
-              finished={finished}
-            />
-          ))}
-        </tbody>
-      </table>
+    <section className="panel" aria-labelledby="claims-title">
+      <h2 id="claims-title">Claims</h2>
+      <div className="table-scroll">
+        <table className="table" aria-label="The evaluation's claims">
+          <thead>
+            <tr>
+              <th>Claim</th>
+              <th>Result</th>
+              <th>Handler</th>
+              <th>Agent</th>
+              <th>The agent's reason</th>
+              <th>Explanation</th>
+              <th className="num">Cost of mistake</th>
+              <th className="num">Model cost</th>
+              <th className="num">Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {evaluation.claims.map((claim) => (
+              <ClaimRow
+                key={claim.claim_id}
+                claim={claim}
+                scored={finished || claim.decision !== null}
+                finished={finished}
+              />
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }

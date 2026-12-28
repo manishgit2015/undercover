@@ -47,6 +47,7 @@ The head of claims operations approves scope, business rules and accuracy target
 | Change `manish-improve`: its plan, the recommendations in its section 2, decisions D-02 to D-25, the changes to the specification in its section 6 and the wording for `REVIEW.md` and `CODE_STANDARDS.md` in its section 7, its new connections to Supabase Auth and to the judge, and its live runs | Forward deployed engineer | Approved, with the plan ("Approve as recommended") | December 28, 2026 |
 | ADR-06 | Forward deployed engineer, with the business owner | Pending | |
 | Data sent to the model provider (Q-13) | Forward deployed engineer | Pending | |
+| The design review of December 28, 2026, on three points that change how existing pages work or the brand: whether a sign-off asks first, naming the amount; whether claims that need a handler come first in the queue; and whether the Cerulean and Raspberry chips keep white text, whose contrast is 3.96:1 and 3.62:1 against the 4.5:1 that WCAG AA asks for | Forward deployed engineer, with the brand's owner for the chips | Pending | |
 | Operational readiness (`specs/operations.md`) | Forward deployed engineer | Pending | |
 
 ## Open questions
