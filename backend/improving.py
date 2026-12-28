@@ -17,6 +17,7 @@ from backend.configurations import (
     newest_recipe,
 )
 from backend.database import (
+    claims,
     configurations,
     handlers,
     improver_calls,
@@ -75,13 +76,10 @@ router = APIRouter(prefix="/api")
 
 # The evaluations that a version's scores need.
 NEEDED: list[ClaimSet] = ["evaluation", "held_out", "held_out"]
-# The usual ways to write a claim's id, such as "clm #1001" or "claim no. 1001", but not
-# an amount or a year near the word, as in "a claim $1000 over the limit".
-CLAIM_ID = re.compile(
-    r"\bCLM[\W_]*\d+|"
-    r"\bclaims?(?:\s+(?:no|number|id|ref)\b\.?:?)?[\s#_\u2010-\u2015-]{0,3}\d{4}\b",
-    re.IGNORECASE,
-)
+# A claim's id, such as "CLM-1001" or "clm #1001".
+CLAIM_ID = re.compile(r"\bCLM[\W_]*\d+", re.IGNORECASE)
+# A whole number standing alone, so neither a dollar amount nor part of "1,001.50".
+NUMBER = re.compile(r"(?<![\d$])(?<!\d[.,])\d+(?!\d|[.,]\d)")
 CUT_SHORT = "Its evaluations stopped partway, because the round had spent its limit."
 UNGRADED = (
     "The judge graded nothing in one of its two held-out evaluations, so there's not "
@@ -90,15 +88,18 @@ UNGRADED = (
 CUT_OFF = "The agent's service stopped while the round was being worked."
 
 
-def names_a_claim(text: str) -> str | None:
-    """Why a proposal can't be made, if it seems to name a claim."""
-    found = CLAIM_ID.search(text)
-    if found is None:
+def names_a_claim(db: Connection, text: str) -> str | None:
+    """Why a proposal can't be made, if it has a claim's id in it, or the number of a
+    claim in the queue. The improver never sees the number of any other claim."""
+    queue = db.scalars(select(claims.c.claim_id).where(claims.c.run_id.is_(None)))
+    numbers = {claim_id.split("-")[1] for claim_id in queue}
+    written = [found[0] for found in CLAIM_ID.finditer(text)]
+    written += [number for number in NUMBER.findall(text) if number in numbers]
+    if not written:
         return None
-    words = " ".join(found[0].split())
     return (
         "A proposal can't name a claim, because the claim agent would be given its "
-        f'answer. Take out "{words}".'
+        f'answer. Take out "{" ".join(written[0].split())}".'
     )
 
 
@@ -275,7 +276,7 @@ def earlier_round(db: Connection, past: Round) -> EarlierRound:
 
 def refuse_change(db: Connection, round_id: int, request: ChangeRequest) -> str | None:
     """What's wrong with a proposed change, before any handler sees it."""
-    if named_claim := names_a_claim(f"{request.instructions}\n{request.reason}"):
+    if named_claim := names_a_claim(db, f"{request.instructions}\n{request.reason}"):
         return named_claim
     allowed = {model.model: model.reasoning_efforts for model in allowed_models()}
     if request.reasoning_effort not in allowed.get(request.model, []):
@@ -297,7 +298,7 @@ def refuse_change(db: Connection, round_id: int, request: ChangeRequest) -> str 
 
 def refuse_recipe(db: Connection, round_id: int, request: RecipeRequest) -> str | None:
     """What's wrong with a proposed recipe, before any handler sees it."""
-    if named_claim := names_a_claim(f"{request.recipe}\n{request.reason}"):
+    if named_claim := names_a_claim(db, f"{request.recipe}\n{request.reason}"):
         return named_claim
     if version := on_trial(db, round_id):
         return f"Evaluate version {version} first."

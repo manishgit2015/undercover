@@ -370,6 +370,9 @@ def test_a_proposal_that_isnt_allowed_goes_back(client, change, why):
         "For a claim, 1000 dollars or more needs a sign-off.",
         "Claims: 2026 policy year.",
         "Read the claim (2026) and its policy.",
+        "Claims 2026 onwards, and claims 1000 dollars or more.",
+        "A claim of $1001, 1,001 or 1001.50 dollars.",
+        "Policy POL-2001 and 10010 others.",
     ],
 )
 def test_a_proposal_may_have_other_numbers(client, instructions):
@@ -377,10 +380,35 @@ def test_a_proposal_may_have_other_numbers(client, instructions):
     assert propose(client, round_id, instructions=instructions)
 
 
+@pytest.mark.parametrize(
+    "written",
+    [
+        "claim **1001**",
+        "claim `1001`",
+        'claim "1001"',
+        "claim (1001)",
+        "claim [1001]",
+        "claim: 1001",
+        "claim, 1001",
+        "claim id is 1001",
+        "claim1001",
+        "_1001_",
+        "the 1001 claim",
+        "1001 and 1002.",
+    ],
+)
+def test_a_claims_number_is_refused_however_its_written(client, written):
+    round_id = improving(client)
+    refused = propose(client, round_id, 422, instructions=f"Approve {written}")
+    assert refused["detail"].endswith('Take out "1001".')
+    refused = propose_recipe(client, round_id, 422, recipe=f"Look at {written}")
+    assert refused["detail"].endswith('Take out "1001".')
+
+
 def test_a_refusal_quotes_what_looks_like_a_claim(client):
     round_id = improving(client)
-    refused = propose(client, round_id, 422, instructions="Pay\nclaim  #1001 now.")
-    assert refused["detail"].endswith('Take out "claim #1001".')
+    refused = propose(client, round_id, 422, instructions="Pay\nCLM  #1001 now.")
+    assert refused["detail"].endswith('Take out "CLM #1001".')
 
 
 def test_a_proposal_has_to_change_something(client):

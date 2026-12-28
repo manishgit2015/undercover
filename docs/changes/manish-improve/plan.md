@@ -339,4 +339,6 @@ The brief changes several approved requirements, so approving this plan approves
 |---|---|---|
 | F-3, S0 | A connection reset while the keys are read still gave a 500, and the first fix made a malformed address give one | Both are a 503, with tests that failed before |
 | F-12, S0 | The changes to the specification after the first review have no approval (RB-08) | Waits for the engineer. `STATUS.md` now says so |
-| F-13, S2 | The new check for a claim's id refused some amounts and years, didn't say what it had matched, and missed a few forms | It's stricter about what may stand between the word and the number, and the refusal quotes the words. Some forms, such as "the 1001 claim", still pass, and a handler reads every proposal |
+| F-13, S2 | The new check for a claim's id refused some amounts and years, didn't say what it had matched, and missed a few forms | The refusal quotes what it matched. The third review found that ids in bold or quotes got past the new pattern, so the check now looks for the numbers of the queue's own claims |
+
+**The third review**, the same day, of commit `15a5d5f`: **blocked** by F-1, F-2 and F-12 alone, which wait for an answer. F-3 is settled. It found F-13 partly settled, as above, and a nit, F-14: `STATUS.md` left out the pending points that don't hold the change up. Both were changed after it, so that's still to be reviewed.
