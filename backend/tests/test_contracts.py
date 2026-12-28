@@ -24,6 +24,7 @@ INTERFACES = {
     "RunSummary": "RunSummary",
     "Dispatch": "Dispatch",
     "Measures": "Measures",
+    "Grade": "Grade",
     "EvaluationSummary": "EvaluationSummary",
     "EvaluationClaim": "EvaluationClaim",
     "Evaluation": "Evaluation",

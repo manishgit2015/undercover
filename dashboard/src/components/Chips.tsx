@@ -2,6 +2,7 @@ import type {
   ConfigurationVersion,
   DecisionKind,
   EvaluationClaim,
+  Grade,
   RunStatus,
   Status,
 } from "../api";
@@ -33,6 +34,10 @@ export function ResultChip({ claim }: Readonly<{ claim: EvaluationClaim }>) {
   if (claim.decision_right)
     return <span className="chip result-payout">Wrong payout</span>;
   return <span className="chip result-wrong">Wrong decision</span>;
+}
+
+export function GradeChip({ letter }: Readonly<{ letter: Grade["letter"] }>) {
+  return <span className={`chip grade-${letter}`}>{letter}</span>;
 }
 
 export function VersionChip({

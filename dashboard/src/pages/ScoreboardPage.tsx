@@ -9,6 +9,7 @@ import {
   cost,
   dateTime,
   duration,
+  grade,
   money,
   percent,
 } from "../format";
@@ -61,6 +62,7 @@ function EvaluationTable({
               <th className="num">Accuracy</th>
               <th className="num">Cost of mistakes</th>
               <th className="num">Straight through</th>
+              <th className="num">Grade, of 3</th>
               <th className="num">Model cost per claim</th>
               <th className="num">Time per claim</th>
               <th className="num">Whole run</th>
@@ -76,8 +78,10 @@ function EvaluationTable({
       <p className="muted small table-note">
         Decision accuracy is the share of claims where the agent's decision
         matches the handler's. For accuracy, the payout must be within $1 too.
-        Straight through is the share the agent didn't refer. Cost and time per
-        claim leave out claims with none recorded.
+        Straight through is the share the agent didn't refer. The grade is how
+        well the agent explained its decisions against the handlers' reasons,
+        from 0 for an F to 3 for an A. Cost and time per claim leave out claims
+        with none recorded.
       </p>
     </>
   );
@@ -92,6 +96,7 @@ function EvaluationRow({
     percent(measures.accuracy),
     money(measures.mistake_cost),
     percent(measures.straight_through),
+    grade(measures.grade),
     cost(measures.cost_per_claim),
     duration(measures.seconds_per_claim),
     duration(evaluation.seconds),
@@ -128,7 +133,7 @@ function EvaluationRow({
           </td>
         ))
       ) : (
-        <td className="muted" colSpan={7}>
+        <td className="muted" colSpan={8}>
           {evaluation.status === "stopped"
             ? "Stopped partway, so it has no scores"
             : "Scored when it finishes"}

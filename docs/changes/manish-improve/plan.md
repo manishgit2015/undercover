@@ -178,15 +178,15 @@ The dashboard's sign-in page and header, the backend's check, the two handlers w
 
 ### Phase 3: The judge
 
-- [ ] The letter is the most likely level, not the rounded score: a stub with a score of 1.9 whose most likely level is A shows A
-- [ ] An undecided claim gets F without a call. A failed call shows as not graded and is left out of the average. A run with nothing graded has no grade
-- [ ] 25 claims are graded at once, with no retries. With a judge that never answers, and one that sends a byte at a time, finishing takes under 20 seconds
-- [ ] No database connection is held while the judge works
-- [ ] The judge's cost is recorded apart from the claim agent's
-- [ ] The held-out claims' reasons appear in no response, step, prompt to an agent, or log
-- [ ] The scoreboard shows the average grade, and an evaluation each claim's grade and both checks
-- [ ] With `MODEL_NAME` set, the judge isn't called
-- [ ] Browser: both pages
+- [x] The letter is the most likely level, not the rounded score: a stub with a score of 1.9 whose most likely level is A shows A
+- [x] An undecided claim gets F without a call. A failed call shows as not graded and is left out of the average. A run with nothing graded has no grade
+- [x] 25 claims are graded at once, with no retries. With a judge that never answers, and one that sends a byte at a time, finishing takes under 20 seconds
+- [x] No database connection is held while the judge works
+- [x] The judge's cost is recorded apart from the claim agent's
+- [x] The held-out claims' reasons appear in no response, step, prompt to an agent, or log
+- [x] The scoreboard shows the average grade, and an evaluation each claim's grade and both checks
+- [x] With `MODEL_NAME` set, the judge isn't called
+- [x] Browser: both pages
 
 ### Phase 4: The improver and its rounds
 

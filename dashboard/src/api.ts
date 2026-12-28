@@ -245,11 +245,21 @@ export interface Dispatch extends Run {
   summary: RunSummary;
 }
 
+export interface Grade {
+  // From 0 for an F to 3 for an A.
+  score: number;
+  letter: "A" | "B" | "C" | "F";
+  // How likely it is that the agent gave the handler's grounds, and section.
+  same_grounds: number;
+  same_section: number;
+}
+
 export interface Measures {
   decision_accuracy: number;
   accuracy: number;
   mistake_cost: number;
   straight_through: number;
+  grade: number | null;
   cost_per_claim: number | null;
   seconds_per_claim: number | null;
 }
@@ -258,6 +268,7 @@ export interface EvaluationSummary extends Run {
   claim_set: ClaimSet;
   tiny: boolean;
   cost: number | null;
+  judge_cost: number | null;
   measures: Measures | null;
 }
 
@@ -269,6 +280,7 @@ export interface EvaluationClaim extends RunClaim {
   decision_right: boolean;
   right: boolean;
   mistake_cost: number;
+  grade: Grade | null;
 }
 
 export interface Evaluation extends EvaluationSummary {

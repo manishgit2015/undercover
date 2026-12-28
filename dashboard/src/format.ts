@@ -33,6 +33,11 @@ export function cost(amount: number | null): string {
   return amount === null ? "Not reported" : smallDollars.format(amount);
 }
 
+// The judge's grade, from 0.00 to 3.00.
+export function grade(score: number | null): string {
+  return score === null ? "Not graded" : score.toFixed(2);
+}
+
 // A length of time, such as "46 s" or "1 min 35 s".
 export function duration(seconds: number | null): string {
   if (seconds === null) return "Not recorded";

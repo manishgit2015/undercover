@@ -154,11 +154,13 @@ test("the scoreboard follows an evaluation to its scores", async ({
   await expect(row.getByText("Finished")).toBeVisible();
   // One of the five was not referred.
   await expect(row.getByText("20%", { exact: true }).first()).toBeVisible();
+  await expect(row.getByText("1.80", { exact: true })).toBeVisible();
 
   await row.getByRole("link", { name: "Evaluation" }).click();
   await expect(page).toHaveURL(`/scoreboard/${String(runId)}`);
   const claims = page.getByRole("table", { name: "The evaluation's claims" });
   await expect(claims.locator("tbody tr")).toHaveCount(5);
+  await expect(claims.getByText("Same grounds: yes")).toHaveCount(5);
   await claims.getByRole("link", { name: held }).click();
   await expect(page.getByText(/an evaluation's copy/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign off" })).toHaveCount(0);

@@ -48,7 +48,7 @@ All paths start with `/api`. There are 39 operations.
 | `stop_runs` | POST `/runs/stop` | none | 200 `Run[]`, the ones that were still running, now `stopped` | none |
 | `get_latest_dispatch` | GET `/dispatches/latest` | none | 200 `Dispatch`, the newest | 404 no dispatch yet |
 | `record_run_claims` | POST `/runs/{run_id}/claims` | `{"claim_ids": str[]}` | 200 `Run`, with its claims kept in order. The same list again changes nothing | 404 run or claim, 409 not running, 409 already has other claims, 422 also for a claim listed twice |
-| `finish_run` | POST `/runs/{run_id}/finish` | none | 200 `Run`, `finished` | 404, 409 not running, 422 |
+| `finish_run` | POST `/runs/{run_id}/finish` | none | 200 `Run`, `finished`. For an evaluation, once the judge has graded its claims, within 15 seconds (FR-IMP-09) | 404, 409 not running, 422 |
 | `start_evaluation` | POST `/evaluations/start` | `{"agents": int 1 to 25, "claim_set": "evaluation"\|"held_out", "tiny": bool}` | 202 with the same body. The backend writes nothing, and asks the agent's service, which creates the evaluation | As `start_dispatch` |
 | `create_evaluation` | POST `/evaluations` | The same as `start_evaluation` | 200 `Run`, `running`, on the current version, with the `claim_ids[]` of its copies, oldest submitted first. Any earlier run still running becomes `stopped` | 422 |
 | `list_evaluations` | GET `/evaluations` | none | 200 `EvaluationSummary[]`, newest first | none |
@@ -102,10 +102,11 @@ These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in s
 - **Run**: `run_id`, `agents` (N), `version` (of the claim agent's configuration), `model`, `reasoning_effort` (`default` when the model isn't told), `status` (`running`, `finished` or `stopped`), `started_at`, `finished_at` (or null), `seconds` (or null until it's finished).
 - **Dispatch**: everything in Run, plus `claims[]` (RunClaim, in the order they were taken), `cost` (or null when no cost was reported) and `summary` (RunSummary).
 - **RunClaim**: `claim_id`, `customer_name`, `status`, `decision` (or null), `payout` (or null), `failures`, and the `cost`, `tokens` and `seconds` of the work on it in this run, every try included, or null.
-- **EvaluationSummary**: everything in Run, plus `claim_set` (`evaluation` or `held_out`), `tiny`, `cost` (or null) and `measures` (Measures, or null unless it's finished).
-- **Measures**: `decision_accuracy`, `accuracy` and `straight_through`, which are shares from 0 to 1, `mistake_cost` in dollars, and `cost_per_claim` and `seconds_per_claim`, each null when nothing was reported (FR-EVAL-10).
+- **EvaluationSummary**: everything in Run, plus `claim_set` (`evaluation` or `held_out`), `tiny`, `cost` (the claim agents', or null), `judge_cost` (or null) and `measures` (Measures, or null unless it's finished).
+- **Measures**: `decision_accuracy`, `accuracy` and `straight_through`, which are shares from 0 to 1, `mistake_cost` in dollars, `grade` from 0 to 3, or null when nothing was graded, and `cost_per_claim` and `seconds_per_claim`, each null when nothing was reported (FR-EVAL-10).
 - **Evaluation**: everything in EvaluationSummary, plus `claims[]` (EvaluationClaim, in the order they were taken).
-- **EvaluationClaim**: everything in RunClaim, plus `source_id` (the claim it was copied from), `reason` (the agent's, or null), `handler_decision`, `handler_payout`, `decision_right`, `right` (the decision and the payout) and `mistake_cost`.
+- **EvaluationClaim**: everything in RunClaim, plus `source_id` (the claim it was copied from), `reason` (the agent's, or null), `handler_decision`, `handler_payout`, `decision_right`, `right` (the decision and the payout), `mistake_cost` and `grade` (Grade, or null when it wasn't graded).
+- **Grade**: `score` from 0 to 3, `letter` (`F`, `C`, `B` or `A`), and `same_grounds` and `same_section`, each from 0 to 1, how likely it is to be true.
 - **RunSummary**: `approved`, `declined` and `referred`, which are counts, `waiting_for_sign_off[]` (`claim_id`, `payout`), and the claim ids `left_for_handler[]`, `in_progress[]` and `waiting[]`.
 - **SectionRef**: `document` (`wording` or `manual`), `number`, `title`.
 - **Section**: everything in SectionRef, plus `text`, the section without its heading.

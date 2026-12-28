@@ -3,9 +3,10 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import auth, common, main
+from backend import auth, common, judge, main
 from backend.database import MAX_CONNECTIONS, open_sqlite
 from backend.main import app
+from backend.models import JudgedGrade
 from backend.seed import seed
 from backend.tests.sign_in import DANA, PROJECT, headers, public_keys
 
@@ -40,6 +41,22 @@ def told(monkeypatch):
     claim_ids = []
     monkeypatch.setattr(main, "tell_agent", claim_ids.append)
     return claim_ids
+
+
+@pytest.fixture(autouse=True)
+def asked(monkeypatch):
+    """Grade every explanation a B, rather than calling the judge, and keep what it's
+    asked."""
+    states = []
+
+    def ask(state):
+        states.append(state)
+        return JudgedGrade(
+            score=1.9, letter="B", same_grounds=0.8, same_section=0.4, cost=0.0001
+        )
+
+    monkeypatch.setattr(judge, "ask", ask)
+    return states
 
 
 @pytest.fixture(autouse=True)

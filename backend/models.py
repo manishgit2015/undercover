@@ -54,6 +54,7 @@ Count = Annotated[int, Field(ge=0, le=LARGEST_ID)]
 ModelCost = Annotated[float, Field(ge=0, le=MOST_DOLLARS, allow_inf_nan=False)]
 Seconds = Annotated[float, Field(ge=0, le=LARGEST_ID, allow_inf_nan=False)]
 Share = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+Letter = Literal["F", "C", "B", "A"]
 # The judge's grades run from 0 for an F to 3 for an A.
 GradeScore = Annotated[float, Field(ge=0, le=3, allow_inf_nan=False)]
 # A part of an earlier value, up to ten times it.
@@ -359,16 +360,33 @@ class Dispatch(Run):
 
 
 class Label(BaseModel):
-    """What the product keeps of a handler's decision, to score the agent with."""
+    """What the product keeps of a handler's decision, to score and grade the agent
+    with."""
 
     claim_id: str
     decision: DecisionKind
     payout: float
+    reason: str
+    reference: str
     tiny: bool
 
 
 class CreatedEvaluation(Run):
     claim_ids: list[str]
+
+
+class Grade(BaseModel):
+    """How well the agent explained a decision, against the handler's reason. The two
+    checks are how likely it is that they're true."""
+
+    score: float = Field(description="From 0 for an F to 3 for an A")
+    letter: Letter
+    same_grounds: float
+    same_section: float
+
+
+class JudgedGrade(Grade):
+    cost: float | None
 
 
 class Measures(BaseModel):
@@ -378,6 +396,7 @@ class Measures(BaseModel):
     accuracy: float
     mistake_cost: float
     straight_through: float
+    grade: float | None = Field(description="Null when no claim was graded")
     cost_per_claim: float | None
     seconds_per_claim: float | None
 
@@ -385,7 +404,8 @@ class Measures(BaseModel):
 class EvaluationSummary(Run):
     claim_set: ClaimSet
     tiny: bool
-    cost: float | None
+    cost: float | None = Field(description="Of the claim agents' model calls")
+    judge_cost: float | None
     measures: Measures | None
 
 
@@ -399,6 +419,7 @@ class EvaluationClaim(RunClaim):
     decision_right: bool
     right: bool
     mistake_cost: float
+    grade: Grade | None = Field(description="Null when it wasn't graded")
 
 
 class Evaluation(EvaluationSummary):

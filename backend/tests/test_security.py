@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from backend.database import DATA
+from backend.tests.test_evaluations import create
 from backend.tests.test_workflow import decide, start
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -81,6 +82,33 @@ def test_no_response_or_step_holds_the_handlers_decisions(client):
         )
     ]
     leaked = sum(reason in text for reason in handlers_reasons for text in texts)
+    assert leaked == 0
+
+
+def test_the_held_out_claims_reasons_go_nowhere_but_the_judge(client, asked, caplog):
+    records = json.loads(
+        (DATA / "evals" / "held_out_decisions.json").read_text(encoding="utf-8")
+    )
+    reasons = [record["reason"] for record in records]
+    evaluation = create(client, "held_out")
+    for claim_id in evaluation["claim_ids"]:
+        start(client, claim_id)
+        decide(client, claim_id, "refer", 0)
+    client.post(f"/api/runs/{evaluation['run_id']}/finish")
+    assert sorted(state["handler"]["reason"] for state in asked) == sorted(reasons)
+
+    texts = every_response(client)
+    for claim_id in evaluation["claim_ids"]:
+        texts.append(client.get(f"/api/claims/{claim_id}").text)
+        texts.append(client.get(f"/api/claims/{claim_id}/steps").text)
+    paths = [
+        path.format(version=1, run_id=evaluation["run_id"], document="manual", number=9)
+        for path, operations in client.get("/openapi.json").json()["paths"].items()
+        if "get" in operations and not re.search("claim_id|policy_id|customer_id", path)
+    ]
+    texts += [caplog.text, *(client.get(path).text for path in paths)]
+    assert f"/api/evaluations/{evaluation['run_id']}" in paths
+    leaked = sum(reason in text for reason in reasons for text in texts)
     assert leaked == 0
 
 

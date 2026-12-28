@@ -2,8 +2,9 @@ import { defineConfig } from "@playwright/test";
 
 // The tests run their own backend and dashboard, on their own ports and
 // database, so they never touch the servers started by `npm run dev`. Stand-ins
-// take the place of the agent's service and Supabase Auth.
+// take the place of the agent's service, Supabase Auth and the judge.
 const signIn = "http://127.0.0.1:8005";
+const judge = "http://127.0.0.1:8006";
 
 export default defineConfig({
   testDir: "e2e",
@@ -20,7 +21,14 @@ export default defineConfig({
         DATABASE_URL: "",
         UNDERCOVER_AGENT: "http://127.0.0.1:8003",
         VITE_SUPABASE_URL: signIn,
+        UNDERCOVER_JUDGE: judge,
+        OPENROUTER_API_KEY: "test-key",
+        MODEL_NAME: "",
       },
+    },
+    {
+      command: "node e2e/judge-stand-in.ts",
+      url: judge,
     },
     {
       command: "node e2e/agent-stand-in.ts",

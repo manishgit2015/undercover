@@ -64,6 +64,8 @@ def made_up():
                     "claim_set": "evaluation",
                     "decision": decision,
                     "payout": payout,
+                    "reason": f"Why {claim_id}",
+                    "reference": "Section 3",
                     "tiny": False,
                 }
                 for claim_id, (_, (decision, payout), *_) in CASES.items()
@@ -97,10 +99,13 @@ def test_the_measures_match_ones_worked_out_by_hand(client):
         "accuracy": pytest.approx(5 / 12),
         "mistake_cost": 4552.01,
         "straight_through": pytest.approx(8 / 12),
+        # Ten at 1.9, and an F for each of the two it didn't decide.
+        "grade": pytest.approx(19 / 12),
         "cost_per_claim": pytest.approx(0.013 / 12),
         "seconds_per_claim": pytest.approx(130 / 12),
     }
     assert evaluation["cost"] == pytest.approx(0.013)
+    assert evaluation["judge_cost"] == pytest.approx(0.001)
     for claim in evaluation["claims"]:
         answer, handler, matches, right, mistake = CASES[claim["source_id"]]
         assert claim["claim_id"] == f"{claim['source_id']}-{run_id}"
@@ -224,6 +229,7 @@ def test_the_scoreboard_lists_what_each_evaluation_was(client):
         "finished_at": None,
         "seconds": None,
         "cost": None,
+        "judge_cost": None,
         "measures": None,
     }
 

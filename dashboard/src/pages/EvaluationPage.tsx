@@ -6,10 +6,12 @@ import {
   type DecisionKind,
   type Evaluation,
   type EvaluationClaim,
+  type Grade,
   type Measures,
 } from "../api";
 import {
   DecisionChip,
+  GradeChip,
   ResultChip,
   RunChip,
   StatusChip,
@@ -20,6 +22,7 @@ import {
   cost,
   dateTime,
   duration,
+  grade,
   money,
   percent,
 } from "../format";
@@ -60,6 +63,7 @@ function Results({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
     ["Model", evaluation.model],
     ["Reasoning effort", evaluation.reasoning_effort],
     ["Model cost", cost(evaluation.cost)],
+    ["Judge's cost", cost(evaluation.judge_cost)],
     ...(measures ? scores(measures, evaluation.seconds) : []),
   ];
   return (
@@ -89,6 +93,7 @@ function scores(measures: Measures, seconds: number | null) {
     ["Accuracy, payout within $1", percent(measures.accuracy)],
     ["Cost of mistakes", money(measures.mistake_cost)],
     ["Straight through", percent(measures.straight_through)],
+    ["Average grade, of 3", grade(measures.grade)],
     ["Model cost per claim", cost(measures.cost_per_claim)],
     ["Time per claim", duration(measures.seconds_per_claim)],
     ["Time for the whole run", duration(seconds)],
@@ -107,6 +112,7 @@ function ClaimTable({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
             <th>Handler</th>
             <th>Agent</th>
             <th>The agent's reason</th>
+            <th>Explanation</th>
             <th className="num">Cost of mistake</th>
             <th className="num">Model cost</th>
             <th className="num">Time</th>
@@ -118,6 +124,7 @@ function ClaimTable({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
               key={claim.claim_id}
               claim={claim}
               scored={finished || claim.decision !== null}
+              finished={finished}
             />
           ))}
         </tbody>
@@ -130,7 +137,8 @@ function ClaimTable({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
 function ClaimRow({
   claim,
   scored,
-}: Readonly<{ claim: EvaluationClaim; scored: boolean }>) {
+  finished,
+}: Readonly<{ claim: EvaluationClaim; scored: boolean; finished: boolean }>) {
   return (
     <tr>
       <td className="nowrap">
@@ -158,6 +166,9 @@ function ClaimRow({
         )}
       </td>
       <td className="reason-cell">{claim.reason}</td>
+      <td className="nowrap">
+        {finished && <Explanation grade={claim.grade} />}
+      </td>
       <td className="num mono">
         {scored && claim.mistake_cost > 0 && money(claim.mistake_cost)}
       </td>
@@ -166,6 +177,24 @@ function ClaimRow({
         {claim.seconds !== null && duration(claim.seconds)}
       </td>
     </tr>
+  );
+}
+
+// How the judge graded the agent's reason against the handler's, with its two checks.
+function Explanation({ grade: graded }: Readonly<{ grade: Grade | null }>) {
+  if (!graded) return <span className="muted small">Not graded</span>;
+  const yes = (likely: number) => (likely >= 0.5 ? "yes" : "no");
+  return (
+    <>
+      <GradeChip letter={graded.letter} />{" "}
+      <span className="mono">{grade(graded.score)}</span>
+      <br />
+      <span className="muted small">
+        Same grounds: {yes(graded.same_grounds)}
+        <br />
+        Same section: {yes(graded.same_section)}
+      </span>
+    </>
   );
 }
 

@@ -231,9 +231,8 @@ def record_run_claims(run_id: RunId, request: RunClaimsRequest, db: Database) ->
     return to_run(run)
 
 
-@router.post("/runs/{run_id}/finish", operation_id="finish_run")
-def finish_run(run_id: RunId, db: Statement) -> Run:
-    """Finish a running run."""
+def finish(db: Connection, run_id: int) -> Run:
+    """Mark a running run as finished, or raise a 404 or a 409."""
     row = db.execute(
         update(runs)
         .where(runs.c.run_id == run_id, runs.c.status == "running")

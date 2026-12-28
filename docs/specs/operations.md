@@ -4,7 +4,7 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 
 ## Failure handling
 
-The runbook in `STATUS.md` tells the operator what to do for F-01 to F-05 and F-13 to F-20. F-11 and F-12 were the queue agent's, and aren't used again.
+The runbook in `STATUS.md` tells the operator what to do for F-01 to F-05 and F-13 to F-21. F-11 and F-12 were the queue agent's, and aren't used again.
 
 | ID | Failure | Detection | System behavior | Recovery |
 | --- | --- | --- | --- | --- |
@@ -14,6 +14,7 @@ The runbook in `STATUS.md` tells the operator what to do for F-01 to F-05 and F-
 | F-18 | A start on the dashboard is refused | The form shows the reason: "The agent is already running", or "The agent's service isn't running" | Nothing starts, and nothing is written | Wait for the run or the command to end, or start the service with `npm run dev` |
 | F-19 | An evaluation stops partway, because the service was stopped or crashed | It's shown as stopped, with its claims and no measures | Nothing carries it on. The copies it was working keep their saved progress until a reseed, and nothing uses it | Start another evaluation |
 | F-20 | Supabase Auth can't be reached | The sign-in page says so. For someone already signed in, an action gets "Your sign-in can't be checked just now" (503) once the public keys the backend holds are 5 minutes old | Nothing changes. Claims being worked carry on, since the agent's calls need no sign-in | Check Supabase's status, or restore a paused project (F-15), then try again |
+| F-21 | The judge fails, or is slow | The backend's log says which claims weren't graded, with the kind of error and nothing from the claim | Those claims show as not graded and are left out of the average. If none was graded, the evaluation has no grade. It finishes either way, after at most 15 seconds of waiting | Check OpenRouter's status, the key and its credit, then start another evaluation |
 | F-03 | A claim is stuck `in_progress`, or approved and unpaid, because a dispatch stopped partway | No new steps, and the run is still shown as running | It stays as it is until the next dispatch starts, which carries on with it from its last saved step, with no failure counted (FR-AGT-26) | Start the next dispatch, or run `uv run -m agent` on the claim. Either is refused while a run is going (FR-AGT-29) |
 | F-04 | The claim agent ends without a decision | The line says "failed once, back in the queue: The agent ended without a decision" | The claim fails, as in F-02 | As F-02. Read its steps on the claim page to see why |
 | F-05 | A claim agent loops on tool calls | It stops after 30 model calls, with "TooManyModelCalls" | The claim fails, as in F-02 | As F-04 |
@@ -50,9 +51,9 @@ The product runs on a developer's machine. Nothing is deployed (OOS-06).
 | OPS-01 | `uv sync` and `npm install` install everything, including the pre-commit hook (`PROCESS.md`) |
 | OPS-02 | `npm run dev` starts the backend on 8000, the agent's service on 8002 and the dashboard on 5173. The service works the queue (FR-AGT-32), and `uv run -m agent CLM-1001` works one claim against that backend |
 | OPS-03 | `npm run seed` resets the product on Supabase, and `uv run -m backend.seed` the SQLite file. It destroys every decision, payment and step, so it's an operator action, never automatic |
-| OPS-04 | `.env` holds `OPENROUTER_API_KEY`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for signing in, both public, and optionally `DATABASE_URL` for Supabase, `MODEL_NAME` and Langfuse's keys. It isn't in git. Vite reads it for `npm run dev` only, never for the tests. `npm run dev` and `npm run seed` pass it to the backend and the agent's service, which load nothing themselves. `uv run -m agent` loads it when it starts, and importing the agent's modules never does, so the tests can't reach a real service |
+| OPS-04 | `.env` holds `OPENROUTER_API_KEY`, for the agent's models and the judge, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for signing in, both public, and optionally `DATABASE_URL` for Supabase, `MODEL_NAME` and Langfuse's keys. It isn't in git. Vite reads it for `npm run dev` only, never for the tests. `npm run dev` and `npm run seed` pass it to the backend and the agent's service, which load nothing themselves. `uv run -m agent` loads it when it starts, and importing the agent's modules never does, so the tests can't reach a real service |
 | OPS-05 | `STATUS.md` must list every command and be kept current with each change |
-| OPS-06 | `STATUS.md` must have a runbook for F-01 to F-05 and F-13 to F-20: what the operator sees and what to do |
+| OPS-06 | `STATUS.md` must have a runbook for F-01 to F-05 and F-13 to F-21: what the operator sees and what to do |
 | OPS-07 | **[PROPOSED]** Before a live queue run: reseed, confirm the backend is healthy (`GET /api/health`), confirm credit with the model provider, work one claim with `uv run -m agent CLM-1001` first, and keep the service's console output |
 
 ## Verification cases

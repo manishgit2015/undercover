@@ -9,9 +9,9 @@ from langgraph.checkpoint.memory import InMemorySaver
 from agent import checkpoints, tools
 from agent import lock as run_lock
 from backend.main import app
-from backend.tests.conftest import client, database, keys, told
+from backend.tests.conftest import asked, client, database, keys, told
 
-__all__ = ["client", "database", "keys", "told"]
+__all__ = ["asked", "client", "database", "keys", "told"]
 
 
 @pytest.fixture(autouse=True)

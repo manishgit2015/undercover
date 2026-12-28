@@ -67,6 +67,7 @@ it("lists the evaluations with every measure", async () => {
     "60%",
     "$1,530.50",
     "92%",
+    "1.85",
     "$0.0041",
     "34 s",
     "1 min 10 s",
@@ -169,8 +170,14 @@ it("shows each claim beside the handler's decision, and marks the misses", async
           decision_right: false,
           right: false,
           mistake_cost: 1500,
+          grade: null,
         },
-        { ...undecided, cost: null, seconds: null },
+        {
+          ...undecided,
+          grade: { score: 0, letter: "F", same_grounds: 0, same_section: 0 },
+          cost: null,
+          seconds: null,
+        },
       ],
     },
   });
@@ -180,16 +187,18 @@ it("shows each claim beside the handler's decision, and marks the misses", async
     "Approved $420.00",
     "Approved $420.00",
     "The delay was covered.",
+    "A 1.90Same grounds: yesSame section: no",
     "",
     "$0.0021",
     "21 s",
   ]);
   const wrongPayout = await cells(/CLM-1003-8/);
-  expect([wrongPayout[1], wrongPayout[5]]).toEqual(["Wrong payout", "$20.00"]);
+  expect([wrongPayout[1], wrongPayout[6]]).toEqual(["Wrong payout", "$20.00"]);
   const wrong = await cells(/CLM-1004-8/);
-  expect([wrong[1], wrong[3], wrong[5]]).toEqual([
+  expect([wrong[1], wrong[3], wrong[5], wrong[6]]).toEqual([
     "Wrong decision",
     "Declined",
+    "Not graded",
     "$1,500.00",
   ]);
   expect(await cells(/CLM-1005-8/)).toEqual([
@@ -198,6 +207,7 @@ it("shows each claim beside the handler's decision, and marks the misses", async
     "Approved $420.00",
     "In progress Counts as a referral",
     "",
+    "F 0.00Same grounds: noSame section: no",
     "$50.00",
     "",
     "",
@@ -208,6 +218,12 @@ it("shows each claim beside the handler's decision, and marks the misses", async
     "$1,530.50",
   );
   expect(screen.getByText("1 min 10 s")).toBeDefined();
+  expect(screen.getByText("Average grade, of 3").nextSibling?.textContent).toBe(
+    "1.85",
+  );
+  expect(screen.getByText("Judge's cost").nextSibling?.textContent).toBe(
+    "$0.0012",
+  );
 });
 
 it("scores no undecided claim until the evaluation finishes", async () => {
@@ -216,7 +232,7 @@ it("scores no undecided claim until the evaluation finishes", async () => {
     "GET /api/evaluations/8": { ...unscored, status: "running" },
   });
   const row = await cells(/CLM-1005-8/);
-  expect([row[1], row[3], row[5]]).toEqual(["", "In progress", ""]);
+  expect([row[1], row[3], row[5], row[6]]).toEqual(["", "In progress", "", ""]);
   expect(screen.getByText("The scores appear when it finishes.")).toBeDefined();
   expect(screen.queryByText("Cost of mistakes")).toBeNull();
   cleanup();
