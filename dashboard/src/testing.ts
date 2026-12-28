@@ -3,13 +3,16 @@ import { signIn } from "./auth";
 import type {
   Claim,
   ClaimSummary,
+  ConfigurationVersion,
   Dispatch,
   Evaluation,
   EvaluationClaim,
   Handler,
+  PlatformSettings,
   Policy,
   PreviousClaim,
   RunClaim,
+  Settings,
 } from "./api";
 
 // Stands in for the backend: answers "METHOD /path" with the JSON given, or
@@ -170,6 +173,7 @@ export const runClaim: RunClaim = {
 export const dispatch: Dispatch = {
   run_id: 3,
   agents: 3,
+  version: 1,
   model: "openai/gpt-6-luna",
   reasoning_effort: "low",
   status: "running",
@@ -208,6 +212,57 @@ export const dispatch: Dispatch = {
   },
 };
 
+export const firstVersion: ConfigurationVersion = {
+  version: 1,
+  instructions: "# Working a claim",
+  model: "openai/gpt-6-luna",
+  reasoning_effort: "low",
+  reason: "The claim agent as our team wrote it",
+  based_on: null,
+  round_id: null,
+  approved_by: null,
+  approved_at: null,
+  kept: true,
+  current: true,
+};
+
+export const settings: Settings = {
+  payout_approval_limit: 1000,
+  objectives: { accuracy: 0.6, grade: 1 },
+  noise: {
+    accuracy: 0.07,
+    grade: 0.15,
+    cost_per_claim: 0.15,
+    seconds_per_claim: 0.15,
+  },
+  tolerance: {
+    accuracy: 0.1,
+    grade: 0.15,
+    cost_per_claim: 1,
+    seconds_per_claim: 0.25,
+  },
+  spending_limit: 0.5,
+  agents: 25,
+};
+
+export const platformSettings: PlatformSettings = {
+  current: {
+    ...settings,
+    settings_id: 1,
+    changed_by: null,
+    changed_at: null,
+  },
+  earlier: [],
+  models: [
+    {
+      model: "openai/gpt-6-luna",
+      reasoning_efforts: ["none", "low", "medium"],
+      input_price: 0.1,
+      output_price: 0.5,
+    },
+  ],
+};
+
 export const evaluationClaim: EvaluationClaim = {
   ...runClaim,
   claim_id: "CLM-1002-8",
@@ -226,6 +281,7 @@ export const evaluationClaim: EvaluationClaim = {
 export const evaluation: Evaluation = {
   run_id: 8,
   agents: 25,
+  version: 1,
   model: "openai/gpt-6-luna",
   reasoning_effort: "low",
   claim_set: "held_out",

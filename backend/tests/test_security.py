@@ -53,7 +53,7 @@ def every_response(client) -> list[str]:
     texts = [
         client.get(path).text for path in ("/api/claims", "/api/signed-in-handler")
     ]
-    texts.append(client.get("/api/instructions").text)
+    texts.append(client.get("/api/configurations/current").text)
     for summary in client.get("/api/claims").json():
         claim = client.get(f"/api/claims/{summary['claim_id']}").json()
         texts.append(json.dumps(claim))
@@ -85,7 +85,7 @@ def test_no_response_or_step_holds_the_handlers_decisions(client):
 
 
 def test_the_instructions_hold_no_whole_document(client):
-    instructions = client.get("/api/instructions").json()
+    instructions = client.get("/api/configurations/current").json()["instructions"]
     headings = [
         line
         for name in ("policy_wording.md", "claims_manual.md")
@@ -93,5 +93,4 @@ def test_the_instructions_hold_no_whole_document(client):
         if line.startswith("## ")
     ]
     assert len(headings) == 26
-    for text in instructions.values():
-        assert not [heading for heading in headings if heading in text]
+    assert not [heading for heading in headings if heading in instructions]

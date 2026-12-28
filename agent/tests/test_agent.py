@@ -73,11 +73,16 @@ def test_tools_are_named_after_backend_operations(client):
     assert set(names) <= operations
 
 
-def test_get_instructions(client):
-    instructions = client.get("/api/instructions").json()
-    assert list(instructions) == ["claim"]
-    assert instructions["claim"].startswith("# UnderCover Agent: working a claim")
-    assert "read_section" in instructions["claim"]
+def current(client):
+    """The version of the configuration in use."""
+    return client.get("/api/configurations/current").json()
+
+
+def test_what_the_claim_agent_is_built_from_holds_no_score(client):
+    version = current(client)
+    assert set(version) == {"version", "instructions", "model", "reasoning_effort"}
+    assert version["instructions"].startswith("# UnderCover Agent: working a claim")
+    assert "read_section" in version["instructions"]
 
 
 def test_run_approves_and_pays_within_the_limit(client):
@@ -107,7 +112,7 @@ def test_run_uses_the_instructions_from_the_backend(client):
     main.start("CLM-1003", "thread-1", llm=stub)
     system = stub.prompts[0][0]
     assert isinstance(system, SystemMessage)
-    assert system.content == client.get("/api/instructions").json()["claim"]
+    assert system.content == current(client)["instructions"]
 
 
 def test_an_approval_over_the_limit_waits_unpaid(client):
@@ -124,7 +129,7 @@ def test_an_approval_over_the_limit_waits_unpaid(client):
 def test_the_model_sees_only_its_instructions_and_its_tools(client):
     stub = script(*FIRST_CLAIM, "approve", 420.0)
     main.start("CLM-1001", "thread-1", llm=stub)
-    instructions = client.get("/api/instructions").json()["claim"]
+    instructions = current(client)["instructions"]
     tools = {t.name for t in tools_for("CLM-1001")}
     for prompt in stub.prompts:
         system, user, *rest = prompt
@@ -141,7 +146,7 @@ def test_the_model_sees_only_its_instructions_and_its_tools(client):
 def test_the_api_key_never_leaves_the_agent(client, monkeypatch, capsys):
     key = "sk-or-sentinel-0123456789"
     monkeypatch.setenv("OPENROUTER_API_KEY", key)
-    assert key not in repr(main.model())
+    assert key not in repr(main.model("openai/gpt-6-luna", "low"))
     print(main.work_claim("CLM-1001", script(*FIRST_CLAIM, "decline", 0)))
     seen = [
         capsys.readouterr().out,
@@ -236,7 +241,7 @@ def test_the_model_has_no_way_to_pay(client):
     main.start("CLM-1001", "thread-1", llm=stub)
     assert "pay_claim is not a valid tool" in stub.prompts[1][-1].text
     assert client.get("/api/claims/CLM-1001").json()["payment"] is None
-    assert "pay_claim" not in client.get("/api/instructions").text
+    assert "pay_claim" not in current(client)["instructions"]
 
 
 def test_bad_arguments_go_back_to_the_model(client):
@@ -317,17 +322,12 @@ def test_the_command_needs_one_claim(args, capsys):
 
 def test_model_name(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.delenv("MODEL_NAME", raising=False)
-    default = main.model()
-    assert default.model_name == "openai/gpt-6-luna"
-    assert default.reasoning_effort == main.reasoning_effort() == "low"
-    assert default.request_timeout == 120
-    assert main.model_name() == "openai/gpt-6-luna"
-    monkeypatch.setenv("MODEL_NAME", "openrouter/free")
-    assert main.model().model_name == "openrouter/free"
-    assert main.model().reasoning_effort is None
-    assert main.reasoning_effort() is None
-    assert main.model_name() == "openrouter/free"
+    luna = main.model("openai/gpt-6-luna", "low")
+    assert (luna.model_name, luna.reasoning_effort) == ("openai/gpt-6-luna", "low")
+    assert luna.request_timeout == 120
+    # Luna has a real "none", which isn't the same as not being told.
+    assert main.model("openai/gpt-6-luna", "none").reasoning_effort == "none"
+    assert main.model("openrouter/free", "default").reasoning_effort is None
 
 
 def test_the_command_prints_any_character_when_redirected(monkeypatch):

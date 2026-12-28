@@ -25,7 +25,7 @@ def test_the_tables_are_the_same_on_postgres():
     tables = {t.name: on_postgres(CreateTable(t)) for t in store.metadata.sorted_tables}
     assert "payout DOUBLE PRECISION" in tables["decisions"]
     assert "amount DOUBLE PRECISION" in tables["payments"]
-    assert "payout_approval_limit DOUBLE PRECISION" in tables["settings"]
+    assert "payout_approval_limit DOUBLE PRECISION" in tables["platform_settings"]
     assert "step_id SERIAL" in tables["steps"]
     assert "LEFT OUTER JOIN payments" in on_postgres(store.claim_view)
 

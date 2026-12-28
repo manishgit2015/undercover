@@ -6,6 +6,7 @@ import { DecisionChip, RunChip, StatusChip } from "./Chips";
 import { Message } from "./Message";
 import { StartForm } from "./StartForm";
 import { SummaryView } from "./SummaryView";
+import { VersionLink } from "./VersionLink";
 
 export function RunPanel() {
   const {
@@ -43,6 +44,12 @@ function RunDetails({ run }: Readonly<{ run: Dispatch }>) {
         <div>
           <dt>Claim agents at once</dt>
           <dd className="mono">{run.agents}</dd>
+        </div>
+        <div>
+          <dt>Configuration</dt>
+          <dd>
+            <VersionLink version={run.version} />
+          </dd>
         </div>
         <div>
           <dt>Model</dt>

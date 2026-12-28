@@ -87,7 +87,6 @@ def openrouter(monkeypatch):
     address = f"http://127.0.0.1:{server.server_port}"
     monkeypatch.setattr(main, "OPENROUTER_BASE_URL", address)
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.delenv("MODEL_NAME", raising=False)
     yield replies, sent
     server.shutdown()
     server.server_close()

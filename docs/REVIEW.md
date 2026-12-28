@@ -56,9 +56,9 @@ Each check has an ID, so findings can cite it. Every check applies whenever the 
 
 The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01). A rule held only by the agent's instructions or the dashboard isn't held.
 
-- **R-RULE-01:** a payout over the limit in `company.json` waits for sign-off, and every payment of a held claim is refused with 403, from any client and for any amount (FR-PAY-03, SEC-01).
+- **R-RULE-01:** a payout over the limit in the settings waits for sign-off, and every payment of a held claim is refused with 403, from any client and for any amount (FR-PAY-03, SEC-01).
 - **R-RULE-02:** the only path from held to paid starts with `sign_off_claim`, by a handler allowed to approve over the limit. The handler comes from the sign-in, never from the request. The sign-off records who and when, and the agent pays after it. Telling the agent's service about a claim that isn't signed off does nothing (SEC-02, FR-PAY-05, FR-AGT-28).
-- **R-RULE-03:** the limit comes from `company.json` and never from code (FR-DATA-04).
+- **R-RULE-03:** the limit comes from the settings and never from code. It starts from `company.json` (FR-DATA-04).
 - **R-RULE-04:** one decision and one payment per claim, the payment equal to the payout to the cent, and only the moves in `docs/specs/claims.md`'s claim states (FR-LC-02, FR-LC-04, FR-PAY-04, FR-PAY-06).
 - **R-RULE-05:** each state change is a single conditional update, and a lost race gets 409, or the claim as it stands when it asked for the same decision or payment, never a 500 or a double change. An operation that inserts rows is tested with the same request sent twice, and with two at once.
 - **R-RULE-06:** no real payment and no message to a customer (OOS-03, OOS-04).
@@ -69,7 +69,7 @@ The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01).
 - **R-API-02:** errors are `{"detail": "..."}` with the status codes in `docs/specs/api.md`, in the refusal order of its operations table.
 - **R-API-03:** `backend/models.py` and `dashboard/src/api.ts` stay in step, and the contract test passes (VC-03).
 - **R-API-04:** a new or changed operation is reflected in `docs/specs/api.md`'s operations, and in `docs/STATUS.md`.
-- **R-API-05:** no operation writes the instructions or the policy wording (SEC-08).
+- **R-API-05:** no operation changes the policy wording or the manual, and the instructions change only by an approved proposal (SEC-08).
 
 ### 3.4 The agent (R-AGT)
 
@@ -109,7 +109,7 @@ The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01).
 ### 3.8 Dashboard (R-UI)
 
 - **R-UI-01:** the screens follow `docs/BRAND.md` in light and dark mode, and money shows as US dollars to the cent.
-- **R-UI-02:** no page offers a way to change the instructions (FR-UI-05), and an action a handler may not take says why (FR-UI-04).
+- **R-UI-02:** no page offers a way to edit the instructions directly (FR-UI-05), and an action a handler may not take says why (FR-UI-04).
 - **R-UI-03:** the ESLint accessibility rules pass, and sign-off still works from the keyboard (NFR-A11Y-01).
 
 ### 3.9 Documents (R-DOC)

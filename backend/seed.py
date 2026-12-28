@@ -19,6 +19,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.schema import DropTable
 
+from backend.configurations import first_versions
 from backend.database import (
     DATA,
     SCHEMA,
@@ -29,11 +30,13 @@ from backend.database import (
     handlers,
     load,
     metadata,
+    platform_settings,
     policies,
     settings,
 )
 from backend.evaluations import answer_rows
 from backend.models import HandlerRecord, Policy, PreviousClaim
+from backend.platform_settings import first_settings
 
 # The tables LangGraph keeps the claim agent's progress in, next to ours.
 CHECKPOINTS = ("checkpoints", "checkpoint_blobs", "checkpoint_writes")
@@ -47,7 +50,6 @@ def read_records() -> dict[Table, list[dict[str, Any]]]:
     rows = {
         settings: [
             {
-                "payout_approval_limit": company["payout_approval_limit"],
                 "policy_wording": (DATA / "policy_wording.md").read_text("utf-8"),
                 "claims_manual": (DATA / "claims_manual.md").read_text("utf-8"),
                 "plans": load("plans.json"),
@@ -55,6 +57,8 @@ def read_records() -> dict[Table, list[dict[str, Any]]]:
             }
         ],
         handlers: [HandlerRecord(**h).model_dump() for h in load("handlers.json")],
+        platform_settings: [first_settings(company["payout_approval_limit"])],
+        **first_versions(),
         customers: [
             {"customer_id": c["customer_id"], "name": c["name"], "record": c}
             for c in load("customers.json")

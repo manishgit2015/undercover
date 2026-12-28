@@ -56,6 +56,7 @@ function Results({ evaluation }: Readonly<{ evaluation: Evaluation }>) {
     ["Claims", claimsWorked(evaluation)],
     ["Started", dateTime(evaluation.started_at)],
     ["Claim agents at once", String(evaluation.agents)],
+    ["Configuration", `Version ${String(evaluation.version)}`],
     ["Model", evaluation.model],
     ["Reasoning effort", evaluation.reasoning_effort],
     ["Model cost", cost(evaluation.cost)],

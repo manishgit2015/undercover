@@ -13,6 +13,7 @@ from backend.tests.sign_in import DANA, PROJECT, headers, public_keys
 REAL_SERVICES = (
     "DATABASE_URL",
     "UNDERCOVER_AGENT",
+    "MODEL_NAME",
     "LANGFUSE_PUBLIC_KEY",
     "LANGFUSE_SECRET_KEY",
     "LANGFUSE_BASE_URL",

@@ -22,7 +22,7 @@ LINE = "CLM-1002  approve  $1,350.00  paid"
 def model(monkeypatch):
     """The model of a claim that a handler signs off. It has nothing more to say."""
     model = stub(*decide("approve", 1350.0))
-    monkeypatch.setattr(main, "model", lambda: model)
+    monkeypatch.setattr(main, "model", lambda *_: model)
     return model
 
 
@@ -59,8 +59,7 @@ def wait():
 
 
 def create_dispatch(client):
-    body = {"agents": 3, "model": "stub-model", "reasoning_effort": "low"}
-    assert client.post("/api/dispatches", json=body).status_code == 200
+    assert client.post("/api/dispatches", json={"agents": 3}).status_code == 200
 
 
 def finish_runs():

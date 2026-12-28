@@ -15,7 +15,7 @@ READS = (
     "/api/policies/POL-2001",
     "/api/customers/CUS-3001/claims",
     "/api/sections",
-    "/api/instructions",
+    "/api/configurations/current",
     "/api/health",
 )
 TARGET_P95_SECONDS = 0.2

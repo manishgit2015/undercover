@@ -25,8 +25,8 @@ from agent.tools import BackendError, call_backend
 
 logger = logging.getLogger(__name__)
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "openai/gpt-6-luna"
-DEFAULT_EFFORT = "low"
+# The effort of a model that isn't told how hard to think.
+UNTOLD = "default"
 # Each model call times out after this many seconds.
 MODEL_TIMEOUT = 120
 NO_DECISION = "The agent ended without a decision"
@@ -43,33 +43,25 @@ def print_any_character() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
 
 
-def model() -> ChatOpenAI:
-    """Return the model named in MODEL_NAME, or GPT-6 Luna by default."""
+def model(name: str, effort: str) -> ChatOpenAI:
+    """A model on OpenRouter, told how hard to think unless it can't be."""
     return ChatOpenAI(
-        model=model_name(),
+        model=name,
         base_url=OPENROUTER_BASE_URL,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
-        reasoning_effort=reasoning_effort(),
+        reasoning_effort=None if effort == UNTOLD else effort,
         timeout=MODEL_TIMEOUT,
         max_retries=0,
     )
 
 
-def model_name() -> str:
-    """The name of the model the agent uses."""
-    return os.getenv("MODEL_NAME") or DEFAULT_MODEL
-
-
-def reasoning_effort() -> str | None:
-    """How hard the model is asked to think: only the default model is told."""
-    return None if os.getenv("MODEL_NAME") else DEFAULT_EFFORT
-
-
 class Run(NamedTuple):
-    """The dispatch or the evaluation that a claim is worked in."""
+    """The dispatch or the evaluation that a claim is worked in, with the version of
+    the configuration it uses."""
 
     run_id: int
     kind: str
+    version: int
 
     def tag(self) -> str:
         """What finds the run's claims in Langfuse, such as dispatch-7."""
@@ -96,12 +88,15 @@ class Report(NamedTuple):
 def graph_for(
     claim_id: str, run: Run | None, llm: BaseChatModel | None
 ) -> Iterator[CompiledStateGraph]:
-    """The claim agent's graph for one piece of work on a claim, with the
-    instructions from the backend. The time is recorded however the work ends."""
+    """The claim agent's graph for one piece of work on a claim, built from the run's
+    version of the configuration, or the current one. The time is recorded however
+    the work ends."""
     work = Work(claim_id, run.run_id if run else None)
     try:
-        instructions = call_backend("GET", "/api/instructions")["claim"]
-        yield claim_graph(claim_id, work, llm or model(), instructions, checkpointer())
+        chosen = run.version if run else "current"
+        version = call_backend("GET", f"/api/configurations/{chosen}")
+        llm = llm or model(version["model"], version["reasoning_effort"])
+        yield claim_graph(claim_id, work, llm, version["instructions"], checkpointer())
     finally:
         work.finish()
 

@@ -61,7 +61,7 @@ it("lists the evaluations with every measure", async () => {
   expect(others).toEqual([
     "Held-out set, tiny five",
     "25",
-    "openai/gpt-6-lunalow reasoning effort",
+    "Version 1openai/gpt-6-luna, low reasoning effort",
     "Finished",
     "80%",
     "60%",
@@ -74,7 +74,7 @@ it("lists the evaluations with every measure", async () => {
   expect((await cells(/Evaluation 5/)).slice(1)).toEqual([
     "Evaluation set",
     "25",
-    "openai/gpt-6-lunalow reasoning effort",
+    "Version 1openai/gpt-6-luna, low reasoning effort",
     "Stopped",
     "Stopped partway, so it has no scores",
   ]);

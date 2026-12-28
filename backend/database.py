@@ -46,7 +46,6 @@ metadata = MetaData()
 settings = Table(
     "settings",
     metadata,
-    Column("payout_approval_limit", Double, nullable=False),
     Column("policy_wording", Text, nullable=False),
     Column("claims_manual", Text, nullable=False),
     Column("plans", JSON, nullable=False),
@@ -60,6 +59,50 @@ handlers = Table(
     Column("role", Text, nullable=False),
     Column("email", Text, nullable=False, unique=True),
     Column("can_approve_over_limit", Boolean, nullable=False),
+)
+# One row for each change, so the newest is in force and a round can keep its own.
+platform_settings = Table(
+    "platform_settings",
+    metadata,
+    Column("settings_id", Integer, primary_key=True),
+    Column("payout_approval_limit", Double, nullable=False),
+    Column("objectives", JSON, nullable=False),
+    Column("noise", JSON, nullable=False),
+    Column("tolerance", JSON, nullable=False),
+    Column("spending_limit", Double, nullable=False),
+    Column("agents", Integer, nullable=False),
+    # Both are empty for the settings we started with.
+    Column("handler_id", ForeignKey(handlers.c.handler_id)),
+    Column("changed_at", Text),
+)
+# The claim agent's instructions, model and reasoning effort, in versions.
+configurations = Table(
+    "configurations",
+    metadata,
+    Column("version", Integer, primary_key=True),
+    Column("instructions", Text, nullable=False),
+    Column("model", Text, nullable=False),
+    Column("reasoning_effort", Text, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("based_on", ForeignKey("configurations.version")),
+    # The round that proposed it, which isn't a foreign key because a round has one
+    # to the version it started from.
+    Column("round_id", Integer),
+    Column("approver_id", ForeignKey(handlers.c.handler_id)),
+    Column("approved_at", Text),
+    # Empty until our rule decides.
+    Column("kept", Boolean),
+)
+# The improver's recipe, in versions. The newest is the one in use.
+recipes = Table(
+    "recipes",
+    metadata,
+    Column("version", Integer, primary_key=True),
+    Column("recipe", Text, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("round_id", Integer),
+    Column("approver_id", ForeignKey(handlers.c.handler_id)),
+    Column("approved_at", Text),
 )
 customers = Table(
     "customers",
@@ -129,6 +172,8 @@ runs = Table(
     Column("run_id", Integer, primary_key=True),
     Column("kind", Text, nullable=False),
     Column("agents", Integer, nullable=False),
+    # The version its claim agents used, with its model and effort as they were.
+    Column("version", ForeignKey(configurations.c.version), nullable=False),
     Column("model", Text, nullable=False),
     Column("reasoning_effort", Text, nullable=False),
     # Which labelled claims an evaluation works, and whether it's only the tiny five.

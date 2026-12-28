@@ -18,8 +18,6 @@ from agent.main import (
     BUSY,
     Run,
     leave,
-    model_name,
-    reasoning_effort,
     work,
 )
 from agent.tools import call_backend
@@ -92,24 +90,18 @@ def to_work(run: Run, resuming: Set[str]) -> list[str]:
     return chosen
 
 
-def settings(agents: int) -> dict[str, Any]:
-    """What a run is recorded with."""
-    effort = reasoning_effort() or "none"
-    return {"agents": agents, "model": model_name(), "reasoning_effort": effort}
-
-
 def dispatch(agents: int, resuming: Set[str] = frozenset()) -> None:
     """Work the queue with up to this many claim agents at once."""
-    created = call_backend("POST", "/api/dispatches", settings(agents))
-    run = Run(created["run_id"], "dispatch")
+    created = call_backend("POST", "/api/dispatches", {"agents": agents})
+    run = Run(created["run_id"], "dispatch", created["version"])
     swarm(run, agents, lambda: to_work(run, resuming))
 
 
 def evaluate(agents: int, claim_set: str, tiny: bool) -> None:
     """Work an evaluation's own copies of a set of claims, as a dispatch would."""
-    body = settings(agents) | {"claim_set": claim_set, "tiny": tiny}
+    body = {"agents": agents, "claim_set": claim_set, "tiny": tiny}
     created = call_backend("POST", "/api/evaluations", body)
-    run = Run(created["run_id"], "evaluation")
+    run = Run(created["run_id"], "evaluation", created["version"])
     swarm(run, agents, lambda: created["claim_ids"])
 
 

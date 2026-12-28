@@ -12,7 +12,7 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 
 ## Operations
 
-All paths start with `/api`. There are 32 operations.
+All paths start with `/api`. There are 39 operations.
 
 | Operation id | Method and path | Request | Success | Refusals |
 | --- | --- | --- | --- | --- |
@@ -23,7 +23,14 @@ All paths start with `/api`. There are 32 operations.
 | `get_policy` | GET `/policies/{policy_id}` | none | 200 `Policy` | 404 |
 | `get_claim_history` | GET `/customers/{customer_id}/claims` | none | 200 `PreviousClaim[]`, with no contact details | 404 |
 | `get_signed_in_handler` | GET `/signed-in-handler` | none | 200 `Handler`, the one whose token the request carries | See Signed-in handlers |
-| `get_instructions` | GET `/instructions` | none | 200 `Instructions` | none |
+| `list_configurations` | GET `/configurations` | none | 200 `ConfigurationVersion[]`, newest first | none |
+| `get_current_configuration` | GET `/configurations/current` | none | 200 `Configuration`, the newest version that was kept. It holds no score | none |
+| `get_configuration` | GET `/configurations/{version}` | none | 200 `Configuration`, with no score | 404, 422 |
+| `get_configuration_diff` | GET `/configurations/{version}/diff` | none | 200 `ConfigurationDiff`, against the version it was made from | 404 no such version, or one not made from another, 422 |
+| `list_recipes` | GET `/recipes` | none | 200 `Recipe[]`, newest first | none |
+| `get_recipe_diff` | GET `/recipes/{version}/diff` | none | 200 `RecipeDiff`, against the one before | 404 no such recipe, or the first one, 422 |
+| `get_settings` | GET `/settings` | none | 200 `PlatformSettings` | none |
+| `change_settings` | PUT `/settings` | `Settings`, every value | 200 `SettingsRecord`, now in force | 403 a handler who can't sign off over the limit, 422 |
 | `list_steps` | GET `/claims/{claim_id}/steps` | none | 200 `Step[]` in order | 404 |
 | `start_claim` | POST `/claims/{claim_id}/start` | `{"thread_id": str ≥1 char}` | 200 `Claim` | 404, 409 not waiting, 422 |
 | `return_claim` | POST `/claims/{claim_id}/return` | none | 200 `Claim`, now `waiting` with no thread id | 404, 409 not in progress or decided, 422 |
@@ -37,19 +44,19 @@ All paths start with `/api`. There are 32 operations.
 | `record_model_call` | POST `/work/{work_id}/model-calls` | `{"input_tokens" ≥0, "output_tokens" ≥0, "cost" ≥0 \| null, "seconds" ≥0}` | 200 `ModelCall` | 404, 422 |
 | `finish_work` | POST `/work/{work_id}/finish` | `{"seconds" ≥0}` | 200 `Work` | 404, 422 |
 | `start_dispatch` | POST `/dispatches/start` | `{"agents": int 1 to 25}` | 202 with the same body. The backend writes nothing, and asks the agent's service, which creates the dispatch | 422, 409 a run is going, with the service's reason, 503 the service isn't running or doesn't answer |
-| `create_dispatch` | POST `/dispatches` | `{"agents": int 1 to 25, "model": str ≥1 char, "reasoning_effort": str ≥1 char}` | 200 `Run`, `running`. Any earlier run still running becomes `stopped` (FR-LC-12) | 422 |
+| `create_dispatch` | POST `/dispatches` | `{"agents": int 1 to 25}` | 200 `Run`, `running`, on the current version. Any earlier run still running becomes `stopped` (FR-LC-12) | 422 |
 | `stop_runs` | POST `/runs/stop` | none | 200 `Run[]`, the ones that were still running, now `stopped` | none |
 | `get_latest_dispatch` | GET `/dispatches/latest` | none | 200 `Dispatch`, the newest | 404 no dispatch yet |
 | `record_run_claims` | POST `/runs/{run_id}/claims` | `{"claim_ids": str[]}` | 200 `Run`, with its claims kept in order. The same list again changes nothing | 404 run or claim, 409 not running, 409 already has other claims, 422 also for a claim listed twice |
 | `finish_run` | POST `/runs/{run_id}/finish` | none | 200 `Run`, `finished` | 404, 409 not running, 422 |
 | `start_evaluation` | POST `/evaluations/start` | `{"agents": int 1 to 25, "claim_set": "evaluation"\|"held_out", "tiny": bool}` | 202 with the same body. The backend writes nothing, and asks the agent's service, which creates the evaluation | As `start_dispatch` |
-| `create_evaluation` | POST `/evaluations` | `{"agents", "model", "reasoning_effort", "claim_set", "tiny"}` | 200 `Run`, `running`, with the `claim_ids[]` of its copies, oldest submitted first. Any earlier run still running becomes `stopped` | 422 |
+| `create_evaluation` | POST `/evaluations` | The same as `start_evaluation` | 200 `Run`, `running`, on the current version, with the `claim_ids[]` of its copies, oldest submitted first. Any earlier run still running becomes `stopped` | 422 |
 | `list_evaluations` | GET `/evaluations` | none | 200 `EvaluationSummary[]`, newest first | none |
 | `get_evaluation` | GET `/evaluations/{run_id}` | none | 200 `Evaluation` | 404 no such evaluation, 422 |
 | `list_sections` | GET `/sections` | none | 200 `SectionRef[]`: the wording's sections, then the manual's | none |
 | `read_section` | GET `/sections/{document}/{number}` | none | 200 `Section` | 404 |
 
-**Signed-in handlers.** `get_signed_in_handler`, `sign_off_claim`, `start_dispatch` and `start_evaluation` need the header `Authorization: Bearer <token>`, with the access token Supabase Auth gave the dashboard. Before anything else in the last column they answer 401 without a valid token, 403 when it isn't one of our handlers', and 503 when it can't be checked (SEC-14).
+**Signed-in handlers.** `get_signed_in_handler`, `sign_off_claim`, `start_dispatch`, `start_evaluation` and `change_settings` need the header `Authorization: Bearer <token>`, with the access token Supabase Auth gave the dashboard. Before anything else in the last column they answer 401 without a valid token, 403 when it isn't one of our handlers', and 503 when it can't be checked (SEC-14).
 
 Request validation (422 for a malformed body, such as a zero or negative amount) happens first. Then the refusals are checked in the order listed in the last column, which VC-17 fixes for `pay_claim`. An id that breaks API-R5 gets 422 from any operation. A request that loses a race to change the same claim gets the same answer as one that arrived after the change (FR-LC-09).
 
@@ -78,14 +85,21 @@ These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in s
 - **Payment**: `amount`, `paid_at`, and `signed_off_by` and `signed_off_at` from the sign-off, both null for a payout within the limit.
 - **CoveredLine**: `description`, `amount` ≥0, `quantity` ≥1, `kind` (`item`, `electronics`, `cash`, `expense`, `hotel` or `meals_without_receipts`), `nights` ≥0, and above 0 for a hotel, `hours` ≥0, and above 0 for `meals_without_receipts`. Every field is required.
 - **Payout**: `calculation[]` (`step`, `amount`), `payout`, `needs_sign_off`.
-- **Instructions**: `claim`.
+- **Configuration**: `version`, `instructions`, `model`, `reasoning_effort` (`default` when the model isn't told).
+- **ConfigurationVersion**: everything in Configuration, plus `reason`, `based_on` (or null), `round_id` (or null), `approved_by` and `approved_at` (null for the first version), `kept` (null until our rule decides) and `current`.
+- **Recipe**: `version`, `recipe`, `reason`, `round_id` (or null), `approved_by` and `approved_at` (or null).
+- **RecipeDiff**: `based_on`, `lines[]` (DiffLine: `kind`, which is `same`, `added`, `removed` or `gap`, `text`, `old_line` and `new_line`, each null where it doesn't apply). No lines means the text is the same.
+- **ConfigurationDiff**: everything in RecipeDiff, plus `model_before`, `model_after`, `reasoning_effort_before` and `reasoning_effort_after`.
+- **Settings**: `payout_approval_limit`, `objectives` (`accuracy`, `grade`), `noise` and `tolerance` (each `accuracy`, `grade`, `cost_per_claim`, `seconds_per_claim`), `spending_limit`, `agents`. Accuracy is a share from 0 to 1, a grade from 0 to 3, and the parts of the cost and the time from 0 to 10.
+- **SettingsRecord**: everything in Settings, plus `settings_id`, `changed_by` and `changed_at` (null for the first).
+- **PlatformSettings**: `current` (SettingsRecord), `earlier[]` (SettingsRecord, newest first) and `models[]` (AllowedModel: `model`, `reasoning_efforts[]`, `input_price`, `output_price`, in dollars per million tokens).
 - **Policy**: `policy_id`, `customer_id`, `plan`, `add_ons[]`, `purchased_on`, `sold_through`, `trip` (`destination`, `departs_on`, `returns_on`, `trip_cost`), `travelers[]`, `status`.
 - **PreviousClaim**: `claim_id`, `filed_on`, `incident_date`, `claim_type`, `summary`, `outcome`, `amount_paid`.
 - **Handler**: `handler_id`, `name`, `role`, `can_approve_over_limit`. The email address that finds them when they sign in is stored and never served.
 - **Step**: `step_id` (rising), `thread_id`, `kind`, `content`, `created_at`.
 - **Work**: `work_id`, `claim_id`, `run_id` (or null), `thread_id`, `started_at`, `seconds` (or null until it's finished).
 - **ModelCall**: `call_id`, `work_id`, `input_tokens`, `output_tokens`, `cost` (or null), `seconds`, the time its piece of work had taken by then.
-- **Run**: `run_id`, `agents` (N), `model`, `reasoning_effort` (`none` when the model isn't told), `status` (`running`, `finished` or `stopped`), `started_at`, `finished_at` (or null), `seconds` (or null until it's finished).
+- **Run**: `run_id`, `agents` (N), `version` (of the claim agent's configuration), `model`, `reasoning_effort` (`default` when the model isn't told), `status` (`running`, `finished` or `stopped`), `started_at`, `finished_at` (or null), `seconds` (or null until it's finished).
 - **Dispatch**: everything in Run, plus `claims[]` (RunClaim, in the order they were taken), `cost` (or null when no cost was reported) and `summary` (RunSummary).
 - **RunClaim**: `claim_id`, `customer_name`, `status`, `decision` (or null), `payout` (or null), `failures`, and the `cost`, `tokens` and `seconds` of the work on it in this run, every try included, or null.
 - **EvaluationSummary**: everything in Run, plus `claim_set` (`evaluation` or `held_out`), `tiny`, `cost` (or null) and `measures` (Measures, or null unless it's finished).

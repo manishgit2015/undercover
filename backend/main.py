@@ -32,8 +32,8 @@ from backend.common import (
     find_claim,
     now,
 )
+from backend.configurations import router as configurations
 from backend.database import (
-    ROOT,
     claim_view,
     claims,
     customers,
@@ -54,7 +54,6 @@ from backend.models import (
     DecisionRequest,
     FailRequest,
     Id,
-    Instructions,
     Payment,
     PaymentRequest,
     Payout,
@@ -69,12 +68,13 @@ from backend.models import (
     StepRequest,
 )
 from backend.payout import Terms, work_out_payout
+from backend.platform_settings import approval_limit
+from backend.platform_settings import router as platform_settings
 from backend.runs import router as runs
 from backend.seed import seed
 from backend.work import router as work
 
 logger = logging.getLogger(__name__)
-INSTRUCTIONS = ROOT / "backend" / "instructions"
 # A claim that fails this many times is left for a handler.
 MAX_FAILURES = 2
 NOT_IN_PROGRESS = "is not in progress, or has been decided"
@@ -92,7 +92,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
 app.include_router(auth)
+app.include_router(configurations)
 app.include_router(evaluations)
+app.include_router(platform_settings)
 app.include_router(runs)
 app.include_router(work)
 
@@ -105,11 +107,6 @@ def refuse(_: Request, error: RequestValidationError) -> JSONResponse:
         {name: e[name] for name in ("type", "loc", "msg")} for e in error.errors()
     ]
     return JSONResponse({"detail": problems}, 422)
-
-
-def approval_limit(db: Connection) -> float:
-    """Return the largest payout that can be paid without a handler's sign-off."""
-    return db.execute(select(settings.c.payout_approval_limit)).scalar_one()
 
 
 def to_summary(row: RowMapping) -> ClaimSummary:
@@ -293,12 +290,6 @@ def get_claim_history(customer_id: Id, db: Statement) -> list[PreviousClaim]:
     return [PreviousClaim(**claim) for claim in record["previous_claims"]]
 
 
-@app.get("/api/instructions", operation_id="get_instructions")
-def get_instructions() -> Instructions:
-    """Get the agent's instructions for working a claim."""
-    return Instructions(claim=(INSTRUCTIONS / "claim.md").read_text(encoding="utf-8"))
-
-
 @app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
 def start_claim(claim_id: Id, request: StartRequest, db: Statement) -> Claim:
     """Start work on a waiting claim, which moves it to in progress."""
@@ -347,8 +338,9 @@ def list_steps(claim_id: Id, db: Statement) -> list[Step]:
 def calculate_payout(claim_id: Id, request: PayoutRequest, db: Statement) -> Payout:
     """Work out the payout on an approved claim with UnderCover's payout rules."""
     claim = to_claim(find_claim(db, claim_id))
-    amounts = settings.c["plans", "meal_allowance", "payout_approval_limit"]
-    terms = Terms(*db.execute(select(*amounts)).one())
+    amounts = select(*settings.c["plans", "meal_allowance"])
+    company = db.execute(amounts).one()
+    terms = Terms(company.plans, company.meal_allowance, approval_limit(db))
     return work_out_payout(request, get_policy(claim.policy_id, db), terms)
 
 

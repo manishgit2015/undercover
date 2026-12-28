@@ -4,7 +4,7 @@
 | --- | --- |
 | Change | `manish-improve`, from `intent.md` in this folder |
 | Written | December 28, 2026, against `manish-swarm` at `b6b2217` |
-| Status | **Approved by the forward deployed engineer on December 28, 2026** ("Approve as recommended"): the recommendations in section 2 and the decisions in section 3, with the changes to the documents in sections 6 and 7. Phase 1 is built |
+| Status | **Approved by the forward deployed engineer on December 28, 2026** ("Approve as recommended"): the recommendations in section 2 and the decisions in section 3, with the changes to the documents in sections 6 and 7. Phases 1 and 2 are built |
 | Builds on | `manish-swarm` at `b6b2217`, which isn't merged yet and must be merged first (section 2, question 1) |
 
 > SIDENOTE: For consistency with the course, please read `labs/week2day5.ipynb` and build the judge, the configuration's versions and the improver in the same style as the lab. Where the lab and this brief differ, follow the brief. Include this sidenote in your plan too.
@@ -163,18 +163,18 @@ The dashboard's sign-in page and header, the backend's check, the two handlers w
 
 ### Phase 2: Versions and settings
 
-- [ ] A fresh seed has version 1 of the configuration, equal to `claim.md` with Luna at low, version 1 of the recipe and the starting settings
-- [ ] A dispatch and an evaluation record their version, and the claim agent works with that version's instructions, model and effort
-- [ ] No effort is recorded as `default`, and Luna's own `none` stays `none`
-- [ ] With `MODEL_NAME` set, the only model allowed is that one, at `default` and a price of 0
-- [ ] What the claim agent fetches holds no score, and it still can't reach the scores or the handlers' decisions
-- [ ] A new approval limit applies to the next decision. A claim already held stays held
-- [ ] A settings change records who and when. Marcus gets 403, and a value out of range 422. Nothing changes in either case
-- [ ] The Configuration page replaces Instructions, with the current version, every version and a diff
-- [ ] The Settings page shows every value, the models with their efforts and prices, and asks for confirmation. Marcus sees it read only, with the reason
-- [ ] The appearance switches between light, dark and the computer's setting, and is remembered with no flash on loading
-- [ ] A claim still makes at most 60 trips to the database (VC-81)
-- [ ] Browser: both pages
+- [x] A fresh seed has version 1 of the configuration, equal to `claim.md` with Luna at low, version 1 of the recipe and the starting settings
+- [x] A dispatch and an evaluation record their version, and the claim agent works with that version's instructions, model and effort
+- [x] No effort is recorded as `default`, and Luna's own `none` stays `none`
+- [x] With `MODEL_NAME` set, the only model allowed is that one, at `default` and a price of 0
+- [x] What the claim agent fetches holds no score, and it still can't reach the scores or the handlers' decisions
+- [x] A new approval limit applies to the next decision. A claim already held stays held
+- [x] A settings change records who and when. Marcus gets 403, and a value out of range 422. Nothing changes in either case
+- [x] The Configuration page replaces Instructions, with the current version, every version and a diff
+- [x] The Settings page shows every value, the models with their efforts and prices, and asks for confirmation. Marcus sees it read only, with the reason
+- [x] The appearance switches between light, dark and the computer's setting, and is remembered with no flash on loading
+- [x] A claim still makes at most 60 trips to the database (VC-81)
+- [x] Browser: both pages
 
 ### Phase 3: The judge
 

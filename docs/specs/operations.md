@@ -61,4 +61,4 @@ The product runs on a developer's machine. Nothing is deployed (OOS-06).
 | --- | --- | --- | --- |
 | VC-65 | OBS-07, OPS-04 | With no keys, nothing is traced. With them, each piece of work gets its own handler, in the claim's session, and is sent when it's done. Importing the agent loads no settings | `test_nothing_is_traced_without_the_keys`, `test_the_keys_turn_tracing_on`, `test_a_claims_work_is_one_session`, `test_importing_the_agent_loads_no_settings` |
 
-**Rollback.** Changes are git commits, so rolling back means checking out the previous commit and reseeding. Changes to the instructions are file changes too, and roll back the same way. There's no data migration: the store is rebuilt from `data/`.
+**Rollback.** Changes are git commits, so rolling back means checking out the previous commit and reseeding. The claim agent's instructions start from a file, which rolls back the same way. There's no data migration: the store is rebuilt from `data/`.

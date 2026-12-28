@@ -122,13 +122,88 @@ export interface Step {
   created_at: string;
 }
 
-export interface Instructions {
-  claim: string;
+export interface Configuration {
+  version: number;
+  instructions: string;
+  model: string;
+  reasoning_effort: string;
+}
+
+export interface ConfigurationVersion extends Configuration {
+  reason: string;
+  based_on: number | null;
+  round_id: number | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  // Null until our rule decides.
+  kept: boolean | null;
+  current: boolean;
+}
+
+export interface DiffLine {
+  kind: "same" | "added" | "removed" | "gap";
+  text: string;
+  old_line: number | null;
+  new_line: number | null;
+}
+
+export interface RecipeDiff {
+  based_on: number;
+  lines: DiffLine[];
+}
+
+export interface ConfigurationDiff extends RecipeDiff {
+  model_before: string;
+  model_after: string;
+  reasoning_effort_before: string;
+  reasoning_effort_after: string;
+}
+
+export interface AllowedModel {
+  model: string;
+  reasoning_efforts: string[];
+  // In dollars per million tokens.
+  input_price: number;
+  output_price: number;
+}
+
+export interface Objectives {
+  accuracy: number;
+  grade: number;
+}
+
+export interface Margins {
+  accuracy: number;
+  grade: number;
+  cost_per_claim: number;
+  seconds_per_claim: number;
+}
+
+export interface Settings {
+  payout_approval_limit: number;
+  objectives: Objectives;
+  noise: Margins;
+  tolerance: Margins;
+  spending_limit: number;
+  agents: number;
+}
+
+export interface SettingsRecord extends Settings {
+  settings_id: number;
+  changed_by: string | null;
+  changed_at: string | null;
+}
+
+export interface PlatformSettings {
+  current: SettingsRecord;
+  earlier: SettingsRecord[];
+  models: AllowedModel[];
 }
 
 export interface Run {
   run_id: number;
   agents: number;
+  version: number;
   model: string;
   reasoning_effort: string;
   status: RunStatus;
@@ -233,13 +308,15 @@ async function signed<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 }
 
-function post<T>(path: string, body?: object): Promise<T> {
+function send<T>(method: string, path: string, body?: object): Promise<T> {
   return signed<T>(path, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
 }
+
+const post = <T>(path: string, body?: object) => send<T>("POST", path, body);
 
 const claimPath = (claimId: string) =>
   `/api/claims/${encodeURIComponent(claimId)}`;
@@ -255,7 +332,13 @@ export const api = {
     request<PreviousClaim[]>(
       `/api/customers/${encodeURIComponent(customerId)}/claims`,
     ),
-  getInstructions: () => request<Instructions>("/api/instructions"),
+  listConfigurations: () =>
+    request<ConfigurationVersion[]>("/api/configurations"),
+  getConfigurationDiff: (version: number) =>
+    request<ConfigurationDiff>(`/api/configurations/${String(version)}/diff`),
+  getSettings: () => request<PlatformSettings>("/api/settings"),
+  changeSettings: (settings: Settings) =>
+    send<SettingsRecord>("PUT", "/api/settings", settings),
   // The latest dispatch, or null before the first one.
   getLatestDispatch: () =>
     request<Dispatch>("/api/dispatches/latest").catch((error: unknown) => {

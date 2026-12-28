@@ -28,13 +28,7 @@ def count(table) -> int:
 
 
 def create_evaluation(client):
-    body = {
-        "agents": 3,
-        "model": "stub-model",
-        "reasoning_effort": "low",
-        "claim_set": "evaluation",
-        "tiny": True,
-    }
+    body = {"agents": 3, "claim_set": "evaluation", "tiny": True}
     return client.post("/api/evaluations", json=body)
 
 

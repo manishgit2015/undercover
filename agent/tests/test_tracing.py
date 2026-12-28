@@ -88,7 +88,7 @@ def test_a_claims_work_is_one_session(client, recorder):
 def test_a_dispatchs_claims_have_their_own_sessions_and_its_tag(
     client, recorder, monkeypatch
 ):
-    monkeypatch.setattr(main, "model", SwarmModel)
+    monkeypatch.setattr(main, "model", lambda *_: SwarmModel())
     dispatcher.dispatch(25)
     threads = {
         claim["claim_id"]: client.get(f"/api/claims/{claim['claim_id']}").json()

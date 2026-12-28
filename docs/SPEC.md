@@ -56,7 +56,7 @@ The UnderCover Agent works each claim the way a handler does. A handler starts a
 
 Problems are put right without anyone stepping in: a claim that fails before it's decided goes back in the queue and is tried once more, and a claim that fails twice is left for a handler. A claim that hits a rate limit or a timeout waits and carries on.
 
-Handlers sign in to a dashboard with their email address and password. They watch the dispatch's claims, with what each cost and how long it took, and the agent's work on each claim, including what it read. A handler who may sign off payouts over $1,000 signs off each one before it's paid. The agent then pays it. The handlers' own decisions on the same claims, and on 25 more that are held out of the queue, are used to score the agent, which never sees them. An evaluation works copies of them, so the queue isn't touched, and a scoreboard compares the evaluations.
+Handlers sign in to a dashboard with their email address and password. They watch the dispatch's claims, with what each cost and how long it took, and the agent's work on each claim, including what it read. A handler who may sign off payouts over the approval limit signs off each one before it's paid. The agent then pays it. The handlers' own decisions on the same claims, and on 25 more that are held out of the queue, are used to score the agent, which never sees them. An evaluation works copies of them, so the queue isn't touched, and a scoreboard compares the evaluations.
 
 ### 1.3 Business needs
 
@@ -72,8 +72,8 @@ Handlers sign in to a dashboard with their email address and password. They watc
 | BN-08 | The queue shows each claim's state: waiting, in progress, waiting for sign-off, decided or left for a handler |
 | BN-09 | Each claim can be seen in full, with the agent's decision and its reasons |
 | BN-10 | The agent's work on a claim can be watched step by step while it works |
-| BN-11 | The agent's instructions can be read, but not changed. They're written from the policy wording and the manual, never from the handlers' decisions |
-| BN-12 | A payout over $1,000 needs a handler's sign-off. The agent can approve such a claim, but the system blocks the payment until a handler signs off, even if the agent tries to pay |
+| BN-11 | The claim agent's instructions, model and reasoning effort can be read, and nobody edits them directly. They change only in a new version (BN-33). They're written from the policy wording and the manual, and never name a claim |
+| BN-12 | A payout over the approval limit, $1,000 to start with, needs a handler's sign-off. The agent can approve such a claim, but the system blocks the payment until a handler signs off, even if the agent tries to pay |
 | BN-13 | Decisions follow the claims manual as well as the policy wording |
 | BN-14 | The handlers' decisions in `data/evals/` check the agent's work, and the agent never sees them. The backend holds them to score evaluations, apart from everything the agent and the claim pages use |
 | BN-15 | Amounts are in US dollars |
@@ -83,11 +83,13 @@ Handlers sign in to a dashboard with their email address and password. They watc
 | BN-19 | Each claim is worked by a claim agent of its own, which is reported in one line. Every step on a claim is recorded on that claim |
 | BN-20 | The claim page shows the sections of the wording and the manual the agent read |
 | BN-21 | One bad claim never stops a dispatch or leaves a claim stuck in progress. A claim that fails before it's decided goes back in the queue and the same dispatch tries it once more, and a claim that fails twice is left for a handler. A claim that hits a rate limit or a timeout waits and carries on as the same attempt, and stays in progress for the next dispatch if that goes on. No claim is decided or paid twice |
-| BN-22 | The default model is GPT-6 Luna with low reasoning effort, and `MODEL_NAME` overrides it |
+| BN-22 | The first version of the claim agent uses GPT-6 Luna with low reasoning effort. `MODEL_NAME` overrides every version's model |
 | BN-29 | The cost and the time of the agent's work are recorded for every claim |
 | BN-30 | A handler starts a dispatch on the queue page, choosing how many claims are worked at once. Only one run goes at a time, and a start that's refused, or that finds the agent's service down, says so |
 | BN-31 | A handler can evaluate the agent on either labelled set of claims, or its tiny five, without touching the queue. A scoreboard compares the evaluations on accuracy, the cost of mistakes, the straight-through rate, cost and time, and shows each claim's decision beside the handler's |
 | BN-32 | Our handlers sign in to the dashboard with their email address and password. The backend checks who they are on every action a handler takes, and a sign-off records the signed-in handler. Only a handler who can sign off payouts over the limit may do that, and the page tells anyone else why they can't |
+| BN-33 | What the claim agent works from, its instructions, model and reasoning effort, is one configuration kept in versions. Each version records what it changed, why, who approved it and when, and each dispatch and evaluation records the version it used |
+| BN-34 | Our handlers can see the platform's settings: the approval limit, and the limits the improver works to. A handler who can sign off payouts over the limit can change them, and each change records who made it and when. The models the claim agent may use are listed there and set in a file. Each browser remembers its own appearance |
 | BN-23 | The payout rules are part of our systems, and the claim agent works out payouts with them |
 | BN-24 | Everything the agent does on one claim is traced and easy to find together, including work that carries on after a pause |
 | BN-25 | UnderCover's records are on Supabase, in a schema of their own, and the checks need no Supabase |
@@ -101,7 +103,7 @@ These replace the `INT-` statements of earlier versions, with the same numbers.
 
 | User | What they do |
 | --- | --- |
-| Claims handler | Starts dispatches and evaluations, compares the scores, watches the queue and the agent's work, reads the instructions, and signs off payouts over the limit. There are three, in `data/handlers.json`. Dana Whitfield can sign off payouts over the limit. Marcus Oyelaran and Priya Raman can't |
+| Claims handler | Starts dispatches and evaluations, compares the scores, watches the queue and the agent's work, reads the agent's configuration, and signs off payouts over the limit. There are three, in `data/handlers.json`. Dana Whitfield can sign off payouts over the limit and change the platform's settings. Marcus Oyelaran and Priya Raman can't |
 | Operator | Seeds the store, runs the agent on one claim, runs scoring and evaluations, and returns a stuck claim. In the pilot, the forward deployed engineer |
 | Head of claims operations | The business owner: approves scope, business rules and accuracy targets |
 
@@ -113,7 +115,8 @@ In scope:
 - The claim lifecycle, recorded decisions, simulated payments, the sign-off hold for payouts over the limit, failed claims counted, retried or left for a handler, and returning a stuck claim to the queue.
 - The UnderCover Agent: a dispatcher that works the queue with up to 25 claim agents at once, started on the dashboard, or a claim agent on one named claim, from the command line.
 - Sign-in for our handlers, through Supabase Auth, with no sign-up. The backend checks the handler on every action a handler takes.
-- A dashboard for the queue and the latest dispatch, each claim in full, the agent's steps and the sections it read as they happen, sign-off, the start of a dispatch, the scoreboard with each evaluation's claims, and the agent's instructions, read only.
+- A dashboard for the queue and the latest dispatch, each claim in full, the agent's steps and the sections it read as they happen, sign-off, the start of a dispatch, the scoreboard with each evaluation's claims, the versions of the claim agent's configuration, and the platform's settings.
+- The claim agent's instructions, model and reasoning effort in versions, and the platform's settings with their history.
 - Scoring of the agent's decisions against the handlers' decisions in `data/evals/`, on the queue or in an evaluation on copies of either labelled set, without the agent ever seeing them.
 
 Out of scope:
@@ -138,8 +141,8 @@ Out of scope:
 | BN-08 | FR-UI-01, FR-UI-06, FR-UI-09, FR-LC-01 | VC-40, VC-44, VC-49 |
 | BN-09 | FR-UI-02, FR-UI-10 | VC-41, VC-47, VC-48 |
 | BN-10 | FR-UI-03, FR-AGT-05 | VC-42, VC-22 |
-| BN-11 | FR-UI-05, FR-AGT-03, SEC-08 | VC-43, VC-55 |
-| BN-12 | FR-PAY-01 to FR-PAY-06, SEC-01, SEC-02 | VC-14 to VC-18, VC-50, VC-51 |
+| BN-11 | FR-UI-05, FR-AGT-03, FR-IMP-01, SEC-08 | VC-43, VC-55 |
+| BN-12 | FR-PAY-01 to FR-PAY-06, FR-DATA-04, FR-IMP-05, SEC-01, SEC-02 | VC-14 to VC-18, VC-50, VC-51, VC-100 |
 | BN-13 | FR-AGT-10 | VC-30, VC-31, VC-33 |
 | BN-14 | SEC-03, SEC-04, FR-EVAL-02 | VC-53, VC-54, VC-89, VC-95 |
 | BN-16 | FR-DATA-01, FR-DATA-02, FR-EVAL-09 | VC-01, VC-02, VC-53, VC-87 |
@@ -149,7 +152,7 @@ Out of scope:
 | BN-19 | FR-AGT-01, FR-AGT-05, FR-AGT-13, FR-AGT-15 | VC-20, VC-22, VC-34, VC-52 |
 | BN-20 | FR-AGT-05, FR-AGT-10, FR-UI-03, FR-UI-10 | VC-33, VC-47 |
 | BN-21 | FR-AGT-08, FR-AGT-12, FR-AGT-14, FR-AGT-15, FR-AGT-19, FR-AGT-31, FR-LC-09 to FR-LC-12 | VC-19, VC-25, VC-27, VC-29, VC-34, VC-36, VC-62, VC-77, VC-83 |
-| BN-22 | FR-AGT-09 | VC-26 |
+| BN-22 | FR-AGT-09, FR-IMP-01, FR-IMP-06 | VC-26, VC-99 |
 | BN-29 | FR-AGT-30, OBS-04 | VC-79 to VC-81 |
 | BN-23 | FR-PAY-07, FR-AGT-24, FR-DATA-06 | VC-63, VC-64 |
 | BN-24 | OBS-07 | VC-65, VC-76 |
@@ -158,6 +161,8 @@ Out of scope:
 | BN-27 | FR-LC-04, FR-LC-09, FR-PAY-06 | VC-14, VC-19, VC-69, VC-72 |
 | BN-28 | FR-PAY-05, FR-PAY-08, FR-AGT-28, FR-UI-04 | VC-18, VC-45, VC-74, VC-75 |
 | BN-32 | SEC-14, FR-UI-15, FR-PAY-05, W-12 | VC-51, VC-97, VC-98 |
+| BN-33 | FR-IMP-01 to FR-IMP-04, FR-AGT-03, FR-UI-05, W-05 | VC-20, VC-43, VC-99 |
+| BN-34 | FR-IMP-05, FR-IMP-06, FR-UI-16, FR-UI-17, SEC-15, W-13 | VC-100 to VC-102 |
 | OOS-03, OOS-04 | FR-PAY-06 | VC-14 |
 
 The requirement and verification IDs are defined in the area files in section 2.
@@ -172,8 +177,9 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 | --- | --- | --- | --- |
 | [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, working out a payout, deciding, paying, signing off, failing and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, EC-19, EC-20, EC-35, VC-10 to VC-19, VC-28, VC-29, VC-62, VC-63, VC-72, VC-75 |
 | [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The dispatcher that works the queue with up to 25 claim agents at once, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures and retries, the service, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21, EC-24, EC-26 to EC-30, EC-33, VC-20 to VC-27, VC-33, VC-34, VC-36, VC-64, VC-69, VC-71, VC-74, VC-76, VC-78, VC-79, VC-82 to VC-84 |
-| [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | Signing in, the queue and the latest dispatch, a claim and what the agent read, sign-off, the scoreboard and the instructions on screen | FR-UI, W-03 to W-05, W-08, W-09, W-11, W-12, VC-40 to VC-49, VC-86, VC-91 to VC-93, VC-98 |
+| [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | Signing in, the queue and the latest dispatch, a claim and what the agent read, sign-off, the scoreboard, the agent's configuration and the settings on screen | FR-UI, W-03 to W-05, W-08, W-09, W-11 to W-13, VC-40 to VC-49, VC-86, VC-91 to VC-93, VC-98, VC-101, VC-102 |
 | [`specs/scoring.md`](specs/scoring.md) | Evaluations and scoring | Evaluations on copies of the labelled claims, their measures, and scoring the queue against the handlers' decisions | FR-EVAL, W-06, W-10, EC-16, EC-31, EC-32, VC-30, VC-31, VC-87, VC-88 |
+| [`specs/improvement.md`](specs/improvement.md) | The agent's configuration and its improvement | The versions of the claim agent's configuration, the improver's recipe, the platform's settings and the models allowed | FR-IMP, VC-99, VC-100 |
 | [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the store on Supabase or SQLite | FR-DATA, EC-34, VC-01, VC-02, VC-66 to VC-68, VC-81, VC-94 |
 | [`specs/api.md`](specs/api.md) | API and data contracts | The API's rules, operations, status codes and data shapes | API-R, EC-11, VC-03, VC-04, VC-61, VC-77, VC-80, VC-85, VC-90, VC-96 |
 | [`specs/security.md`](specs/security.md) | Security and privacy | Sign-in, payment controls, the answer key's isolation, the agent's limits, privacy | SEC, NEG, VC-50 to VC-58, VC-73, VC-89, VC-95, VC-97 |

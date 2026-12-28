@@ -30,10 +30,10 @@ test("the queue page follows a dispatch to its summary", async ({
   const { run_id: runId } = await send<{ run_id: number }>(
     request,
     "/api/dispatches",
-    { agents: 4, model: "e2e-model", reasoning_effort: "none" },
+    { agents: 4 },
   );
   await expect(panel.getByText("Running")).toBeVisible();
-  await expect(panel.getByText("e2e-model")).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Version 1" })).toBeVisible();
 
   await send(request, `/api/runs/${String(runId)}/claims`, {
     claim_ids: ["CLM-1006", "CLM-1007"],
@@ -131,8 +131,6 @@ test("the scoreboard follows an evaluation to its scores", async ({
     claim_ids: string[];
   }>(request, "/api/evaluations", {
     agents: 5,
-    model: "e2e-model",
-    reasoning_effort: "low",
     claim_set: "evaluation",
     tiny: true,
   });
@@ -157,7 +155,7 @@ test("the scoreboard follows an evaluation to its scores", async ({
   // One of the five was not referred.
   await expect(row.getByText("20%", { exact: true }).first()).toBeVisible();
 
-  await row.getByRole("link").click();
+  await row.getByRole("link", { name: "Evaluation" }).click();
   await expect(page).toHaveURL(`/scoreboard/${String(runId)}`);
   const claims = page.getByRole("table", { name: "The evaluation's claims" });
   await expect(claims.locator("tbody tr")).toHaveCount(5);

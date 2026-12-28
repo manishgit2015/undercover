@@ -27,7 +27,17 @@ INTERFACES = {
     "EvaluationSummary": "EvaluationSummary",
     "EvaluationClaim": "EvaluationClaim",
     "Evaluation": "Evaluation",
-    "Instructions": "Instructions",
+    "Configuration": "Configuration",
+    "ConfigurationVersion": "ConfigurationVersion",
+    "DiffLine": "DiffLine",
+    "RecipeDiff": "RecipeDiff",
+    "ConfigurationDiff": "ConfigurationDiff",
+    "AllowedModel": "AllowedModel",
+    "Objectives": "Objectives",
+    "Margins": "Margins",
+    "Settings": "Settings",
+    "SettingsRecord": "SettingsRecord",
+    "PlatformSettings": "PlatformSettings",
 }
 
 

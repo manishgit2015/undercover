@@ -9,6 +9,8 @@ from fastapi.testclient import TestClient
 from backend import agent_service, auth
 from backend.main import app
 from backend.tests.sign_in import DANA, MARCUS, headers
+from backend.tests.test_settings import FIRST
+from backend.tests.test_settings import get as get_settings
 from backend.tests.test_workflow import held
 
 EVALUATION = {"agents": 3, "claim_set": "held_out", "tiny": True}
@@ -17,7 +19,10 @@ ACTIONS = {
     "/api/claims/CLM-1002/sign-off": None,
     "/api/dispatches/start": {"agents": 3},
     "/api/evaluations/start": EVALUATION,
+    "/api/settings": FIRST | {"spending_limit": 9},
 }
+# The ones that aren't sent with POST.
+METHODS = {"/api/settings": "PUT"}
 BAD_SIGN_INS = {
     "none": {},
     "not a token": {"Authorization": "Bearer nonsense"},
@@ -40,23 +45,28 @@ def asked(monkeypatch):
     return calls
 
 
+def act(client, path, sent):
+    """Ask for one of the actions, with these headers."""
+    method = METHODS.get(path, "POST")
+    return client.request(method, path, json=ACTIONS[path], headers=sent)
+
+
 @pytest.mark.parametrize("path", ACTIONS)
 @pytest.mark.parametrize("sign_in", BAD_SIGN_INS)
 def test_every_action_is_refused_without_a_valid_sign_in(
     client, asked, told, path, sign_in
 ):
-    before = held(client, "CLM-1002")
-    sent = BAD_SIGN_INS[sign_in]
-    response = TestClient(app).post(path, json=ACTIONS[path], headers=sent)
+    before = held(client, "CLM-1002"), get_settings(client)
+    response = act(TestClient(app), path, BAD_SIGN_INS[sign_in])
     assert (response.status_code, response.json()["detail"]) == (401, auth.SIGN_IN)
-    assert client.get("/api/claims/CLM-1002").json() == before
+    claim = client.get("/api/claims/CLM-1002").json()
+    assert (claim, get_settings(client)) == before
     assert (asked, told) == ([], [])
 
 
 @pytest.mark.parametrize("path", ACTIONS)
 def test_someone_who_isnt_a_handler_is_refused(client, asked, path):
-    sent = headers("visitor@undercover.example")
-    response = client.post(path, json=ACTIONS[path], headers=sent)
+    response = act(client, path, headers("visitor@undercover.example"))
     assert (response.status_code, response.json()["detail"]) == (
         403,
         auth.NOT_A_HANDLER,

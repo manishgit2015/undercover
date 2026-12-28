@@ -44,8 +44,7 @@ def test_work_on_a_claim_is_recorded_on_its_thread(client):
 
 def test_work_is_recorded_with_its_run(client):
     start(client, "CLM-1001")
-    body = {"agents": 3, "model": "m", "reasoning_effort": "low"}
-    run_id = client.post("/api/dispatches", json=body).json()["run_id"]
+    run_id = client.post("/api/dispatches", json={"agents": 3}).json()["run_id"]
     assert pick_up(client, run_id=run_id).json()["run_id"] == run_id
 
 

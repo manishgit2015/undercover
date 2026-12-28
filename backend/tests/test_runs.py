@@ -21,9 +21,8 @@ from backend.tests.test_workflow import (
 )
 
 
-def create(client, agents: int | None = 3, model="stub-model", effort="low"):
-    body = {"agents": agents, "model": model, "reasoning_effort": effort}
-    return client.post("/api/dispatches", json=body)
+def create(client, agents: int | None = 3):
+    return client.post("/api/dispatches", json={"agents": agents})
 
 
 def give(client, run_id, *claim_ids):
@@ -53,11 +52,12 @@ def test_no_dispatch_yet(client):
 
 
 def test_create_a_dispatch(client):
-    run = create(client, 25, "openai/gpt-6-luna").json()
+    run = create(client, 25).json()
     assert run.pop("started_at")
     assert run == {
         "run_id": 1,
         "agents": 25,
+        "version": 1,
         "model": "openai/gpt-6-luna",
         "reasoning_effort": "low",
         "status": "running",
@@ -210,8 +210,8 @@ def test_a_seed_drops_the_old_to_do_table(client, database):
             "CREATE TABLE todos (run_id INTEGER REFERENCES runs (run_id), content TEXT)"
         )
         db.execute(
-            "INSERT INTO runs (kind, agents, model, reasoning_effort, status,"
-            " started_at) VALUES ('dispatch', 1, 'm', 'low', 'running', 't')"
+            "INSERT INTO runs (kind, agents, version, model, reasoning_effort, status,"
+            " started_at) VALUES ('dispatch', 1, 1, 'm', 'low', 'running', 't')"
         )
         db.execute("INSERT INTO todos VALUES (1, 'Work CLM-1001')")
     seed(engine())

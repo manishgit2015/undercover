@@ -4,6 +4,7 @@ model is a stub, with a script for each claim."""
 import sqlite3
 import threading
 from contextlib import closing
+from typing import Any
 
 import httpx
 import pytest
@@ -16,6 +17,7 @@ from agent.tests.swarm import SwarmModel, decide, give_up
 from agent.tests.test_agent import call
 from agent.tests.test_restart import Killed
 from backend.database import engine, work
+from backend.tests.test_configurations import add_version
 
 
 @pytest.fixture(autouse=True)
@@ -27,7 +29,7 @@ def quick_retries(monkeypatch):
 @pytest.fixture
 def model(monkeypatch):
     model = SwarmModel()
-    monkeypatch.setattr(main, "model", lambda: model)
+    monkeypatch.setattr(main, "model", lambda *_: model)
     return model
 
 
@@ -80,6 +82,7 @@ def test_a_dispatch_works_every_waiting_claim(client, model, waiting, capsys):
     run = latest(client)
     assert (run["status"], run["agents"]) == ("finished", 2)
     assert (run["model"], run["reasoning_effort"]) == ("openai/gpt-6-luna", "low")
+    assert run["version"] == 1
     assert run["summary"] == {
         "approved": 2,
         "declined": 0,
@@ -98,7 +101,27 @@ def test_another_model_runs_with_no_reasoning_effort(
     waiting("CLM-1003")
     dispatcher.dispatch(1)
     run = latest(client)
-    assert (run["model"], run["reasoning_effort"]) == ("openrouter/free", "none")
+    assert (run["model"], run["reasoning_effort"]) == ("openrouter/free", "default")
+
+
+def test_a_runs_claim_agents_are_built_from_its_version(
+    client, model, waiting, monkeypatch
+):
+    changed: dict[str, Any] = {
+        "instructions": "Refer every claim.",
+        "model": "google/gemini-3.5-flash-lite",
+        "reasoning_effort": "minimal",
+    }
+    add_version(**changed)
+    built = []
+    monkeypatch.setattr(main, "model", lambda *told: built.append(told) or model)
+    waiting("CLM-1003")
+    dispatcher.dispatch(1)
+    run = latest(client)
+    assert run["version"] == 2
+    assert built == [(changed["model"], changed["reasoning_effort"])]
+    _, messages = model.prompts[0]
+    assert messages[0].content == changed["instructions"]
 
 
 def test_no_more_than_n_claims_are_worked_at_once(client, model, waiting, monkeypatch):

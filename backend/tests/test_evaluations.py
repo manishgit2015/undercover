@@ -9,11 +9,10 @@ from sqlalchemy import delete, insert, select, update
 from backend.database import claims, engine
 from backend.evaluations import held_out_claims, labels
 from backend.seed import seed
+from backend.tests.test_configurations import add_recipe, add_version
 from backend.tests.test_runs import create as create_dispatch
 from backend.tests.test_runs import finish, give, spend
 from backend.tests.test_workflow import decide, pay, sign_off, start
-
-SETTINGS = {"agents": 25, "model": "stub-model", "reasoning_effort": "low"}
 
 # The agent's decision and payout on each claim, the handler's, whether the decision
 # and the whole answer are right, and what a mistake costs.
@@ -36,7 +35,7 @@ CASES = {
 
 
 def create(client, claim_set="evaluation", tiny=False):
-    body = SETTINGS | {"claim_set": claim_set, "tiny": tiny}
+    body = {"agents": 25, "claim_set": claim_set, "tiny": tiny}
     response = client.post("/api/evaluations", json=body)
     assert response.status_code == 200
     return response.json()
@@ -213,8 +212,12 @@ def test_the_scoreboard_lists_what_each_evaluation_was(client):
     create(client, "held_out", tiny=True)
     [listed] = client.get("/api/evaluations").json()
     assert listed.pop("started_at")
-    assert listed == SETTINGS | {
+    assert listed == {
         "run_id": 1,
+        "agents": 25,
+        "version": 1,
+        "model": "openai/gpt-6-luna",
+        "reasoning_effort": "low",
         "claim_set": "held_out",
         "tiny": True,
         "status": "running",
@@ -260,11 +263,14 @@ def test_only_the_scoreboard_returns_anything_from_the_labels(client):
             document="manual",
             number=9,
             run_id=evaluation["run_id"],
+            version=2,
         )
         for path, operations in client.get("/openapi.json").json()["paths"].items()
         if "get" in operations and "evaluations" not in path
     ]
     create_dispatch(client)
+    add_version()
+    add_recipe("1. Read.")
     before = {path: client.get(path) for path in paths}
     assert all(response.status_code == 200 for response in before.values())
     with engine().begin() as db:

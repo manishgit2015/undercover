@@ -9,6 +9,7 @@ from sqlalchemy import Connection, RowMapping, func, insert, select, update
 from backend import agent_service
 from backend.auth import SignedIn
 from backend.common import Database, Statement, now
+from backend.configurations import current_version, find_version
 from backend.database import (
     claim_view,
     claims,
@@ -21,7 +22,6 @@ from backend.database import (
 )
 from backend.models import (
     LARGEST_ID,
-    CreateDispatchRequest,
     Dispatch,
     HeldPayout,
     Run,
@@ -148,7 +148,11 @@ def create_run(db: Connection, **values: object) -> RowMapping:
     """Record a new run, first marking any run that stopped partway. The agent's
     service works one run at a time, so an earlier one can't still be going."""
     stop_running(db)
-    run = insert(runs).values(started_at=now(), status="running", **values)
+    used = find_version(db, current_version(db))
+    run = insert(runs).values(
+        {name: used[name] for name in ("version", "model", "reasoning_effort")}
+    )
+    run = run.values(started_at=now(), status="running", **values)
     return db.execute(run.returning(runs)).mappings().one()
 
 
@@ -166,8 +170,8 @@ def start_dispatch(_: SignedIn, request: StartDispatchRequest) -> StartDispatchR
 
 
 @router.post("/dispatches", operation_id="create_dispatch")
-def create_dispatch(request: CreateDispatchRequest, db: Database) -> Run:
-    """Create a dispatch, as the agent's service starts to work the queue."""
+def create_dispatch(request: StartDispatchRequest, db: Database) -> Run:
+    """Create a dispatch, which works with the current configuration."""
     return to_run(create_run(db, kind="dispatch", **request.model_dump()))
 
 

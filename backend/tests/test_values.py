@@ -46,8 +46,8 @@ def decision(**changes):
     return good | changes
 
 
-def dispatch(**changes):
-    return {"agents": "3", "model": '"m"', "reasoning_effort": '"low"'} | changes
+def evaluation(**changes):
+    return {"agents": "3", "claim_set": '"held_out"', "tiny": "true"} | changes
 
 
 def spent(**changes):
@@ -76,13 +76,11 @@ CLAIM = "/claims/CLM-1001"
         ("/claims/CLM-1003/start", {"thread_id": NUL}),
         (f"{CLAIM}/steps", {"kind": '"message"', "content": NUL}),
         (f"{CLAIM}/fail", {"reason": HALF}),
-        ("/dispatches", dispatch(agents=LONG)),
-        ("/dispatches", dispatch(model=NUL)),
-        ("/dispatches", dispatch(reasoning_effort=HALF)),
+        ("/dispatches", {"agents": LONG}),
         (f"/runs/{LONG}/finish", {}),
-        ("/evaluations", dispatch(claim_set='"other"', tiny="true")),
-        ("/evaluations", dispatch(claim_set='"held_out"', tiny="null")),
-        ("/evaluations", dispatch(claim_set='"held_out"', tiny="true", model=NUL)),
+        ("/evaluations", evaluation(claim_set='"other"')),
+        ("/evaluations", evaluation(tiny="null")),
+        ("/evaluations", evaluation(agents=HUGE)),
         ("/runs/3000000000/claims", {"claim_ids": "[]"}),
         ("/runs/1/claims", {"claim_ids": f"[{NUL}]"}),
         ("/runs/-3000000000/finish", {}),

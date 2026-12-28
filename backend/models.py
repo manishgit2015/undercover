@@ -53,6 +53,11 @@ Count = Annotated[int, Field(ge=0, le=LARGEST_ID)]
 # A model call costs a small part of a cent, so its cost isn't rounded.
 ModelCost = Annotated[float, Field(ge=0, le=MOST_DOLLARS, allow_inf_nan=False)]
 Seconds = Annotated[float, Field(ge=0, le=LARGEST_ID, allow_inf_nan=False)]
+Share = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+# The judge's grades run from 0 for an F to 3 for an A.
+GradeScore = Annotated[float, Field(ge=0, le=3, allow_inf_nan=False)]
+# A part of an earlier value, up to ten times it.
+Part = Annotated[float, Field(ge=0, le=10, allow_inf_nan=False)]
 Dollars = Annotated[
     float,
     Field(ge=0, le=MOST_DOLLARS, allow_inf_nan=False),
@@ -202,8 +207,104 @@ class ModelCall(BaseModel):
     seconds: float
 
 
-class Instructions(BaseModel):
-    claim: str
+class Configuration(BaseModel):
+    """What the claim agent is built from, and nothing about how well it did."""
+
+    version: int
+    instructions: str
+    model: str
+    reasoning_effort: str
+
+
+class ConfigurationVersion(Configuration):
+    """A version with where it came from and what became of it."""
+
+    reason: str
+    based_on: int | None
+    round_id: int | None = Field(description="The round that proposed it, or null")
+    approved_by: str | None
+    approved_at: str | None
+    kept: bool | None = Field(description="Null until our rule decides")
+    current: bool
+
+
+class Recipe(BaseModel):
+    """A version of what the improver follows."""
+
+    version: int
+    recipe: str
+    reason: str
+    round_id: int | None
+    approved_by: str | None
+    approved_at: str | None
+
+
+class DiffLine(BaseModel):
+    kind: Literal["same", "added", "removed", "gap"]
+    text: str
+    old_line: int | None
+    new_line: int | None
+
+
+class RecipeDiff(BaseModel):
+    based_on: int
+    lines: list[DiffLine]
+
+
+class ConfigurationDiff(RecipeDiff):
+    model_before: str
+    model_after: str
+    reasoning_effort_before: str
+    reasoning_effort_after: str
+
+
+class AllowedModel(BaseModel):
+    """A model the claim agent may use. Prices are in dollars per million tokens."""
+
+    model: str
+    reasoning_efforts: list[str]
+    input_price: float
+    output_price: float
+
+
+class Objectives(BaseModel):
+    """The least a version may score on the held-out claims."""
+
+    accuracy: Share
+    grade: GradeScore
+
+
+class Margins(BaseModel):
+    """How far each measure may move. The accuracy and the grade are differences, and
+    the cost and the time are parts of the old value, so 0.15 is 15%."""
+
+    accuracy: Share
+    grade: GradeScore
+    cost_per_claim: Part
+    seconds_per_claim: Part
+
+
+class Settings(BaseModel):
+    """What a handler who can sign off over the limit may change."""
+
+    payout_approval_limit: Dollars
+    objectives: Objectives
+    noise: Margins = Field(description="How far a measure must improve to count")
+    tolerance: Margins = Field(description="How far a measure may get worse")
+    spending_limit: Dollars = Field(description="The most a round may spend")
+    agents: Agents = Field(description="Claim agents at once in a round")
+
+
+class SettingsRecord(Settings):
+    settings_id: int
+    changed_by: str | None = Field(description="Null for the settings we started with")
+    changed_at: str | None
+
+
+class PlatformSettings(BaseModel):
+    current: SettingsRecord
+    earlier: list[SettingsRecord]
+    models: list[AllowedModel]
 
 
 class Run(BaseModel):
@@ -211,6 +312,7 @@ class Run(BaseModel):
 
     run_id: int
     agents: int
+    version: int = Field(description="Of the claim agent's configuration")
     model: str
     reasoning_effort: str
     status: RunStatus
@@ -413,18 +515,7 @@ class StartDispatchRequest(BaseModel):
     agents: Agents = Field(description="The most claim agents at once")
 
 
-class CreateDispatchRequest(BaseModel):
-    agents: Agents = Field(description="The most claim agents at once")
-    model: Words
-    reasoning_effort: Words = Field(description="none when the model isn't told")
-
-
 class StartEvaluationRequest(StartDispatchRequest):
-    claim_set: ClaimSet
-    tiny: bool = Field(description="Only the set's five tiny claims")
-
-
-class CreateEvaluationRequest(CreateDispatchRequest):
     claim_set: ClaimSet
     tiny: bool = Field(description="Only the set's five tiny claims")
 

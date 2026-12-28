@@ -7,16 +7,15 @@
   --midnight: #073b4c;
   --sea-mist: #cdd8db;
 
-  --page: #f0f4f5;
-  --panel: #ffffff;
-  --inset: #f4f7f8;
-  --control: #dfe8ea;
-  --ink: var(--midnight);
-  --muted: #4b6f7b;
-  --link: #0b6e8f;
-  --green-text: #037a5b;
+  --page: light-dark(#f0f4f5, #04232e);
+  --panel: light-dark(#ffffff, #000000);
+  --inset: light-dark(#f4f7f8, #0a1d24);
+  --control: light-dark(#dfe8ea, #17333d);
+  --ink: light-dark(var(--midnight), var(--sea-mist));
+  --muted: light-dark(#4b6f7b, #93aab1);
+  --link: light-dark(#0b6e8f, #6fcbe8);
 
-  color-scheme: light;
+  color-scheme: light dark;
   font-family: "Instrument Sans", system-ui, sans-serif;
   font-size: 15px;
   line-height: 1.5;
@@ -24,19 +23,13 @@
   background: var(--page);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page: #04232e;
-    --panel: #000000;
-    --inset: #0a1d24;
-    --control: #17333d;
-    --ink: var(--sea-mist);
-    --muted: #93aab1;
-    --link: #6fcbe8;
-    --green-text: #6ff0c9;
+/* A theme chosen on the Settings page. Without one, the computer's applies. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
 
-    color-scheme: dark;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 
 * {
@@ -383,7 +376,7 @@ p {
 
 .facts {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 12px 20px;
   margin: 0 0 16px;
 }
@@ -646,4 +639,250 @@ p {
 
 .step details[open] summary code {
   display: none;
+}
+
+.version-current {
+  background: var(--sea-green);
+}
+
+.version-kept {
+  background: var(--sea-mist);
+}
+
+.version-rolled-back {
+  background: var(--coral);
+}
+
+.version-testing {
+  background: var(--marigold);
+}
+
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.panel-lead {
+  color: var(--muted);
+  margin: -8px 0 16px;
+  max-width: 75ch;
+}
+
+.not-allowed {
+  background: color-mix(in srgb, var(--cerulean) 18%, transparent);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.diff {
+  max-height: 32rem;
+  overflow: auto;
+  background: var(--inset);
+  border-radius: 12px;
+  padding: 10px 0;
+}
+
+.diff table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.diff td {
+  padding: 0 10px;
+  vertical-align: top;
+}
+
+.diff .diff-line {
+  width: 1%;
+  color: var(--muted);
+  text-align: right;
+  user-select: none;
+}
+
+.diff .diff-sign {
+  width: 1%;
+  font-weight: 600;
+}
+
+.diff .diff-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff-added {
+  background: color-mix(in srgb, var(--sea-green) 26%, transparent);
+}
+
+.diff-removed {
+  background: color-mix(in srgb, var(--raspberry) 24%, transparent);
+}
+
+.diff-gap {
+  color: var(--muted);
+}
+
+.dialog {
+  width: min(560px, calc(100vw - 48px));
+  border: none;
+  border-radius: 16px;
+  padding: 24px;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgb(4 35 46 / 60%);
+}
+
+.dialog form {
+  display: grid;
+  gap: 16px;
+}
+
+.dialog h2 {
+  margin: 0;
+}
+
+.dialog .actions {
+  justify-content: flex-end;
+}
+
+.plain-list {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.settings-group {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.settings-group + .settings-group {
+  margin-top: 24px;
+}
+
+.settings-group legend {
+  padding: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.settings-group .panel-lead {
+  margin: 2px 0 12px;
+}
+
+.settings-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px 24px;
+}
+
+.settings-fields label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.87rem;
+}
+
+.number {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.number input {
+  font: inherit;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.9rem;
+  width: 110px;
+  text-align: right;
+  border: none;
+  border-radius: 8px;
+  padding: 7px 12px;
+  background: var(--control);
+  color: var(--ink);
+}
+
+.number input:disabled {
+  background: transparent;
+  opacity: 1;
+}
+
+.number .unit {
+  color: var(--muted);
+  font-size: 0.87rem;
+  min-width: 3.5em;
+  text-align: left;
+}
+
+.settings-actions {
+  margin-top: 20px;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.choices input {
+  accent-color: var(--cerulean);
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.page-header {
+  margin-bottom: 20px;
+}
+
+.page-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.page-title h1 {
+  margin: 0;
+}
+
+.page-header .lead {
+  margin: 6px 0 0;
+  max-width: 75ch;
+}
+
+.prose {
+  max-width: 75ch;
+}
+
+.scroll-box {
+  max-height: 32rem;
+  overflow: auto;
+  margin-top: 8px;
+  padding: 14px 16px;
+  background: var(--inset);
+  border-radius: 12px;
+}
+
+.table.margins {
+  width: auto;
+}
+
+.table.margins td {
+  vertical-align: middle;
 }

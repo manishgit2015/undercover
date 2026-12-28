@@ -35,6 +35,7 @@ def test_an_evaluation_works_its_copies_and_leaves_the_queue(client, model, caps
     [run] = evaluations(client)
     assert (run["status"], run["agents"], run["tiny"]) == ("finished", 25, False)
     assert (run["model"], run["reasoning_effort"]) == ("openai/gpt-6-luna", "low")
+    assert run["version"] == 1
     assert run["measures"]["straight_through"] == 0
     assert len(capsys.readouterr().out.splitlines()) == 25
     assert {c for c, _ in model.prompts} == {f"{c['claim_id']}-1" for c in before}
@@ -61,8 +62,7 @@ def test_a_copys_progress_is_gone_when_it_ends(client, model):
 
 def tiny_ids(client):
     """The tiny claims, from an evaluation that nobody works."""
-    body = {"agents": 1, "model": "m", "reasoning_effort": "low"}
-    body |= {"claim_set": "evaluation", "tiny": True}
+    body = {"agents": 1, "claim_set": "evaluation", "tiny": True}
     created = client.post("/api/evaluations", json=body).json()
     return [claim_id.rpartition("-")[0] for claim_id in created["claim_ids"]]
 

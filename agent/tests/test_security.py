@@ -115,7 +115,7 @@ def test_a_section_the_model_asks_for_leads_nowhere_else(document, number, monke
 def test_an_agent_that_asks_for_an_evaluation_gets_nothing(client, monkeypatch):
     """The handlers' decisions stay out of its prompts and its steps."""
     model = SwarmModel()
-    monkeypatch.setattr(main, "model", lambda: model)
+    monkeypatch.setattr(main, "model", lambda *_: model)
     dispatcher.evaluate(5, "evaluation", tiny=True)
     [run] = client.get("/api/evaluations").json()
     path = f"../evaluations/{run['run_id']}"

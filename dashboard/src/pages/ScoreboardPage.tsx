@@ -3,6 +3,7 @@ import { api, type EvaluationSummary } from "../api";
 import { RunChip } from "../components/Chips";
 import { EvaluationForm } from "../components/EvaluationForm";
 import { Message } from "../components/Message";
+import { VersionLink } from "../components/VersionLink";
 import {
   claimsWorked,
   cost,
@@ -54,7 +55,7 @@ function EvaluationTable({
               <th>Evaluation</th>
               <th>Claims</th>
               <th className="num">Agents at once</th>
-              <th>Model</th>
+              <th>Configuration</th>
               <th>Status</th>
               <th className="num">Decision accuracy</th>
               <th className="num">Accuracy</th>
@@ -110,9 +111,10 @@ function EvaluationRow({
       <td>{claimsWorked(evaluation)}</td>
       <td className="num mono">{evaluation.agents}</td>
       <td>
-        <span className="mono">{evaluation.model}</span>
+        <VersionLink version={evaluation.version} />
         <br />
         <span className="muted small">
+          <span className="mono">{evaluation.model}</span>,{" "}
           {evaluation.reasoning_effort} reasoning effort
         </span>
       </td>

@@ -37,7 +37,6 @@ from backend.database import (
 )
 from backend.models import (
     CreatedEvaluation,
-    CreateEvaluationRequest,
     Evaluation,
     EvaluationClaim,
     EvaluationSummary,
@@ -165,7 +164,7 @@ def start_evaluation(
 
 @router.post("/evaluations", operation_id="create_evaluation")
 def create_evaluation(
-    request: CreateEvaluationRequest, db: Database
+    request: StartEvaluationRequest, db: Database
 ) -> CreatedEvaluation:
     """Create an evaluation, with its own copy of each claim in the set."""
     run = create_run(db, kind="evaluation", **request.model_dump())

@@ -29,6 +29,10 @@ SIGN_IN = "Sign in to do this."
 NOT_SET_UP = "Sign-in isn't set up: VITE_SUPABASE_URL is missing."
 NO_KEYS = "Your sign-in can't be checked just now. Try again in a minute."
 NOT_A_HANDLER = "This sign-in doesn't belong to one of our claims handlers."
+NOT_SENIOR = (
+    "can't do this. Only a handler who can sign off payouts over the approval limit "
+    "can."
+)
 
 bearer = HTTPBearer(auto_error=False, description="Supabase Auth's access token")
 Credentials = Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]
@@ -84,6 +88,17 @@ async def signed_in(credentials: Credentials) -> Handler:
 
 
 SignedIn = Annotated[Handler, Depends(signed_in)]
+
+
+def senior(handler: SignedIn) -> Handler:
+    """The signed-in handler, if they can sign off over the limit, or a 403."""
+    if not handler.can_approve_over_limit:
+        raise HTTPException(HTTPStatus.FORBIDDEN, f"{handler.name} {NOT_SENIOR}")
+    return handler
+
+
+# The handlers who may change the agent or a setting.
+SeniorHandler = Annotated[Handler, Depends(senior)]
 
 
 @router.get("/signed-in-handler", operation_id="get_signed_in_handler")
