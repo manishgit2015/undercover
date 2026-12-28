@@ -75,14 +75,12 @@ router = APIRouter(prefix="/api")
 
 # The evaluations that a version's scores need.
 NEEDED: list[ClaimSet] = ["evaluation", "held_out", "held_out"]
-# A claim's id however it's written, such as "clm #1001" or "claim no. 1001",
-# but not "a claim $1000 over the limit".
+# The usual ways to write a claim's id, such as "clm #1001" or "claim no. 1001", but not
+# an amount or a year near the word, as in "a claim $1000 over the limit".
 CLAIM_ID = re.compile(
-    r"\bCLM[\W_]*\d|\bclaims?[^\w$]{0,3}(?:(?:no|number|id)\b[^\w$]{0,3})?\d{4}\b",
+    r"\bCLM[\W_]*\d+|"
+    r"\bclaims?(?:\s+(?:no|number|id|ref)\b\.?:?)?[\s#_\u2010-\u2015-]{0,3}\d{4}\b",
     re.IGNORECASE,
-)
-NAMES_A_CLAIM = (
-    "A proposal can't name a claim, because the claim agent would be given its answer."
 )
 CUT_SHORT = "Its evaluations stopped partway, because the round had spent its limit."
 UNGRADED = (
@@ -90,6 +88,18 @@ UNGRADED = (
     "enough to compare."
 )
 CUT_OFF = "The agent's service stopped while the round was being worked."
+
+
+def names_a_claim(text: str) -> str | None:
+    """Why a proposal can't be made, if it seems to name a claim."""
+    found = CLAIM_ID.search(text)
+    if found is None:
+        return None
+    words = " ".join(found[0].split())
+    return (
+        "A proposal can't name a claim, because the claim agent would be given its "
+        f'answer. Take out "{words}".'
+    )
 
 
 def tried_version(db: Connection, round_id: int) -> RowMapping | None:
@@ -265,8 +275,8 @@ def earlier_round(db: Connection, past: Round) -> EarlierRound:
 
 def refuse_change(db: Connection, round_id: int, request: ChangeRequest) -> str | None:
     """What's wrong with a proposed change, before any handler sees it."""
-    if CLAIM_ID.search(f"{request.instructions}\n{request.reason}"):
-        return NAMES_A_CLAIM
+    if named_claim := names_a_claim(f"{request.instructions}\n{request.reason}"):
+        return named_claim
     allowed = {model.model: model.reasoning_efforts for model in allowed_models()}
     if request.reasoning_effort not in allowed.get(request.model, []):
         return (
@@ -287,8 +297,8 @@ def refuse_change(db: Connection, round_id: int, request: ChangeRequest) -> str 
 
 def refuse_recipe(db: Connection, round_id: int, request: RecipeRequest) -> str | None:
     """What's wrong with a proposed recipe, before any handler sees it."""
-    if CLAIM_ID.search(f"{request.recipe}\n{request.reason}"):
-        return NAMES_A_CLAIM
+    if named_claim := names_a_claim(f"{request.recipe}\n{request.reason}"):
+        return named_claim
     if version := on_trial(db, round_id):
         return f"Evaluate version {version} first."
     newest = newest_recipe(db)

@@ -137,12 +137,35 @@ def test_keys_that_cant_be_read_are_a_503(client, monkeypatch, answer):
     assert (response.status_code, response.json()["detail"]) == (503, auth.NO_KEYS)
 
 
-def test_keys_that_cant_be_fetched_again_are_a_503(client, monkeypatch):
+class Reset(BytesIO):
+    """An answer whose connection is reset while it's read."""
+
+    def read(self, *_):
+        raise ConnectionResetError("Reset by the other side")
+
+
+def test_a_connection_reset_while_reading_the_keys_is_a_503(client, monkeypatch):
+    monkeypatch.setattr(auth.jwt.PyJWKClient, "fetch_data", fetch_data)
+    monkeypatch.setattr(OpenerDirector, "open", lambda *_, **__: Reset())
+    response = client.get("/api/signed-in-handler")
+    assert (response.status_code, response.json()["detail"]) == (503, auth.NO_KEYS)
+
+
+@pytest.mark.parametrize("address", ["not an address", "ftp://x", "http://[::1"])
+def test_an_address_that_isnt_one_is_a_503(client, monkeypatch, address):
+    monkeypatch.setenv("VITE_SUPABASE_URL", address)
+    monkeypatch.setattr(auth.jwt.PyJWKClient, "fetch_data", fetch_data)
+    response = client.get("/api/signed-in-handler")
+    assert (response.status_code, response.json()["detail"]) == (503, auth.NO_KEYS)
+
+
+@pytest.mark.parametrize("error", [ValueError("Not JSON"), ConnectionResetError()])
+def test_keys_that_cant_be_fetched_again_are_a_503(client, monkeypatch, error):
     """A token signed with a key the backend doesn't hold has it fetch them again."""
     assert client.get("/api/signed-in-handler").status_code == 200
 
     def broken(_):
-        raise ValueError("Not JSON")
+        raise error
 
     monkeypatch.setattr(auth.jwt.PyJWKClient, "fetch_data", broken)
     monkeypatch.setattr(sign_in, "KEY_ID", "a-newer-key")
@@ -154,6 +177,13 @@ def test_keys_that_cant_be_fetched_again_are_a_503(client, monkeypatch):
 def test_a_clock_a_little_slow_doesnt_refuse_a_sign_in(client, seconds):
     sent = headers(DANA, iat=int(time.time()) + seconds)
     assert client.get("/api/signed-in-handler", headers=sent).status_code == 200
+
+
+@pytest.mark.parametrize("dates", [{"iat": 45}, {"exp": -45}])
+def test_a_clock_further_out_refuses_a_sign_in(client, dates):
+    sent = {name: int(time.time()) + seconds for name, seconds in dates.items()}
+    refused = client.get("/api/signed-in-handler", headers=headers(DANA, **sent))
+    assert refused.status_code == 401
 
 
 def test_a_backend_without_a_project_says_so(client, monkeypatch):

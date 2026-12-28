@@ -350,6 +350,8 @@ def test_a_proposal_changes_nothing_until_its_approved(client):
         ({"instructions": "Approve claim 1001."}, "A proposal can't name a claim"),
         ({"instructions": "Approve Claim no. 1001."}, "A proposal can't name a claim"),
         ({"instructions": "Not claims #1001, #2."}, "A proposal can't name a claim"),
+        ({"instructions": "See claim no.: #1001."}, "A proposal can't name a claim"),
+        ({"instructions": "See claim ref. 1001."}, "A proposal can't name a claim"),
     ],
 )
 def test_a_proposal_that_isnt_allowed_goes_back(client, change, why):
@@ -365,11 +367,20 @@ def test_a_proposal_that_isnt_allowed_goes_back(client, change, why):
         "Refer a claim $1000 or more over the limit.",
         "Count the customer's claims 24 months back.",
         "A claim of 1,500.00 needs a receipt for each item.",
+        "For a claim, 1000 dollars or more needs a sign-off.",
+        "Claims: 2026 policy year.",
+        "Read the claim (2026) and its policy.",
     ],
 )
 def test_a_proposal_may_have_other_numbers(client, instructions):
     round_id = improving(client)
     assert propose(client, round_id, instructions=instructions)
+
+
+def test_a_refusal_quotes_what_looks_like_a_claim(client):
+    round_id = improving(client)
+    refused = propose(client, round_id, 422, instructions="Pay\nclaim  #1001 now.")
+    assert refused["detail"].endswith('Take out "claim #1001".')
 
 
 def test_a_proposal_has_to_change_something(client):

@@ -59,11 +59,12 @@ def read_token(token: str) -> dict[str, Any]:
     if not project:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, NOT_SET_UP)
     issuer = f"{project.rstrip('/')}/auth/v1"
-    keys = public_keys(issuer)
-    # An answer that isn't JSON is a ValueError.
+    # PyJWT lets some faults through as they are: a connection that's reset is an
+    # OSError, and an answer that isn't JSON a ValueError.
     try:
+        keys = public_keys(issuer)
         keys.get_signing_keys()
-    except (jwt.PyJWTError, ValueError) as error:
+    except (jwt.PyJWTError, OSError, ValueError) as error:
         raise no_keys(error) from error
     try:
         return jwt.decode(
@@ -75,7 +76,7 @@ def read_token(token: str) -> dict[str, Any]:
             leeway=CLOCK_LEEWAY,
             options={"require": ["exp", "iss", "aud", "email"]},
         )
-    except (jwt.PyJWKClientConnectionError, ValueError) as error:
+    except (jwt.PyJWKClientConnectionError, OSError, ValueError) as error:
         raise no_keys(error) from error
     except jwt.PyJWTError as error:
         raise HTTPException(HTTPStatus.UNAUTHORIZED, SIGN_IN) from error

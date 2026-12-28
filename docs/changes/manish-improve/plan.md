@@ -332,3 +332,11 @@ The brief changes several approved requirements, so approving this plan approves
 | F-9, S2 | A refusal quoted the limit of today, not the one that held the payout | It names the payout, not the limit |
 | F-10, S2 | Without Supabase's address the dashboard was blank | The sign-in page says that sign-in isn't set up |
 | F-11, S3 | `STATUS.md` and this plan claimed more than `live-run.md` shows | They say what was checked |
+
+**The second review**, the same day, of commit `fc6ca6e`: **blocked**. F-4 to F-11 are settled. F-1 and F-2 still wait for an answer.
+
+| Finding | What was wrong | What changed |
+|---|---|---|
+| F-3, S0 | A connection reset while the keys are read still gave a 500, and the first fix made a malformed address give one | Both are a 503, with tests that failed before |
+| F-12, S0 | The changes to the specification after the first review have no approval (RB-08) | Waits for the engineer. `STATUS.md` now says so |
+| F-13, S2 | The new check for a claim's id refused some amounts and years, didn't say what it had matched, and missed a few forms | It's stricter about what may stand between the word and the number, and the refusal quotes the words. Some forms, such as "the 1001 claim", still pass, and a handler reads every proposal |
