@@ -388,10 +388,8 @@ def pay_claim(claim_id: Id, request: PaymentRequest, db: Database) -> Claim:
     if claim["decision"] != "approve":
         raise HTTPException(409, f"Claim {claim_id} has not been approved")
     if claim["status"] == "waiting_for_sign_off":
-        raise HTTPException(
-            403,
-            f"A payout over {dollars(approval_limit(db))} needs a handler's sign-off",
-        )
+        payout = dollars(claim["payout"])
+        raise HTTPException(403, f"The payout of {payout} needs a handler's sign-off")
     if request.amount != claim["payout"]:
         if claim["paid_at"] is not None:
             raise HTTPException(409, f"Claim {claim_id} has already been paid")
@@ -413,10 +411,8 @@ def sign_off_claim(
     if claim["status"] != "waiting_for_sign_off":
         raise HTTPException(409, f"Claim {claim_id} is not waiting for sign-off")
     if not handler.can_approve_over_limit:
-        raise HTTPException(
-            403,
-            f"{handler.name} can't sign off payouts over {dollars(approval_limit(db))}",
-        )
+        refused = f"{handler.name} can't sign off payouts over the approval limit"
+        raise HTTPException(403, refused)
     changed = db.execute(
         update(claims)
         .where(claims.c.claim_id == claim_id, claims.c.status == "waiting_for_sign_off")

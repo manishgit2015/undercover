@@ -314,5 +314,21 @@ The brief changes several approved requirements, so approving this plan approves
 - **Version 1's two held-out runs** differed by 4 points of accuracy (noise 10, tolerance 10), 0.04 of the grade (0.15, 0.15), 2% of the cost per claim (15%, 100%) and **20% of the time per claim (15%, 25%), which is more than its noise** (Q-19).
 - **The dispatch with 25 agents** scored 88% on the decision, 88% on the payout and approved none that the handlers declined. The decision misses its target of 90%, so RB-14 holds for this change too.
 - **Signing off:** Marcus couldn't, on the page. Dana could, and the payout was paid 3 seconds later. The backend's own refusal of Marcus is covered by tests, not tried live.
-- **At most 9 connections**, one Langfuse session for each round, and nothing from the held-out answer key in any step or prompt.
+- **At most 9 connections**, one Langfuse session for each round, no reason or field of the handlers' decisions in any step, and no held-out claim's id or full reason in what the improver was sent.
 - **Spent:** $0.2842, by our records and by OpenRouter's.
+
+**The first review**, December 28, 2026, of commit `c6411c9`: **blocked**, with 11 findings. The engineer asked for F-3 to F-11 to be fixed. Each fix to the code has a test that failed before it, except F-5, whose test was checked by breaking the rule three ways.
+
+| Finding | What was wrong | What changed |
+|---|---|---|
+| F-1, S0 | The scores miss their targets, and nobody has accepted that (RB-14) | Waits for the head of claims operations |
+| F-2, S0 | The record of the live runs isn't accepted (RB-11) | Waits for the engineer |
+| F-3, S0 | An answer that isn't JSON from Supabase's key address gave a 500 | It's a 503, as is any other answer without usable keys |
+| F-4, S1 | A version could be kept on one held-out evaluation, when the judge failed on the other | It's rolled back, and the round says why (EC-40) |
+| F-5, S1 | No test showed that the rule goes by the held-out claims | A test in which each set improves alone |
+| F-6, S1 | A clock a second slow refused every sign-in, and the page didn't say why | 30 seconds are allowed, and the sign-in page says why a sign-in ended |
+| F-7, S1 | Documents that contradicted SEC-03 or left out the improver | Corrected |
+| F-8, S2 | "Claim 1001" and other ways to write an id passed the check on proposals | They're refused |
+| F-9, S2 | A refusal quoted the limit of today, not the one that held the payout | It names the payout, not the limit |
+| F-10, S2 | Without Supabase's address the dashboard was blank | The sign-in page says that sign-in isn't set up |
+| F-11, S3 | `STATUS.md` and this plan claimed more than `live-run.md` shows | They say what was checked |

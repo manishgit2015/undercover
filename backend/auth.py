@@ -25,6 +25,8 @@ router = APIRouter(prefix="/api")
 ALGORITHMS = ["ES256", "RS256"]
 AUDIENCE = "authenticated"
 KEYS_TIMEOUT = 5
+# How far the computer's clock may be from Supabase's, in seconds.
+CLOCK_LEEWAY = 30
 SIGN_IN = "Sign in to do this."
 NOT_SET_UP = "Sign-in isn't set up: VITE_SUPABASE_URL is missing."
 NO_KEYS = "Your sign-in can't be checked just now. Try again in a minute."
@@ -45,24 +47,36 @@ def public_keys(issuer: str) -> jwt.PyJWKClient:
     return jwt.PyJWKClient(url, timeout=KEYS_TIMEOUT)
 
 
+def no_keys(error: Exception) -> HTTPException:
+    """What to raise when the public keys can't be fetched, or can't be read."""
+    logger.warning("Supabase's public keys can't be fetched: %s", error)
+    return HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, NO_KEYS)
+
+
 def read_token(token: str) -> dict[str, Any]:
     """Check a token's signature, issuer, audience and dates, and return its claims."""
     project = os.getenv("VITE_SUPABASE_URL")
     if not project:
         raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, NOT_SET_UP)
     issuer = f"{project.rstrip('/')}/auth/v1"
+    keys = public_keys(issuer)
+    # An answer that isn't JSON is a ValueError.
+    try:
+        keys.get_signing_keys()
+    except (jwt.PyJWTError, ValueError) as error:
+        raise no_keys(error) from error
     try:
         return jwt.decode(
             token,
-            public_keys(issuer).get_signing_key_from_jwt(token),
+            keys.get_signing_key_from_jwt(token),
             algorithms=ALGORITHMS,
             audience=AUDIENCE,
             issuer=issuer,
+            leeway=CLOCK_LEEWAY,
             options={"require": ["exp", "iss", "aud", "email"]},
         )
-    except jwt.PyJWKClientConnectionError as error:
-        logger.warning("Supabase's public keys can't be fetched: %s", error)
-        raise HTTPException(HTTPStatus.SERVICE_UNAVAILABLE, NO_KEYS) from error
+    except (jwt.PyJWKClientConnectionError, ValueError) as error:
+        raise no_keys(error) from error
     except jwt.PyJWTError as error:
         raise HTTPException(HTTPStatus.UNAUTHORIZED, SIGN_IN) from error
 

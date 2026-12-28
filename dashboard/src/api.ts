@@ -1,4 +1,4 @@
-import { accessToken, signOut } from "./auth";
+import { accessToken, endSignIn } from "./auth";
 
 export type Status =
   | "waiting"
@@ -408,7 +408,7 @@ async function signed<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     return await request<T>(path, { ...init, headers });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) await signOut();
+    if (error instanceof ApiError && error.status === 401) await endSignIn();
     throw error;
   }
 }

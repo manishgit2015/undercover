@@ -36,7 +36,7 @@ A change updates this file and the area files it affects to describe the product
 | --- | --- | --- |
 | `manish-mvp` | `docs/changes/manish-mvp/` | The claims pilot: the backend, the dashboard and the first agent, then the specification's gaps closed: concurrent requests, scoring, the turn limit, the tools bound to their claim, returning a stuck claim, and the runbook |
 | `manish-durable` | `docs/changes/manish-durable/` | The payout rules in the backend, with a payout tool for the claim agent, tracing in Langfuse, the records on Supabase, a claim agent that carries on after a stop, and a sign-off that the agent picks up to pay |
-| `manish-improve` | `docs/changes/manish-improve/` | Built, not yet reviewed: handlers sign in, the claim agent's configuration in versions, a judge for its explanations, an improver that proposes changes for a handler to approve, and a Settings page |
+| `manish-improve` | `docs/changes/manish-improve/` | Built, and not yet approved by a review: handlers sign in, the claim agent's configuration in versions, a judge for its explanations, an improver that proposes changes for a handler to approve, and a Settings page |
 | `manish-swarm` | `docs/changes/manish-swarm/` | Working the queue at speed and seeing how well it goes: a dispatcher with no model and up to 25 claim agents at once in place of the queue agent, the cost and time of every claim, and evaluations on copies of our labelled claims, compared on a scoreboard, with GPT-6 Luna as the default model |
 | `manish-harness` | `docs/changes/manish-harness/` | Getting ready for harder claims: one run works the queue with a queue agent and a to-do list, a fresh claim agent for each claim, the claims manual and the wording looked up a section at a time, failed claims retried or left for a handler, a cap for trials, and DeepSeek V4.1 Flash as the default model |
 
@@ -57,6 +57,8 @@ The UnderCover Agent works each claim the way a handler does. A handler starts a
 Problems are put right without anyone stepping in: a claim that fails before it's decided goes back in the queue and is tried once more, and a claim that fails twice is left for a handler. A claim that hits a rate limit or a timeout waits and carries on.
 
 Handlers sign in to a dashboard with their email address and password. They watch the dispatch's claims, with what each cost and how long it took, and the agent's work on each claim, including what it read. A handler who may sign off payouts over the approval limit signs off each one before it's paid. The agent then pays it. The handlers' own decisions on the same claims, and on 25 more that are held out of the queue, are used to score the agent, which never sees them. An evaluation works copies of them, so the queue isn't touched, a judge grades how well the agent explained each decision, and a scoreboard compares the evaluations.
+
+An improver, a second agent, proposes changes to the claim agent's instructions, model or reasoning effort, one in each round. A handler who may sign off payouts over the approval limit starts a round, and approves or rejects what it proposes. An approved change is evaluated, and our rule keeps it only if it does better on the 25 held-out claims, whose answers the improver never sees. It may also propose a better recipe for its own work.
 
 ### 1.3 Business needs
 
@@ -105,7 +107,7 @@ These replace the `INT-` statements of earlier versions, with the same numbers.
 
 | User | What they do |
 | --- | --- |
-| Claims handler | Starts dispatches and evaluations, compares the scores, watches the queue and the agent's work, reads the agent's configuration, and signs off payouts over the limit. There are three, in `data/handlers.json`. Dana Whitfield can sign off payouts over the limit and change the platform's settings. Marcus Oyelaran and Priya Raman can't |
+| Claims handler | Starts dispatches and evaluations, compares the scores, watches the queue and the agent's work, reads the agent's configuration, and signs off payouts over the limit. There are three, in `data/handlers.json`. Dana Whitfield can sign off payouts over the limit, change the platform's settings, start and stop improvement rounds, and approve or reject what the improver proposes. Marcus Oyelaran and Priya Raman can't |
 | Operator | Seeds the store, runs the agent on one claim, runs scoring and evaluations, and returns a stuck claim. In the pilot, the forward deployed engineer |
 | Head of claims operations | The business owner: approves scope, business rules and accuracy targets |
 
@@ -117,8 +119,9 @@ In scope:
 - The claim lifecycle, recorded decisions, simulated payments, the sign-off hold for payouts over the limit, failed claims counted, retried or left for a handler, and returning a stuck claim to the queue.
 - The UnderCover Agent: a dispatcher that works the queue with up to 25 claim agents at once, started on the dashboard, or a claim agent on one named claim, from the command line.
 - Sign-in for our handlers, through Supabase Auth, with no sign-up. The backend checks the handler on every action a handler takes.
-- A dashboard for the queue and the latest dispatch, each claim in full, the agent's steps and the sections it read as they happen, sign-off, the start of a dispatch, the scoreboard with each evaluation's claims, the versions of the claim agent's configuration, and the platform's settings.
+- A dashboard for the queue and the latest dispatch, each claim in full, the agent's steps and the sections it read as they happen, sign-off, the start of a dispatch, the scoreboard with each evaluation's claims, the versions of the claim agent's configuration, the improver's rounds and their proposals, and the platform's settings.
 - The claim agent's instructions, model and reasoning effort in versions, and the platform's settings with their history.
+- The improver, which proposes changes to the claim agent in rounds, with a handler's approval, a spending limit and our rule on what's kept.
 - Scoring of the agent's decisions against the handlers' decisions in `data/evals/`, on the queue or in an evaluation on copies of either labelled set, without the agent ever seeing them.
 
 Out of scope:
@@ -183,7 +186,7 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 | [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The dispatcher that works the queue with up to 25 claim agents at once, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures and retries, the service, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21, EC-24, EC-26 to EC-30, EC-33, VC-20 to VC-27, VC-33, VC-34, VC-36, VC-64, VC-69, VC-71, VC-74, VC-76, VC-78, VC-79, VC-82 to VC-84 |
 | [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | Signing in, the queue and the latest dispatch, a claim and what the agent read, sign-off, the scoreboard, the agent's configuration, the improvement rounds and the settings on screen | FR-UI, W-03 to W-05, W-08, W-09, W-11 to W-13, VC-40 to VC-49, VC-86, VC-91 to VC-93, VC-98, VC-101, VC-102, VC-110 to VC-112 |
 | [`specs/scoring.md`](specs/scoring.md) | Evaluations and scoring | Evaluations on copies of the labelled claims, their measures, and scoring the queue against the handlers' decisions | FR-EVAL, W-06, W-10, EC-16, EC-31, EC-32, VC-30, VC-31, VC-87, VC-88 |
-| [`specs/improvement.md`](specs/improvement.md) | The agent's configuration and its improvement | The versions of the claim agent's configuration, the improver's recipe, the platform's settings, the models allowed, the judge, and the improver and its rounds | FR-IMP, W-14, EC-36 to EC-39, VC-99, VC-100, VC-103 to VC-108 |
+| [`specs/improvement.md`](specs/improvement.md) | The agent's configuration and its improvement | The versions of the claim agent's configuration, the improver's recipe, the platform's settings, the models allowed, the judge, and the improver and its rounds | FR-IMP, W-14, EC-36 to EC-40, VC-99, VC-100, VC-103 to VC-108 |
 | [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the store on Supabase or SQLite | FR-DATA, EC-34, VC-01, VC-02, VC-66 to VC-68, VC-81, VC-94 |
 | [`specs/api.md`](specs/api.md) | API and data contracts | The API's rules, operations, status codes and data shapes | API-R, EC-11, VC-03, VC-04, VC-61, VC-77, VC-80, VC-85, VC-90, VC-96 |
 | [`specs/security.md`](specs/security.md) | Security and privacy | Sign-in, payment controls, the answer key's isolation, the agent's limits, privacy | SEC, NEG, VC-50 to VC-58, VC-73, VC-89, VC-95, VC-97, VC-109 |

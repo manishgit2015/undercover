@@ -15,8 +15,15 @@ const encoded = (part: object) =>
   Buffer.from(JSON.stringify(part)).toString("base64url");
 
 function session(email: string) {
-  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
-  const claims = { iss: issuer, aud: "authenticated", exp: expiresAt, email };
+  const issuedAt = Math.floor(Date.now() / 1000);
+  const expiresAt = issuedAt + 3600;
+  const claims = {
+    iss: issuer,
+    aud: "authenticated",
+    iat: issuedAt,
+    exp: expiresAt,
+    email,
+  };
   const unsigned = `${encoded(header)}.${encoded(claims)}`;
   const signature = sign("sha256", Buffer.from(unsigned), {
     key: keys.privateKey,

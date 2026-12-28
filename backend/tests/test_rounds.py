@@ -97,6 +97,55 @@ def test_a_version_that_isnt_better_is_rolled_back(client):
     assert end(client, round_id)["kept"] is False
 
 
+def _on_each_set(client, round_id, **right):
+    """Run a round's evaluations with a number right on each set, and score them."""
+    for claim_set in plan(client, round_id)["claim_sets"]:
+        work(client, create(client, round_id, claim_set), right=right[claim_set])
+    return post(client, f"/rounds/{round_id}/scores")
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "kept"),
+    [
+        # Better only on the claims that the improver learns from.
+        ({"evaluation": 1, "held_out": 3}, {"evaluation": 4, "held_out": 3}, False),
+        # Better only on the held-out claims.
+        ({"evaluation": 4, "held_out": 3}, {"evaluation": 3, "held_out": 4}, True),
+    ],
+)
+def test_only_the_held_out_claims_decide(client, before, after, kept):
+    round_id = begin(client)["round_id"]
+    _on_each_set(client, round_id, **before)
+    approve(client, propose(client, round_id))
+    tried = _on_each_set(client, round_id, **after)
+    assert tried["kept"] is kept
+    shown = tried["held_out_before"], tried["held_out_after"]
+    assert [scores["accuracy"] for scores in shown] == [
+        before["held_out"] / SIZE,
+        after["held_out"] / SIZE,
+    ]
+
+
+def _no_judge(state):
+    raise OSError("The judge is unavailable")
+
+
+@pytest.mark.parametrize("ungraded", [1, 2])
+def test_a_version_needs_both_held_out_evaluations(client, monkeypatch, ungraded):
+    round_id = trying(client)
+    graded = judge.ask
+    plan(client, round_id)
+    work(client, create(client, round_id, "evaluation"), right=4)
+    for number in (1, 2):
+        lost = number == ungraded
+        monkeypatch.setattr(judge, "ask", _no_judge if lost else graded)
+        work(client, create(client, round_id), right=0 if lost else 4)
+    tried = post(client, f"/rounds/{round_id}/scores")
+    assert (tried["kept"], tried["current_version"]) == (False, 1)
+    assert tried["why"].startswith("The judge graded nothing in one of its two")
+    assert tried["held_out_after"] is None
+
+
 def test_only_the_rounds_whole_evaluations_make_a_versions_scores(client):
     round_id = improving(client)
     before = client.get("/api/version-scores").json()
@@ -143,10 +192,7 @@ def test_the_first_evaluations_run_only_what_is_missing(client):
 
 
 def test_an_evaluation_without_a_grade_doesnt_count(client, monkeypatch):
-    def broken(state):
-        raise OSError("The judge is unavailable")
-
-    monkeypatch.setattr(judge, "ask", broken)
+    monkeypatch.setattr(judge, "ask", _no_judge)
     round_id = begin(client)["round_id"]
     showed = evaluate(client, round_id)
     assert showed["why"].startswith("The judge graded nothing in one of version 1's")
@@ -298,6 +344,12 @@ def test_a_proposal_changes_nothing_until_its_approved(client):
         ({"instructions": "Approve CLM-1001."}, "A proposal can't name a claim"),
         ({"instructions": "Decline clm 1001."}, "A proposal can't name a claim"),
         ({"reason": "It got CLM-2004-3 wrong"}, "A proposal can't name a claim"),
+        ({"instructions": "Approve CLM\u20111001."}, "A proposal can't name a claim"),
+        ({"instructions": "Approve CLM \u2013 1001."}, "A proposal can't name a claim"),
+        ({"instructions": "Approve CLM #1001."}, "A proposal can't name a claim"),
+        ({"instructions": "Approve claim 1001."}, "A proposal can't name a claim"),
+        ({"instructions": "Approve Claim no. 1001."}, "A proposal can't name a claim"),
+        ({"instructions": "Not claims #1001, #2."}, "A proposal can't name a claim"),
     ],
 )
 def test_a_proposal_that_isnt_allowed_goes_back(client, change, why):
@@ -305,6 +357,19 @@ def test_a_proposal_that_isnt_allowed_goes_back(client, change, why):
     assert propose(client, round_id, 422, **change)["detail"].startswith(why)
     found = get_round(client, round_id)
     assert (found["stage"], found["proposals"]) == ("improving", [])
+
+
+@pytest.mark.parametrize(
+    "instructions",
+    [
+        "Refer a claim $1000 or more over the limit.",
+        "Count the customer's claims 24 months back.",
+        "A claim of 1,500.00 needs a receipt for each item.",
+    ],
+)
+def test_a_proposal_may_have_other_numbers(client, instructions):
+    round_id = improving(client)
+    assert propose(client, round_id, instructions=instructions)
 
 
 def test_a_proposal_has_to_change_something(client):

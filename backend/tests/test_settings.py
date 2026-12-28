@@ -77,9 +77,15 @@ def test_a_new_approval_limit_applies_to_the_next_decision(client):
     )
     assert calculate(client, "passport", line(250, "expense")).json()["needs_sign_off"]
     refusal = client.post("/api/claims/CLM-1001/payment", json={"amount": 420})
-    assert "$200.00" in refusal.json()["detail"]
+    assert refusal.json()["detail"] == (
+        "The payout of $420.00 needs a handler's sign-off"
+    )
     change(client, payout_approval_limit=5000)
     assert client.get("/api/claims/CLM-1002").json() == before
+    refusal = client.post("/api/claims/CLM-1002/payment", json={"amount": 1350})
+    assert refusal.json()["detail"] == (
+        "The payout of $1,350.00 needs a handler's sign-off"
+    )
 
 
 def test_marcus_cant_change_a_setting(client):

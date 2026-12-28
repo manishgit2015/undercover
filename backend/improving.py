@@ -75,11 +75,20 @@ router = APIRouter(prefix="/api")
 
 # The evaluations that a version's scores need.
 NEEDED: list[ClaimSet] = ["evaluation", "held_out", "held_out"]
-CLAIM_ID = re.compile(r"\bCLM[-_ ]?\d+", re.IGNORECASE)
+# A claim's id however it's written, such as "clm #1001" or "claim no. 1001",
+# but not "a claim $1000 over the limit".
+CLAIM_ID = re.compile(
+    r"\bCLM[\W_]*\d|\bclaims?[^\w$]{0,3}(?:(?:no|number|id)\b[^\w$]{0,3})?\d{4}\b",
+    re.IGNORECASE,
+)
 NAMES_A_CLAIM = (
     "A proposal can't name a claim, because the claim agent would be given its answer."
 )
 CUT_SHORT = "Its evaluations stopped partway, because the round had spent its limit."
+UNGRADED = (
+    "The judge graded nothing in one of its two held-out evaluations, so there's not "
+    "enough to compare."
+)
 CUT_OFF = "The agent's service stopped while the round was being worked."
 
 
@@ -431,6 +440,8 @@ def record_scores(round_id: RoundId, db: Database) -> RoundScores:
     elif found.stage == "evaluating" and found.version and found.before:
         version = found.version
         scores = average_scores(counted, version, "held_out")
+        if len(counted.get((version, "held_out"), [])) < NEEDED.count("held_out"):
+            scores = None
         kept, why, after = verdict(found, found.before, scores)
         new = {"after": after and after.model_dump()}
         settle(db, round_id, version, kept, why, **new)
@@ -470,7 +481,7 @@ def verdict(
     if len(own) < len(NEEDED) or any(run.status != "finished" for run in own):
         return False, CUT_SHORT, None
     if after is None:
-        return False, "It has no grade, because the judge graded nothing.", None
+        return False, UNGRADED, None
     settings = found.settings.model_dump()
     return *keep_or_roll_back(after, before, settings), after
 

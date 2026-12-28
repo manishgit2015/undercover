@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { api } from "./api";
 import { signOut } from "./auth";
@@ -29,6 +29,11 @@ async function enter(password: string) {
   });
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
 }
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.resetModules();
+});
 
 it("shows no page until a handler signs in", async () => {
   await signOut();
@@ -84,7 +89,36 @@ it("goes back to the sign-in page when the sign-in has ended", async () => {
   await screen.findByRole("link", { name: "CLM-1002" });
   await expect(api.startDispatch(3)).rejects.toThrow("Sign in to do this.");
   expect(await screen.findByRole("heading", { name: "Sign in" })).toBeDefined();
+  expect(screen.getByRole("alert").textContent).toContain(
+    "Your sign-in isn't valid any more.",
+  );
+
+  await enter("test-password");
+  fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+  expect(await screen.findByRole("heading", { name: "Sign in" })).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
+
+it.each(["", "not an address"])(
+  "says when sign-in isn't set up, with the address %j",
+  async (address) => {
+    vi.stubEnv("VITE_SUPABASE_URL", address);
+    vi.resetModules();
+    const fresh = await import("./App");
+    render(
+      <MemoryRouter>
+        <fresh.App />
+      </MemoryRouter>,
+    );
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Sign-in isn't set up.",
+    );
+    await enter("test-password");
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Sign-in isn't set up.",
+    );
+  },
+);
 
 it("says when a sign-in isn't a handler's, with a way out", async () => {
   open({

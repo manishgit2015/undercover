@@ -23,10 +23,12 @@ def public_keys() -> dict[str, Any]:
 def token(email: str, key: Any = KEY, algorithm: str = "ES256", **changed: Any) -> str:
     """An access token, with any of its claims changed, or left out if it's None
     or an empty email."""
+    issued = int(time.time())
     claims = {
         "iss": f"{PROJECT}/auth/v1",
         "aud": "authenticated",
-        "exp": int(time.time()) + 3600,
+        "iat": issued,
+        "exp": issued + 3600,
         "email": email or None,
         **changed,
     }

@@ -1,6 +1,8 @@
 """Every action a handler takes needs a valid sign-in from Supabase Auth."""
 
 import time
+from io import BytesIO
+from urllib.request import OpenerDirector
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -8,11 +10,14 @@ from fastapi.testclient import TestClient
 
 from backend import agent_service, auth
 from backend.main import app
+from backend.tests import sign_in
 from backend.tests.sign_in import DANA, MARCUS, headers
 from backend.tests.test_settings import FIRST
 from backend.tests.test_settings import get as get_settings
 from backend.tests.test_workflow import held
 
+# The real one, which conftest.py replaces in every test.
+fetch_data = auth.jwt.PyJWKClient.fetch_data
 EVALUATION = {"agents": 3, "claim_set": "held_out", "tiny": True}
 # Each action a handler takes, with a body it would be allowed with.
 ACTIONS = {
@@ -32,6 +37,7 @@ BAD_SIGN_INS = {
     "another scheme": {"Authorization": "Basic ZGFuYTpwYXNz"},
     "expired": headers(DANA, exp=int(time.time()) - 60),
     "no expiry": headers(DANA, exp=None),
+    "from the future": headers(DANA, iat=int(time.time()) + 600),
     "another key": headers(DANA, key=ec.generate_private_key(ec.SECP256R1())),
     "a shared secret": headers(DANA, key="s" * 32, algorithm="HS256"),
     "another audience": headers(DANA, aud="anon"),
@@ -55,12 +61,12 @@ def act(client, path, sent):
 
 
 @pytest.mark.parametrize("path", ACTIONS)
-@pytest.mark.parametrize("sign_in", BAD_SIGN_INS)
+@pytest.mark.parametrize("bad", BAD_SIGN_INS)
 def test_every_action_is_refused_without_a_valid_sign_in(
-    client, asked, told, path, sign_in
+    client, asked, told, path, bad
 ):
     before = held(client, "CLM-1002"), get_settings(client)
-    response = act(TestClient(app), path, BAD_SIGN_INS[sign_in])
+    response = act(TestClient(app), path, BAD_SIGN_INS[bad])
     assert (response.status_code, response.json()["detail"]) == (401, auth.SIGN_IN)
     claim = client.get("/api/claims/CLM-1002").json()
     assert (claim, get_settings(client)) == before
@@ -110,6 +116,44 @@ def test_keys_that_cant_be_fetched_are_a_503(client, monkeypatch):
     monkeypatch.setattr(auth.jwt.PyJWKClient, "fetch_data", fetch)
     response = client.get("/api/signed-in-handler")
     assert (response.status_code, response.json()["detail"]) == (503, auth.NO_KEYS)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        b"<html>Down for maintenance</html>",
+        b"",
+        b"\xff\xfe",
+        b"[]",
+        b"{}",
+        b'{"keys": []}',
+        b'{"keys": [{"kty": "unknown"}]}',
+    ],
+)
+def test_keys_that_cant_be_read_are_a_503(client, monkeypatch, answer):
+    monkeypatch.setattr(auth.jwt.PyJWKClient, "fetch_data", fetch_data)
+    monkeypatch.setattr(OpenerDirector, "open", lambda *_, **__: BytesIO(answer))
+    response = client.get("/api/signed-in-handler")
+    assert (response.status_code, response.json()["detail"]) == (503, auth.NO_KEYS)
+
+
+def test_keys_that_cant_be_fetched_again_are_a_503(client, monkeypatch):
+    """A token signed with a key the backend doesn't hold has it fetch them again."""
+    assert client.get("/api/signed-in-handler").status_code == 200
+
+    def broken(_):
+        raise ValueError("Not JSON")
+
+    monkeypatch.setattr(auth.jwt.PyJWKClient, "fetch_data", broken)
+    monkeypatch.setattr(sign_in, "KEY_ID", "a-newer-key")
+    response = client.get("/api/signed-in-handler", headers=headers(DANA))
+    assert (response.status_code, response.json()["detail"]) == (503, auth.NO_KEYS)
+
+
+@pytest.mark.parametrize("seconds", [1, 20])
+def test_a_clock_a_little_slow_doesnt_refuse_a_sign_in(client, seconds):
+    sent = headers(DANA, iat=int(time.time()) + seconds)
+    assert client.get("/api/signed-in-handler", headers=sent).status_code == 200
 
 
 def test_a_backend_without_a_project_says_so(client, monkeypatch):

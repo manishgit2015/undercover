@@ -220,7 +220,7 @@ def test_over_the_limit_waits_for_sign_off(client):
     response = pay(client, "CLM-1002", 1350.0)
     assert response.status_code == 403
     assert response.json()["detail"] == (
-        "A payout over $1,000.00 needs a handler's sign-off"
+        "The payout of $1,350.00 needs a handler's sign-off"
     )
     assert client.get("/api/claims/CLM-1002").json()["payment"] is None
 
@@ -337,7 +337,7 @@ def test_sign_off_needs_a_handler_who_can_approve(client, told):
     response = sign_off(client, "CLM-1002", MARCUS)
     assert response.status_code == 403
     assert response.json()["detail"] == (
-        "Marcus Oyelaran can't sign off payouts over $1,000.00"
+        "Marcus Oyelaran can't sign off payouts over the approval limit"
     )
     assert client.get("/api/claims/CLM-1002").json() == before
     assert told == []

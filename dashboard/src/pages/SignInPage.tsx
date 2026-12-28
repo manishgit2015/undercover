@@ -1,10 +1,10 @@
 import { type SyntheticEvent, useState } from "react";
-import { signIn } from "../auth";
+import { signIn, signInNotice } from "../auth";
 
 export function SignInPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState(signInNotice);
   const [sending, setSending] = useState(false);
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
