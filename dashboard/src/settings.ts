@@ -1,4 +1,4 @@
-import type { Settings } from "./api";
+import type { Margins, Settings } from "./api";
 import { money } from "./format";
 
 type Unit = "dollars" | "percent" | "points" | "grade" | "agents";
@@ -153,6 +153,11 @@ function show(value: number, unit: Unit): string {
   if (unit === "percent") return `${String(inHundredths(value))}%`;
   if (unit === "points") return `${String(inHundredths(value))} points`;
   return String(value);
+}
+
+// How far a measure may move, such as "7 points" or "15%".
+export function showMargin(margins: Margins, measure: Measure): string {
+  return show(margins[measure], measures[measure].unit);
 }
 
 // Each value that differs, such as "Approval limit: $1,000.00 to $200.00".

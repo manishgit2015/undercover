@@ -2,7 +2,8 @@ import { type APIRequestContext } from "@playwright/test";
 import { expect, test } from "./signed-in";
 
 // These tests play the agent's part in a run by calling the API, and watch the
-// dashboard follow it without a reload.
+// dashboard follow it without a reload. Only one run may go at a time, so they stay in
+// one file, whose tests run one after another.
 
 async function send<T>(
   request: APIRequestContext,
@@ -168,4 +169,119 @@ test("the scoreboard follows an evaluation to its scores", async ({
   const queue = await (await request.get(claimsPath)).text();
   expect(queue.match(/"claim_id"/g)).toHaveLength(25);
   expect(queue).not.toContain(held);
+});
+
+interface Created {
+  run_id: number;
+  claim_ids: string[];
+}
+
+// Records the time and the model's cost of a claim in hand.
+async function spend(request: APIRequestContext, claimId: string, run: number) {
+  const { work_id: workId } = await send<{ work_id: number }>(
+    request,
+    `${claimsPath}/${claimId}/work`,
+    { run_id: run },
+  );
+  await send(request, `/api/work/${String(workId)}/model-calls`, {
+    input_tokens: 4000,
+    output_tokens: 100,
+    cost: 0.001,
+    seconds: 40,
+  });
+  await send(request, `/api/work/${String(workId)}/finish`, { seconds: 46 });
+}
+
+async function referAll(request: APIRequestContext, evaluation: Created) {
+  const { run_id: runId, claim_ids: copies } = evaluation;
+  await Promise.all(
+    copies.map(async (copy, position) => {
+      await send(request, `${claimsPath}/${copy}/start`, { thread_id: copy });
+      if (position === 0) await spend(request, copy, runId);
+      await send(request, `${claimsPath}/${copy}/decision`, {
+        decision: "refer",
+        payout: 0,
+        section: "Section 3, Trip Delay",
+        reason: "The papers don't settle it.",
+      });
+    }),
+  );
+  await send(request, `/api/runs/${String(runId)}/finish`);
+}
+
+test("a round is started, approved and stopped on the Improvement page", async ({
+  page,
+  request,
+}) => {
+  test.slow();
+  await page.goto("/");
+  await page.getByRole("link", { name: "Improvement" }).click();
+  await expect(page).toHaveURL("/improvement");
+  await page.getByRole("button", { name: "Start a round" }).click();
+  const heading = page.getByRole("heading", { name: /^Round \d+$/ });
+  await expect(heading).toBeVisible();
+  const rounds = (await (await request.get("/api/rounds")).json()) as {
+    round_id: number;
+    started_by: string;
+  }[];
+  const [{ round_id: roundId, started_by: startedBy } = {}] = rounds;
+  expect(startedBy).toBe("Dana Whitfield");
+  const round = `/api/rounds/${String(roundId)}`;
+
+  const { claim_sets: sets } = await send<{ claim_sets: string[] }>(
+    request,
+    `${round}/begin-evaluations`,
+  );
+  expect(sets).toEqual(["evaluation", "held_out", "held_out"]);
+  for (const [position, claimSet] of sets.entries()) {
+    const evaluation = await send<Created>(request, `${round}/evaluations`, {
+      claim_set: claimSet,
+    });
+    await expect(
+      page.getByText(`Evaluation ${String(position + 1)} of 3 is running.`),
+    ).toBeVisible();
+    await referAll(request, evaluation);
+  }
+  await send(request, `${round}/scores`);
+  await expect(page.getByText(/working on a change/)).toBeVisible();
+  await expect(page.getByRole("img", { name: /^Accuracy/ })).toBeVisible();
+
+  const instructions = "Check the receipts, then decide.";
+  await send(request, `${round}/change-proposals`, {
+    instructions,
+    model: "openai/gpt-6-luna",
+    reasoning_effort: "medium",
+    reason: "Receipts were missed",
+  });
+  await expect(page.getByText("low to medium")).toBeVisible();
+  await expect(
+    page.getByRole("table", { name: "Changes to the instructions" }),
+  ).toContainText(instructions);
+
+  await page.getByRole("button", { name: "Reject" }).click();
+  await page.getByRole("button", { name: "Reject the change" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: "Approve the change" }).click();
+  await expect(page.getByText(/^Version 2 is approved/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Stop the round" }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Stop the round" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Start a round" }),
+  ).toBeVisible();
+  const kept = page
+    .getByRole("list", { name: "Rounds" })
+    .getByRole("listitem")
+    .first();
+  await expect(kept).toContainText("Rolled back");
+
+  await page.getByRole("link", { name: "Configuration" }).click();
+  await expect(
+    page.getByRole("heading", { name: "In use now: version 1" }),
+  ).toBeVisible();
 });

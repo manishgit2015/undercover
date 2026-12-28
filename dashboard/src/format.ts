@@ -1,4 +1,10 @@
-import type { ClaimSet, DecisionKind, RunStatus, Status } from "./api";
+import type {
+  ClaimSet,
+  ConfigurationVersion,
+  DecisionKind,
+  RunStatus,
+  Status,
+} from "./api";
 
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -128,4 +134,13 @@ const addOnNames: Record<string, string> = {
 
 export function addOnName(code: string): string {
   return addOnNames[code] ?? label(code);
+}
+
+// What became of a version: a word for its style, and what to show.
+export function versionState(version: ConfigurationVersion): [string, string] {
+  if (version.current) return ["current", "Current"];
+  if (version.kept === null) return ["testing", "Being tested"];
+  return version.kept
+    ? ["kept", "Kept earlier"]
+    : ["rolled-back", "Rolled back"];
 }

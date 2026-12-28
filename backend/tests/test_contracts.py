@@ -39,6 +39,14 @@ INTERFACES = {
     "Settings": "Settings",
     "SettingsRecord": "SettingsRecord",
     "PlatformSettings": "PlatformSettings",
+    "Recipe": "Recipe",
+    "Scores": "Scores",
+    "VersionScores": "VersionScores",
+    "ProposalSummary": "ProposalSummary",
+    "Proposal": "Proposal",
+    "RoundEvaluation": "RoundEvaluation",
+    "RoundCost": "RoundCost",
+    "Round": "Round",
 }
 
 

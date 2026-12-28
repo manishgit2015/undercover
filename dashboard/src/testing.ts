@@ -11,6 +11,9 @@ import type {
   PlatformSettings,
   Policy,
   PreviousClaim,
+  Proposal,
+  Recipe,
+  Round,
   RunClaim,
   Settings,
 } from "./api";
@@ -304,4 +307,78 @@ export const evaluation: Evaluation = {
     seconds_per_claim: 34,
   },
   claims: [evaluationClaim],
+};
+
+export const recipe: Recipe = {
+  version: 1,
+  recipe: "1. Read the results.",
+  reason: "The first recipe",
+  round_id: null,
+  approved_by: null,
+  approved_at: null,
+};
+
+export const heldOut = {
+  accuracy: 0.88,
+  grade: 1.62,
+  cost_per_claim: 0.0021,
+  seconds_per_claim: 24,
+};
+
+export const round: Round = {
+  round_id: 2,
+  thread_id: "round-thread",
+  stage: "improving",
+  settings: platformSettings.current,
+  recipe_version: 1,
+  started_from: 1,
+  planned: 0,
+  evaluations: [],
+  proposals: [],
+  version: null,
+  new_recipe: null,
+  before: heldOut,
+  after: null,
+  kept: null,
+  why: null,
+  cost: { improver: 0.0123, evaluations: 0.1, judge: 0.002, total: 0.1143 },
+  started_by: "Dana Whitfield",
+  started_at: "2026-12-28T10:00:00+00:00",
+  stopped_by: null,
+  ended_at: null,
+  ended_why: null,
+};
+
+export const proposal: Proposal = {
+  proposal_id: 5,
+  round_id: 2,
+  kind: "change",
+  reason: "Receipts were missed",
+  proposed_at: "2026-12-28T10:05:00+00:00",
+  approved: null,
+  decided_by: null,
+  decided_at: null,
+  rejection: null,
+  change: {
+    based_on: 1,
+    lines: [
+      {
+        kind: "removed",
+        text: "Be quick.",
+        old_line: 9,
+        new_line: null,
+      },
+      {
+        kind: "added",
+        text: "Check the receipts.",
+        old_line: null,
+        new_line: 9,
+      },
+    ],
+    model_before: "openai/gpt-6-luna",
+    model_after: "openai/gpt-6-luna",
+    reasoning_effort_before: "low",
+    reasoning_effort_after: "medium",
+  },
+  recipe: null,
 };

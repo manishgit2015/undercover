@@ -4,9 +4,16 @@ import type {
   EvaluationClaim,
   Grade,
   RunStatus,
+  Stage,
   Status,
 } from "../api";
-import { decisionLabels, runLabels, statusLabels } from "../format";
+import {
+  decisionLabels,
+  runLabels,
+  statusLabels,
+  versionState,
+} from "../format";
+import { stageKind, stageLabels } from "../rounds";
 
 export function StatusChip({ status }: Readonly<{ status: Status }>) {
   return (
@@ -28,6 +35,14 @@ export function RunChip({ status }: Readonly<{ status: RunStatus }>) {
   return <span className={`chip run-${status}`}>{runLabels[status]}</span>;
 }
 
+export function StageChip({ stage }: Readonly<{ stage: Stage }>) {
+  return (
+    <span className={`chip stage-${stageKind(stage)}`}>
+      {stageLabels[stage]}
+    </span>
+  );
+}
+
 // How the agent's decision compares with the handler's.
 export function ResultChip({ claim }: Readonly<{ claim: EvaluationClaim }>) {
   if (claim.right) return <span className="chip result-right">Right</span>;
@@ -45,12 +60,4 @@ export function VersionChip({
 }: Readonly<{ version: ConfigurationVersion }>) {
   const [kind, words] = versionState(version);
   return <span className={`chip version-${kind}`}>{words}</span>;
-}
-
-function versionState(version: ConfigurationVersion): [string, string] {
-  if (version.current) return ["current", "Current"];
-  if (version.kept === null) return ["testing", "Being tested"];
-  return version.kept
-    ? ["kept", "Kept earlier"]
-    : ["rolled-back", "Rolled back"];
 }

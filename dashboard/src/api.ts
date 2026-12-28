@@ -10,6 +10,14 @@ export type DecisionKind = "approve" | "decline" | "refer";
 export type StepKind = "tool_call" | "tool_result" | "message" | "read";
 export type ClaimSet = "evaluation" | "held_out";
 export type RunStatus = "running" | "finished" | "stopped";
+export type Stage =
+  | "first_evaluations"
+  | "improving"
+  | "change_waiting"
+  | "evaluating"
+  | "recipe_waiting"
+  | "finished"
+  | "stopped";
 
 export interface ClaimSummary {
   claim_id: string;
@@ -289,6 +297,89 @@ export interface Evaluation extends EvaluationSummary {
   claims: EvaluationClaim[];
 }
 
+export interface Recipe {
+  version: number;
+  recipe: string;
+  reason: string;
+  round_id: number | null;
+  approved_by: string | null;
+  approved_at: string | null;
+}
+
+// Averages over the whole-set evaluations that rounds ran on a version.
+export interface Scores {
+  accuracy: number;
+  grade: number | null;
+  cost_per_claim: number | null;
+  seconds_per_claim: number | null;
+}
+
+export interface VersionScores {
+  version: number;
+  evaluation: Scores | null;
+  held_out: Scores | null;
+}
+
+export interface ProposalSummary {
+  proposal_id: number;
+  round_id: number;
+  kind: "change" | "recipe";
+  reason: string;
+  proposed_at: string;
+  // Null until a handler decides.
+  approved: boolean | null;
+  decided_by: string | null;
+  decided_at: string | null;
+  rejection: string | null;
+}
+
+export interface Proposal extends ProposalSummary {
+  change: ConfigurationDiff | null;
+  recipe: RecipeDiff | null;
+}
+
+export interface RoundEvaluation {
+  run_id: number;
+  version: number;
+  claim_set: ClaimSet;
+  status: RunStatus;
+}
+
+export interface RoundCost {
+  improver: number;
+  evaluations: number;
+  judge: number;
+  total: number;
+}
+
+export interface Round {
+  round_id: number;
+  thread_id: string;
+  stage: Stage;
+  settings: SettingsRecord;
+  recipe_version: number;
+  // The version that was current.
+  started_from: number;
+  // How many evaluations its stage runs.
+  planned: number;
+  evaluations: RoundEvaluation[];
+  proposals: ProposalSummary[];
+  // The version it tried.
+  version: number | null;
+  new_recipe: number | null;
+  // On the held-out set.
+  before: Scores | null;
+  after: Scores | null;
+  kept: boolean | null;
+  why: string | null;
+  cost: RoundCost;
+  started_by: string;
+  started_at: string;
+  stopped_by: string | null;
+  ended_at: string | null;
+  ended_why: string | null;
+}
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -369,6 +460,22 @@ export const api = {
       agents,
       claim_set: claimSet,
       tiny,
+    }),
+  listRecipes: () => request<Recipe[]>("/api/recipes"),
+  getRecipeDiff: (version: number) =>
+    request<RecipeDiff>(`/api/recipes/${String(version)}/diff`),
+  listVersionScores: () => request<VersionScores[]>("/api/version-scores"),
+  listRounds: () => request<Round[]>("/api/rounds"),
+  startRound: () => post<Handler>("/api/rounds/start"),
+  stopRound: (roundId: number) =>
+    post<Round>(`/api/rounds/${String(roundId)}/stop`),
+  getProposal: (proposalId: number) =>
+    request<Proposal>(`/api/proposals/${String(proposalId)}`),
+  // Approves a proposal, or rejects it when there's a reason.
+  decideProposal: (proposalId: number, rejection: string | null) =>
+    post<object>(`/api/proposals/${String(proposalId)}/decide`, {
+      approved: rejection === null,
+      reason: rejection,
     }),
   getSignedInHandler: () => signed<Handler>("/api/signed-in-handler"),
   signOff: (claimId: string) => post<Claim>(`${claimPath(claimId)}/sign-off`),

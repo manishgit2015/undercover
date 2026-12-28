@@ -143,8 +143,6 @@ p {
 
 .lead {
   color: var(--muted);
-  margin: -8px 0 20px;
-  max-width: 60ch;
 }
 
 .message {
@@ -354,6 +352,9 @@ p {
 
 .table.scoreboard thead th {
   white-space: normal;
+}
+
+.table thead th {
   vertical-align: bottom;
 }
 
@@ -364,14 +365,6 @@ p {
 
 .reason-cell {
   min-width: 280px;
-}
-
-.claim-heading {
-  margin-bottom: 20px;
-}
-
-.claim-heading h1 {
-  margin: 4px 0 10px;
 }
 
 .claim-layout {
@@ -514,6 +507,12 @@ p {
 .form input {
   background: var(--panel);
   color: var(--ink);
+}
+
+.form select,
+.form input,
+.form .button {
+  height: 36px;
 }
 
 .form select {
@@ -903,4 +902,140 @@ p {
 
 .table.margins td {
   vertical-align: middle;
+}
+
+.stage-working {
+  background: var(--marigold);
+}
+
+.stage-waiting {
+  background: var(--cerulean);
+  color: #ffffff;
+}
+
+.stage-finished {
+  background: var(--sea-green);
+}
+
+.stage-stopped {
+  background: var(--coral);
+}
+
+.page-title h2 {
+  margin: 0;
+}
+
+.spaced {
+  margin-top: 16px;
+}
+
+.last-round {
+  margin-bottom: 16px;
+}
+
+.round-now {
+  margin: 4px 0 8px;
+}
+
+.round-summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.round-details {
+  margin-top: 14px;
+}
+
+.reads li .history li {
+  background: var(--panel);
+}
+
+.proposal-reason {
+  margin: 4px 0 16px;
+}
+
+.proposal-actions {
+  margin-top: 16px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.field textarea {
+  font: inherit;
+  border: none;
+  border-radius: 10px;
+  padding: 10px 14px;
+  background: var(--inset);
+  color: var(--ink);
+  resize: vertical;
+}
+
+.charts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 48px;
+  margin-top: 16px;
+}
+
+.chart {
+  margin: 0;
+  max-width: 100%;
+}
+
+.chart figcaption {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.chart svg {
+  display: block;
+  fill: var(--ink);
+  font-size: 13px;
+}
+
+.chart path {
+  fill: var(--cerulean);
+}
+
+.chart-column:hover path {
+  fill: color-mix(in srgb, var(--cerulean) 80%, var(--ink));
+}
+
+.chart .chart-hit {
+  fill: transparent;
+}
+
+.chart .chart-value {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12.5px;
+  /* Keeps a value clear of the gridline behind it */
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 6px;
+}
+
+.chart .chart-tick {
+  fill: var(--muted);
+  font-size: 12px;
+}
+
+.chart-grid {
+  stroke: var(--control);
+}
+
+.chart-objective {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.spaced + .history,
+.spaced + .diff,
+.spaced + .instructions {
+  margin-top: 8px;
 }

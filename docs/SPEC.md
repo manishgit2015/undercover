@@ -166,7 +166,7 @@ Out of scope:
 | BN-33 | FR-IMP-01 to FR-IMP-04, FR-AGT-03, FR-UI-05, W-05 | VC-20, VC-43, VC-99 |
 | BN-34 | FR-IMP-05, FR-IMP-06, FR-UI-16, FR-UI-17, SEC-15, W-13 | VC-100 to VC-102 |
 | BN-35 | FR-IMP-07 to FR-IMP-10, FR-EVAL-10, FR-UI-12, FR-UI-13 | VC-87, VC-91, VC-92, VC-103 |
-| BN-36 | FR-IMP-11 to FR-IMP-21, SEC-16, OBS-08, W-14 | VC-97, VC-104 to VC-109 |
+| BN-36 | FR-IMP-11 to FR-IMP-21, FR-UI-18 to FR-UI-20, SEC-16, OBS-08, W-14 | VC-97, VC-104 to VC-111 |
 | OOS-03, OOS-04 | FR-PAY-06 | VC-14 |
 
 The requirement and verification IDs are defined in the area files in section 2.
@@ -181,7 +181,7 @@ The detail lives in one file per product area, in `docs/specs/`. Read this file 
 | --- | --- | --- | --- |
 | [`specs/claims.md`](specs/claims.md) | Claims: lifecycle, payment and sign-off | The claim's states, working out a payout, deciding, paying, signing off, failing and returning a claim | FR-LC, FR-PAY, W-07, EC-01 to EC-05, EC-07 to EC-10, EC-19, EC-20, EC-35, VC-10 to VC-19, VC-28, VC-29, VC-62, VC-63, VC-72, VC-75 |
 | [`specs/agent.md`](specs/agent.md) | The UnderCover Agent | The dispatcher that works the queue with up to 25 claim agents at once, the claim agent that reads, decides and pays a claim and looks up the wording and the manual, failures and retries, the service, and the command | FR-AGT, W-01, W-02, EC-06, EC-12 to EC-15, EC-17, EC-18, EC-21, EC-24, EC-26 to EC-30, EC-33, VC-20 to VC-27, VC-33, VC-34, VC-36, VC-64, VC-69, VC-71, VC-74, VC-76, VC-78, VC-79, VC-82 to VC-84 |
-| [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | Signing in, the queue and the latest dispatch, a claim and what the agent read, sign-off, the scoreboard, the agent's configuration and the settings on screen | FR-UI, W-03 to W-05, W-08, W-09, W-11 to W-13, VC-40 to VC-49, VC-86, VC-91 to VC-93, VC-98, VC-101, VC-102 |
+| [`specs/dashboard.md`](specs/dashboard.md) | Dashboard | Signing in, the queue and the latest dispatch, a claim and what the agent read, sign-off, the scoreboard, the agent's configuration, the improvement rounds and the settings on screen | FR-UI, W-03 to W-05, W-08, W-09, W-11 to W-13, VC-40 to VC-49, VC-86, VC-91 to VC-93, VC-98, VC-101, VC-102, VC-110, VC-111 |
 | [`specs/scoring.md`](specs/scoring.md) | Evaluations and scoring | Evaluations on copies of the labelled claims, their measures, and scoring the queue against the handlers' decisions | FR-EVAL, W-06, W-10, EC-16, EC-31, EC-32, VC-30, VC-31, VC-87, VC-88 |
 | [`specs/improvement.md`](specs/improvement.md) | The agent's configuration and its improvement | The versions of the claim agent's configuration, the improver's recipe, the platform's settings, the models allowed, the judge, and the improver and its rounds | FR-IMP, W-14, EC-36 to EC-39, VC-99, VC-100, VC-103 to VC-108 |
 | [`specs/data.md`](specs/data.md) | Data and the store | Seeding from `data/`, and the store on Supabase or SQLite | FR-DATA, EC-34, VC-01, VC-02, VC-66 to VC-68, VC-81, VC-94 |

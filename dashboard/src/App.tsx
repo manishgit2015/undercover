@@ -1,10 +1,12 @@
-import { Link, NavLink, Route, Routes } from "react-router";
+import { Link, NavLink, Route, Routes, useLocation } from "react-router";
 import { signOut } from "./auth";
+import { NotFound } from "./components/NotFound";
 import { SignedIn } from "./components/SignedIn";
 import { useHandler } from "./handler";
 import { ClaimPage } from "./pages/ClaimPage";
 import { ConfigurationPage } from "./pages/ConfigurationPage";
 import { EvaluationPage } from "./pages/EvaluationPage";
+import { ImprovementPage } from "./pages/ImprovementPage";
 import { QueuePage } from "./pages/QueuePage";
 import { ScoreboardPage } from "./pages/ScoreboardPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -20,6 +22,8 @@ export function App() {
 
 function Dashboard() {
   const handler = useHandler();
+  // A claim is opened from the queue, so the navigation shows the queue there too.
+  const onClaim = useLocation().pathname.startsWith("/claims/");
   return (
     <>
       <header className="header">
@@ -27,11 +31,16 @@ function Dashboard() {
           UnderCover <span className="tagline">claims platform</span>
         </Link>
         <nav className="nav" aria-label="Main">
-          <NavLink to="/" end>
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) => (isActive || onClaim ? "active" : "")}
+          >
             Queue
           </NavLink>
           <NavLink to="/scoreboard">Scoreboard</NavLink>
           <NavLink to="/configuration">Configuration</NavLink>
+          <NavLink to="/improvement">Improvement</NavLink>
           <NavLink to="/settings">Settings</NavLink>
         </nav>
         <div className="account">
@@ -56,8 +65,14 @@ function Dashboard() {
           <Route path="/scoreboard/:runId" element={<EvaluationPage />} />
           <Route path="/configuration" element={<ConfigurationPage />} />
           <Route path="/configuration/:version" element={<VersionPage />} />
+          <Route path="/improvement" element={<ImprovementPage />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="*" element={<p className="message">Page not found</p>} />
+          <Route
+            path="*"
+            element={
+              <NotFound what="Page" parent={{ to: "/", name: "the queue" }} />
+            }
+          />
         </Routes>
       </main>
     </>

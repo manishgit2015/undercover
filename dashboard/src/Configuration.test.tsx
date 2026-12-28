@@ -3,7 +3,13 @@ import { MemoryRouter } from "react-router";
 import { expect, it } from "vitest";
 import { App } from "./App";
 import type { ConfigurationDiff } from "./api";
-import { type Routes, dispatch, firstVersion, stubApi } from "./testing";
+import {
+  type Routes,
+  dispatch,
+  firstVersion,
+  heldOut,
+  stubApi,
+} from "./testing";
 
 const approved = {
   approved_by: "Dana Whitfield",
@@ -53,7 +59,13 @@ function open(path: string, routes: Routes) {
 }
 
 it("shows the configuration in use and every version, read only", async () => {
-  open("/configuration", { "GET /api/configurations": versions });
+  open("/configuration", {
+    "GET /api/configurations": versions,
+    "GET /api/version-scores": [
+      { version: 1, evaluation: null, held_out: heldOut },
+      { version: 3, evaluation: null, held_out: { ...heldOut, grade: null } },
+    ],
+  });
   expect(
     await screen.findByRole("heading", { name: "In use now: version 3" }),
   ).toBeDefined();

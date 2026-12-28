@@ -220,14 +220,14 @@ How it differs from the design in section 4, with nothing changed in what a hand
 
 ### Phase 5: The Improvement page
 
-- [ ] The page follows a round through every stage without a reload, with "1 of 3" for the evaluations
-- [ ] A waiting change shows its diff, the model and effort before and after, and the reason. Approving asks first, and rejecting needs a reason
-- [ ] The rounds show everything the brief lists, newest first, and the chart shows each version's held-out accuracy and grade
-- [ ] One diff component serves versions, recipes and proposals, with a sign as well as a color
-- [ ] Marcus sees what he can't do, and why
-- [ ] Typing a rejection's reason isn't disturbed by the page refreshing
-- [ ] End to end: sign in, approve a proposal played out through the API, change a setting and switch the theme
-- [ ] Browser: every stage
+- [x] The page follows a round through every stage without a reload, with "1 of 3" for the evaluations
+- [x] A waiting change shows its diff, the model and effort before and after, and the reason. Approving asks first, and rejecting needs a reason
+- [x] The rounds show everything the brief lists, newest first, and the chart shows each version's held-out accuracy and grade
+- [x] One diff component serves versions, recipes and proposals, with a sign as well as a color
+- [x] Marcus sees what he can't do, and why
+- [x] Typing a rejection's reason isn't disturbed by the page refreshing
+- [x] End to end: sign in, approve a proposal played out through the API, change a setting and switch the theme
+- [x] Browser: every stage
 
 ### Phase 6: The look, the documents and the live runs
 
