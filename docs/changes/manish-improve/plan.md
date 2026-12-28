@@ -343,6 +343,13 @@ The brief changes several approved requirements, so approving this plan approves
 
 **The third review**, the same day, of commit `15a5d5f`: **blocked** by F-1, F-2 and F-12 alone, which waited for an answer. F-3 is settled. It found F-13 partly settled, as above, and a nit, F-14: `STATUS.md` left out the pending points that don't hold the change up. Both were changed after it, so that's still to be reviewed.
 
+**The fourth review**, the same day, of commit `7f24bcb`: **blocked** by F-1 alone, the scores. F-2 and F-12 to F-14 are settled. Two small findings were fixed after it, so they're still to be reviewed:
+
+| Finding | What was wrong | What changed |
+|---|---|---|
+| F-15, S2 | A list of claim numbers with no spaces, such as "1001,1002", got past the check on proposals | A comma belongs to a number only where it separates thousands |
+| F-16, S3 | A comment said that the improver never sees any other claim's number, but a reason can mention a customer's earlier claim | It says what holds: the improver isn't sent a held-out claim's number |
+
 **Improving the harness** (`docs/IMPROVE.md`), December 28, 2026:
 
 - **The figures:** the stored runs were read again and compared with `live-run.md`. They agree, on every evaluation, both rounds and the dispatch. OpenRouter's count read $0.2835 straight after the runs and $0.2842 later, which is the figure recorded.

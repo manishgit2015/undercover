@@ -78,8 +78,9 @@ router = APIRouter(prefix="/api")
 NEEDED: list[ClaimSet] = ["evaluation", "held_out", "held_out"]
 # A claim's id, such as "CLM-1001" or "clm #1001".
 CLAIM_ID = re.compile(r"\bCLM[\W_]*\d+", re.IGNORECASE)
-# A whole number standing alone, so neither a dollar amount nor part of "1,001.50".
-NUMBER = re.compile(r"(?<![\d$])(?<!\d[.,])\d+(?!\d|[.,]\d)")
+# A number as it's written: "$1001", "1,001.50" and "1001.50" are each one amount, and
+# "1001,1002" is two numbers.
+NUMBER = re.compile(r"(?:\$\s?)?(?:\d{1,3}(?:,\d{3}(?!\d))+|\d+)(?:\.\d{1,2}(?!\d))?")
 CUT_SHORT = "Its evaluations stopped partway, because the round had spent its limit."
 UNGRADED = (
     "The judge graded nothing in one of its two held-out evaluations, so there's not "
@@ -90,7 +91,7 @@ CUT_OFF = "The agent's service stopped while the round was being worked."
 
 def names_a_claim(db: Connection, text: str) -> str | None:
     """Why a proposal can't be made, if it has a claim's id in it, or the number of a
-    claim in the queue. The improver never sees the number of any other claim."""
+    claim in the queue. The improver isn't sent a held-out claim's number."""
     queue = db.scalars(select(claims.c.claim_id).where(claims.c.run_id.is_(None)))
     numbers = {claim_id.split("-")[1] for claim_id in queue}
     written = [found[0] for found in CLAIM_ID.finditer(text)]
