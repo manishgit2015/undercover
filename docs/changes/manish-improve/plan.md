@@ -4,7 +4,7 @@
 | --- | --- |
 | Change | `manish-improve`, from `intent.md` in this folder |
 | Written | December 28, 2026, against `manish-swarm` at `b6b2217` |
-| Status | **Approved by the forward deployed engineer on December 28, 2026** ("Approve as recommended"): the recommendations in section 2 and the decisions in section 3, with the changes to the documents in sections 6 and 7. Phases 1 and 2 are built |
+| Status | **Approved by the forward deployed engineer on December 28, 2026** ("Approve as recommended"): the recommendations in section 2 and the decisions in section 3, with the changes to the documents in sections 6 and 7. All six phases are built |
 | Builds on | `manish-swarm` at `b6b2217`, which isn't merged yet and must be merged first (section 2, question 1) |
 
 > SIDENOTE: For consistency with the course, please read `labs/week2day5.ipynb` and build the judge, the configuration's versions and the improver in the same style as the lab. Where the lab and this brief differ, follow the brief. Include this sidenote in your plan too.
@@ -233,16 +233,16 @@ How it differs from the design in section 4, with nothing changed in what a hand
 
 - [x] Every page has the same header, spacing, buttons and tables, and loading, empty and error states that say what to do next
 - [x] Nothing on the existing pages works differently, apart from the sign-off. Their tests pass with only the sign-in added, except that the sign-off's now expects the date as well as the time
-- [ ] The documents in section 6 describe the product as built
+- [x] The documents in section 6 describe the product as built
 - [x] `npm run check` passes with `.env` moved away. Its three parts ran side by side
-- [ ] **Live, after one reseed.** You sign in as Dana. Two rounds: the first proposal rejected with a reason, the next approved, and the rest approved
-- [ ] The rounds show their scores, verdicts and costs, the Configuration page its versions, and Langfuse's API one session for each round
-- [ ] Report how far version 1's two held-out runs differed on each measure, beside its noise and tolerance
-- [ ] A dispatch with 25 agents on the current version, then `uv run -m scoring`, which costs nothing
-- [ ] You sign in as Marcus, who can't sign off a held payout or change a setting. Then as Dana, and the same payout is signed off and paid
-- [ ] At most 12 database connections, and nothing from the held-out answer key in any step or prompt
+- [x] **Live, after one reseed.** You sign in as Dana. Two rounds: the first proposal rejected with a reason, the next approved, and the rest approved
+- [x] The rounds show their scores, verdicts and costs, the Configuration page its versions, and Langfuse's API one session for each round
+- [x] Report how far version 1's two held-out runs differed on each measure, beside its noise and tolerance
+- [x] A dispatch with 25 agents on the current version, then `uv run -m scoring`, which costs nothing
+- [x] You sign in as Marcus, who can't sign off a held payout or change a setting. Then as Dana, and the same payout is signed off and paid
+- [x] At most 12 database connections, and nothing from the held-out answer key in any step or prompt
 - [x] Screenshots of every page in both modes. A fresh subagent reviews them once as a senior product designer, and I fix what it finds. Section 9 says what it found and what I left
-- [ ] Report what the live checks spent
+- [x] Report what the live checks spent
 - [ ] Then, when you ask: the independent review, its fixes and `docs/IMPROVE.md`
 
 **Cost.** About $0.40 for the live runs: two rounds of about $0.10 each, about $0.08 for version 1's first evaluations, $0.03 for the dispatch, and room for a dearer version. The brief's ceiling is $1. The key's limit is $2 a day. Any further paid run needs your word.
@@ -307,3 +307,12 @@ The brief changes several approved requirements, so approving this plan approves
 - **Fixed:** the reject and stop buttons no longer look like approval, an evaluation's copy says it's never paid and sits under the scoreboard, every field has a visible edge, decisions and sign-offs show their date, an open round no longer says "No change tried", a handler isn't told twice what they can't do, a diff's line numbers are readable, an evaluation leads with its scores, and the pages say what the held-out claims are.
 - **For the engineer to decide**, in `docs/specs/governance.md`: a question before a sign-off, claims that need a handler first in the queue, and the contrast of the brand's Cerulean and Raspberry chips.
 - **Left as it is:** the form that starts a dispatch stays usable while one shows as running, because a dispatch that crashed shows as running until the next start. The settings' amounts are typed as plain numbers. The agent's steps keep their tool names, which are optional points.
+
+**The live runs**, December 28, 2026. `live-run.md` in this folder has every figure.
+
+- **Two rounds**, for $0.1712 and $0.0852. Both new versions were rolled back because no measure improved by more than the noise, so version 1 is still in use.
+- **Version 1's two held-out runs** differed by 4 points of accuracy (noise 10, tolerance 10), 0.04 of the grade (0.15, 0.15), 2% of the cost per claim (15%, 100%) and **20% of the time per claim (15%, 25%), which is more than its noise** (Q-19).
+- **The dispatch with 25 agents** scored 88% on the decision, 88% on the payout and approved none that the handlers declined. The decision misses its target of 90%, so RB-14 holds for this change too.
+- **Signing off:** Marcus couldn't, on the page. Dana could, and the payout was paid 3 seconds later. The backend's own refusal of Marcus is covered by tests, not tried live.
+- **At most 9 connections**, one Langfuse session for each round, and nothing from the held-out answer key in any step or prompt.
+- **Spent:** $0.2842, by our records and by OpenRouter's.

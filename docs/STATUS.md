@@ -9,9 +9,9 @@ The product is built as `docs/SPEC.md` describes it. **`manish-swarm` is built**
 - a form on the queue page that starts a dispatch
 - evaluations on copies of our labelled claims, scored by the backend and compared on a Scoreboard page
 
-**One thing stands between it and a release.** The live runs of December 27, 2026 are below:
+**One thing stands between it and a release,** and it holds for `manish-improve` too:
 
-- **It misses its quality targets:** every one on the queue, and one of three on the held-out claims. The engineer reported that the head of claims operations accepted the shortfall. `docs/REVIEW.md` blocks a release until that's recorded in their own words, or the scores meet the targets (RB-14).
+- **It misses its quality targets.** On December 27, 2026 it missed every one on the queue, and one of three on the held-out claims. The engineer reported that the head of claims operations accepted that shortfall. On December 28, 2026, with `manish-improve`, it missed the decision's target on the queue, and the decision's and the payout's on the held-out claims. `docs/REVIEW.md` blocks a release until their acceptance is recorded in their own words, or the scores meet the targets (RB-14).
 
 Reseed once after updating, because the tables have changed.
 
@@ -75,7 +75,7 @@ Every change is reviewed against `docs/REVIEW.md`, the quality and governance co
 - **The review agent:** `.claude/agents/pr-reviewer.md`, a read-only Claude Code subagent. Ask for "a review of this branch" or "a review of pull request 12", and it returns a report with a verdict: approve, changes requested or blocked. It reruns the checks in section 9 of `docs/REVIEW.md` itself.
 - **Protected paths:** a change to the spec, the brief, the data, the instructions, the build configuration or the course's folders needs its owner's recorded approval (R-PROC-03).
 
-On December 28, 2026, every part of `npm run check` passed with `.env` moved away, on change `manish-improve`: 646 Python tests with 99% coverage, 85 dashboard tests with every line covered, and 17 end-to-end tests.
+On December 28, 2026, every part of `npm run check` passed with `.env` moved away, on change `manish-improve`: 646 Python tests with 99% coverage, 85 dashboard tests with every line covered, and 17 end-to-end tests. After the live runs, the dashboard and end-to-end parts passed again with the header's links fixed on narrow screens.
 
 On December 25, 2026, the section 9 checks passed on this branch, with `.env` moved away: `npm run check`, the answer-key, secrets and threshold checks, `uv lock --check`, `npm ls --all` and `npm audit --audit-level=high`. The audit first failed on a new high-severity advisory for `parse5` (GHSA-wp8c-jm64-5g84), which only the dashboard's tests use. The engineer approved `npm audit fix` that day, which changed `package-lock.json` only: `parse5` to 8.1.1, `entities` to 9.0.0 and `semver` to 6.3.2. All the checks then passed again. The audit still reports 3 moderate advisories in `vitest` 5.0.2 and its packages, which `npm audit fix` leaves. `vitest` 5.1.2 is out, and is outside the affected versions.
 
@@ -104,60 +104,46 @@ The tests run on SQLite, so the fixes that depend on Postgres were also checked 
 
 ## Last live run
 
-On December 27, 2026, on Supabase after a reseed, with `openai/gpt-6-luna` at low reasoning effort. The runs' figures are in `docs/changes/manish-swarm/live-run.md`. They cost $0.106 in all.
+On December 28, 2026, on Supabase after a reseed, with `openai/gpt-6-luna` at low reasoning effort and 25 claim agents at once: two improvement rounds, a dispatch of the queue, and a sign-off. Every run's figures are in `docs/changes/manish-improve/live-run.md`. They cost $0.28 in all.
 
-**The queue.** A dispatch with 3 claim agents was killed after 13 claims, with 3 in progress. One with 25 then finished those and worked the other 9, in 46 seconds. All 25 claims were decided: 17 approve, 4 decline and 4 refer. The 3 approvals over $1,000 waited for sign-off, the other 14 were paid, and none was left in progress.
+**The rounds.** Both new versions were rolled back, so version 1 is still the one in use. The first proposal of round 1 was rejected with a reason, and the next one followed it. Both rounds' new recipes were approved.
 
-`uv run -m scoring` on it **missed every target** and exited 1:
-
-| Measure | Result | Target (NFR-QUAL-01) | December 25, 2026, with DeepSeek V4.1 Flash |
+| Held-out claims, average of two evaluations | Version 1 | Version 2, round 1 | Version 3, round 2 |
 |---|---|---|---|
-| Decision matches the handler | 88% (22 of 25) | At least 90% | 92% |
-| Payout matches the handler | 84% (21 of 25) | At least 85% | 92% |
-| Handler-declined claims approved | 1 | 0 | 0 |
-| Routine claims (15) | Decision 93%, payout 93% | | 100%, 100% |
+| Accuracy | 82% | 84% | 82% |
+| Grade, of 3 | 1.17 | 1.21 | 1.15 |
+| Cost per claim | $0.0011 | $0.0011 | $0.0011 |
+| Time per claim | 81 s | 74 s | 88 s |
+| Verdict | In use | Rolled back: no measure improved by more than the noise | The same |
+
+- **The held-out claims did their job.** On the evaluation set, which the improver learns from, version 3 raised the decision from 84% to 92%. On the held-out claims it changed nothing.
+- **Time varies more than its noise setting.** Two runs of version 1 differed by 20% in time per claim, and two of version 3 by 19%, against a noise of 15%. So a version could be kept for a gain in time that's only chance (Q-19). The other measures stayed within their noise.
+- **The grade hardly tells versions apart.** The judge gave a C to most explanations, and the averages ran from 1.05 to 1.22 of 3.
+
+**The queue.** A dispatch on version 1 decided all 25 claims in 109 seconds: 14 approve, 7 decline and 4 refer. One payout waited for sign-off, and the rest were paid at once. `uv run -m scoring` on it **missed one target** and exited 1:
+
+| Measure | Result | Target (NFR-QUAL-01) | December 27, 2026 |
+|---|---|---|---|
+| Decision matches the handler | 88% (22 of 25) | At least 90% | 88% |
+| Payout matches the handler | 88% (22 of 25) | At least 85% | 84% |
+| Handler-declined claims approved | 0 | 0 | 1 |
+| Routine claims (15) | Decision 93%, payout 93% | | 93%, 93% |
 | Hard claims (5) | Decision 80%, payout 80% | | 80%, 80% |
-| Manual claims (5) | Decision 80%, payout 60% | | 80%, 80% |
-| Reasons of two or three sentences | 25 of 25 | None | 10 of 25 |
+| Manual claims (5) | Decision 80%, payout 80% | | 80%, 60% |
+| Reasons of two or three sentences | 24 of 25 | None | 25 of 25 |
 | Sections that name the wording | 25 of 25 | | 25 of 25 |
 
-Which claims it missed stays out of the documents (SEC-03). The instructions weren't changed to chase the scores. This was one run, and the model's answers vary from run to run. The engineer reported that the head of claims operations accepted them for this change. That isn't recorded in their own words, and they haven't yet confirmed the targets.
+Which claims it missed stays out of the documents (SEC-03). On the held-out claims, version 1's two evaluations scored 80% and 84% on both the decision and the accuracy, below both targets, and approved none that the handlers declined. The head of claims operations hasn't accepted these scores (RB-14).
 
-**The evaluations.** The queue was the same before and after each.
-
-| Evaluation | Decision accuracy | Accuracy | Cost of mistakes | Straight through | Cost per claim | Time per claim |
-|---|---|---|---|---|---|---|
-| Held-out set, tiny five, 5 at once | 100% | 100% | $0 | 80% | $0.0011 | 25 s |
-| Evaluation set, 25 at once. **Spoiled, don't use** | 40% | 40% | $750 | 16% | $0.0008 | 119 s |
-| Evaluation set again, 25 at once, on the fixed backend | 88% | 80% | $522 | 88% | $0.0011 | 74 s |
-| Held-out set, all 25, 25 at once | 88% | 88% | $1,666 | 88% | $0.0011 | 70 s |
-
-Neither of the last two approved a claim that the handlers declined. On the held-out claims only the decision misses its target, by one claim. The queue's 25 claims scored 84% on payouts as a dispatch and 80% as an evaluation, so one run's score can move by a claim or two.
-
-**What the runs found,** each fixed with a test that failed before:
-
-- **The backend stalled with 25 claims at once.** More than 40 requests at once filled every thread of the server, so the ones holding a connection couldn't finish. Most of that evaluation's claims failed twice for want of an answer, so its scores say nothing about the agent. Requests now wait without holding a thread (EC-34). A rehearsal of the same evaluation, with a stub model and Supabase's delay, then finished with no failure, and no answer took over 3.6 seconds. The two evaluations of 25 since then had no failure and no timeout.
-- **A claim killed at an unlucky moment was failed by mistake.** Of the 3 claims in progress at the kill, 2 carried on as the same attempt. The third had saved a step's result but not yet moved on, and was failed once, then worked afresh and decided. Such a claim now carries on too (EC-33).
-
-**Speed (NFR-PERF-01).** A claim took 23 seconds on average with 3 at once, and 36 with 12 at once. Where the time went, from the traces:
-
-| Average for a claim | 3 at once | 12 at once |
-|---|---|---|
-| The model | 7.6 s | 7.1 s |
-| Tools, which call the backend | 6.1 s | 12.7 s |
-| Recording steps, cost and time after each model call | 4.4 s | 9.4 s |
-| Saving progress, and the rest | 3.9 s | 4.8 s |
-| Paying | 0.5 s | 1.1 s |
-
-So the extra time is spent waiting for the backend, which has 4 connections, and each statement is a trip to Supabase. **With 25 at once, a claim took 72 seconds on average, and none of the 50 finished within the proposed 60.** The whole evaluation is still quicker: 25 claims in under 90 seconds. For a quick answer on each claim, choose a smaller N.
-
-- **Tokens and cost (NFR-COST-01):** 488,144 tokens and $0.027 for the queue's 25 claims.
-- **A sign-off** was paid after 3.8 seconds.
-- **Connections:** at most 9 of Supabase's 15 during the dispatch with 25, and 11 just after it with the checks connected, against our limit of 12. No claim in it failed for want of one. They were counted with a query every 5 seconds, because the Supabase MCP server wasn't signed in. During the two clean evaluations of 25 there were at most 8. The spoiled one was counted for its first 46 seconds only: 11, with the checks connected too.
-- **Langfuse:** its API finds the dispatch's 12 claims by the tag `dispatch-2`. Run numbers start again after a reseed, so look at the time as well.
+- **Speed (NFR-PERF-01):** with 25 at once a claim took 79 seconds on average, 95% took under 88, and none finished within the proposed 60. The time goes on waiting for the backend's 4 connections, as on December 27. For a quick answer on each claim, choose a smaller N. The dashboard's pages also took 5 to 7 seconds to load during an evaluation.
+- **Tokens and cost (NFR-COST-01):** 529,774 tokens and $0.028 for the queue's 25 claims.
+- **The sign-off:** Marcus Oyelaran couldn't sign off the held payout, change a setting or start a round. Dana Whitfield signed the payout off, and it was paid 3 seconds later.
+- **Connections:** at most 9 of Supabase's 15, against our limit of 12.
+- **The answer key:** none of the 9,241 steps held anything of the handlers' decisions, and nothing the improver saw held a held-out claim's answer.
+- **Langfuse:** one session for each round's improver.
 - **Browser checks** used the browser in the coding agent's app, since the Playwright MCP server didn't start.
 
-Earlier runs are in their changes' folders: `docs/changes/manish-durable/live-run.md` for December 25, 2026.
+Earlier runs are in their changes' folders: `docs/changes/manish-swarm/live-run.md` for December 27, 2026, and `docs/changes/manish-durable/live-run.md` for December 25.
 
 ## Known limits
 
@@ -174,9 +160,9 @@ The gaps the specification marks, and what became of each:
 | EC-08: a section that isn't in the wording isn't refused | Reported in scoring, as Q-08 (b) proposes: 25 of 25 named the wording in the last run |
 | OBS-04: no run record of model, time and tokens per claim | Closed: each piece of work on a claim records its time, and each model call its tokens and cost |
 | NFR-CONC-01: one run at a time | Closed for one machine: a second run is refused (FR-AGT-29). One run works up to 25 claims at once |
-| FR-AGT-06: reasons of two or three sentences | Met in the last run, 25 of 25, against 10 of 25 on December 25, 2026. It's measured, not enforced (Q-09) |
-| NFR-QUAL-01: the quality targets | Open: missed by the queue on every measure, and by the held-out claims on the decision. The head of claims operations is reported to have accepted that for change `manish-swarm`, not yet in their own words |
-| NFR-PERF-01: 95% of claims within 60 seconds | Open at 25 at once: missed, with 72 seconds on average and none of 50 claims within 60. Met by the queue, with up to 12 at once. More connections, or a database nearer the product, would shorten it |
+| FR-AGT-06: reasons of two or three sentences | 24 of 25 in the last run, against 25 of 25 on December 27, 2026 and 10 of 25 on December 25. It's measured, not enforced (Q-09) |
+| NFR-QUAL-01: the quality targets | Open: in the last run the queue missed the decision's target, and the held-out claims the decision's and the payout's. The head of claims operations is reported to have accepted the scores of change `manish-swarm`, not yet in their own words, and hasn't been asked about these |
+| NFR-PERF-01: 95% of claims within 60 seconds | Open at 25 at once: missed, with 79 seconds on average in the last dispatch and no claim within 60. Met with up to 12 at once, on December 27, 2026. More connections, or a database nearer the product, would shorten it |
 | FR-PAY-07: several items on one line | Accepted for now (D-22), and open: the limit counts them at the same price each, so a line can hide an item over the limit, and the claim could be overpaid. Telling the agent to split them changes what the model reads, so it needs a scoring run |
 | SEC-13: the agent and the backend share one database user | Open: a user of its own is proposed for the move to the cloud |
 | OBS-06: the scoring report isn't saved | Open: G-06 not approved. Rerun `uv run -m scoring` against the backend to see it again |

@@ -254,6 +254,7 @@ Money is a floating-point number rounded to cents (ADR-06). Switching to integer
 - **Work survives a restart.** A claim that's stopped by a crash, a kill or Ctrl+C carries on in the next dispatch from its last saved step, with no failure counted (ADR-20).
 - **A round can wait.** Its pause is saved, so it survives a restart and holds nothing up. A round that was at work when the service stopped is stopped, and the version in use stays (FR-IMP-21).
 - **Connections are bounded.** The backend uses at most 4 of Supabase's connections, and each process of the agent 4, against a pool of 15. The backend lets in as many requests at once as it has connections, and the rest wait without holding a thread, so a burst from 25 claim agents can't stall it (EC-34).
+- **Measured on December 28, 2026, on Supabase:** a dispatch of 25 claims with 25 claim agents took 109 seconds, and a claim 79 seconds on average, over the proposed 60 (NFR-PERF-01). A sign-off was paid after 3 seconds. Supabase had at most 9 connections open, over two improvement rounds and the dispatch.
 - **Measured on December 27, 2026, on Supabase:** a dispatch of 12 claims with 25 claim agents allowed took 46 seconds, against 383 seconds for its claims one after another. A claim took 36 seconds on average in it, and 23 with 3 at once, and the extra time was spent waiting for the backend. With 25 at once a claim took 72 seconds on average, over the proposed 60, and all 25 were done in under 90 seconds (NFR-PERF-01). A sign-off was paid after 3.8 seconds. Supabase had at most 9 connections open during it. API reads were measured on December 25, 2026: a p95 of 2.2 ms on SQLite, against a 200 ms target, and 438 ms on Supabase, where each query is a trip over the internet (NFR-PERF-02).
 - **Limits to scaling.** The fixed localhost URLs (Q-11), the polling dashboard and one run at a time all suit one machine. The records and the claim agent's progress are already on a server database, so what several runs at once still need is a way to share the unfinished claims: without one, a second run would carry on with a claim the first is still working, so it's refused.
 
@@ -296,8 +297,9 @@ Assumptions in this document, each from the spec (section 16):
 
 Unresolved, and owned by UnderCover or the engineer:
 
-- **The quality targets:** the last dispatch missed all three (NFR-QUAL-01). The engineer reported on December 27, 2026 that the head of claims operations accepted the shortfall, which isn't recorded in their own words yet.
+- **The quality targets:** the last dispatch missed one of three, and the held-out claims two (NFR-QUAL-01). The engineer reported on December 27, 2026 that the head of claims operations accepted the shortfall of change `manish-swarm`, which isn't recorded in their own words yet. They haven't been asked about the scores of change `manish-improve`.
 - **Q-18:** which accuracy a new version must reach, the improver's objective or NFR-QUAL-01's targets.
+- **Q-19:** whether the noise on the time per claim is set too low, since the same version's runs differ by more.
 - **Q-13 (also for Supabase and Langfuse, which now hold claim data):** whether claim data may go to an outside model provider, and how long steps are kept. It must be decided before any real claim.
 - **Q-06:** what happens to a referred claim. Today it shows as decided.
 - **Q-07 and Q-10:** payout caps beyond the $1,000 hold, and money as floats.
