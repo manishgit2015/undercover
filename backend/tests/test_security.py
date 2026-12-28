@@ -50,7 +50,9 @@ def test_only_one_file_names_the_answer_key_and_nothing_imports_scoring():
 
 def every_response(client) -> list[str]:
     """Every read the API offers, for every claim, after the queue is decided."""
-    texts = [client.get(path).text for path in ("/api/claims", "/api/handlers")]
+    texts = [
+        client.get(path).text for path in ("/api/claims", "/api/signed-in-handler")
+    ]
     texts.append(client.get("/api/instructions").text)
     for summary in client.get("/api/claims").json():
         claim = client.get(f"/api/claims/{summary['claim_id']}").json()

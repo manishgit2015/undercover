@@ -169,6 +169,13 @@ class Handler(BaseModel):
     can_approve_over_limit: bool
 
 
+class HandlerRecord(Handler):
+    """A handler as the database keeps them. Their email address, which finds them
+    when they sign in, is in no response."""
+
+    email: str
+
+
 class Step(BaseModel):
     step_id: int
     thread_id: str
@@ -379,10 +386,6 @@ class PayoutRequest(BaseModel):
 
 class PaymentRequest(BaseModel):
     amount: Dollars = Field(gt=0, description="The approved payout in US dollars")
-
-
-class SignOffRequest(BaseModel):
-    handler_id: Words
 
 
 class FailRequest(BaseModel):

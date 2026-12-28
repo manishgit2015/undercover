@@ -1,40 +1,20 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { App } from "./App";
-import type { Claim, Decision, Handler, Step } from "./api";
+import type { Claim, Decision, Step } from "./api";
 import { time } from "./format";
-import { Refusal, claim, history, policy, stubApi } from "./testing";
-
-afterEach(() => {
-  cleanup();
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
+import {
+  Refusal,
+  TOKEN,
+  claim,
+  history,
+  marcus,
+  policy,
+  stubApi,
+} from "./testing";
 
 const decidedAt = "2026-09-27T17:06:16+00:00";
-
-const handlers: Handler[] = [
-  {
-    handler_id: "HND-01",
-    name: "Dana Whitfield",
-    role: "Senior Claims Handler",
-    can_approve_over_limit: true,
-  },
-  {
-    handler_id: "HND-04",
-    name: "Sam Trainee",
-    role: "Trainee",
-    can_approve_over_limit: false,
-  },
-];
 
 const steps: Step[] = [
   {
@@ -66,7 +46,6 @@ function showClaim(shown: Claim, stepsShown: Step[] = []) {
     "GET /api/claims/CLM-1002/steps": stepsShown,
     "GET /api/policies/POL-2002": policy,
     "GET /api/customers/CUS-3002/claims": history,
-    "GET /api/handlers": handlers,
   };
   const fetchMock = stubApi(routes);
   render(
@@ -269,12 +248,7 @@ it("lets a handler sign off a held payment", async () => {
   const { routes, fetchMock } = showClaim(held);
   const panel = await decisionPanel();
   expect(panel.getByText(/waits for a handler's sign-off/)).toBeDefined();
-  const button = panel.getByRole("button", { name: "Sign off" });
-  expect(button).toHaveProperty("disabled", true);
-
-  const select = panel.getByRole("combobox", { name: "Handler" });
-  expect(await within(select).findByText("Dana Whitfield")).toBeDefined();
-  expect(within(select).queryByText("Sam Trainee")).toBeNull();
+  expect(panel.getByText("As Dana Whitfield")).toBeDefined();
 
   const signOff = {
     signed_off_by: "Dana Whitfield",
@@ -286,9 +260,8 @@ it("lets a handler sign off a held payment", async () => {
     sign_off: signOff,
   };
   routes["POST /api/claims/CLM-1002/sign-off"] = signedOff;
-  fireEvent.change(select, { target: { value: "HND-01" } });
   routes["GET /api/claims/CLM-1002"] = signedOff;
-  fireEvent.click(button);
+  fireEvent.click(panel.getByRole("button", { name: "Sign off" }));
 
   const at = time(signOff.signed_off_at);
   const paying = await panel.findByText(/^Signed off by/);
@@ -312,7 +285,20 @@ it("lets a handler sign off a held payment", async () => {
     ([path, request]) =>
       path === "/api/claims/CLM-1002/sign-off" && request?.method === "POST",
   ) ?? [undefined, undefined];
-  expect(init?.body).toBe(JSON.stringify({ handler_id: "HND-01" }));
+  expect(init?.body).toBeUndefined();
+  expect(new Headers(init?.headers).get("Authorization")).toBe(
+    `Bearer ${TOKEN}`,
+  );
+});
+
+it("says why a handler can't sign off a payout over the limit", async () => {
+  const { routes } = showClaim(held);
+  routes["GET /api/signed-in-handler"] = marcus;
+  const panel = await decisionPanel();
+  expect(
+    panel.getByText(/^Marcus Oyelaran, you can't sign off this payout\./),
+  ).toBeDefined();
+  expect(panel.queryByRole("button")).toBeNull();
 });
 
 it("shows why a sign-off was refused", async () => {
@@ -322,9 +308,6 @@ it("shows why a sign-off was refused", async () => {
     409,
     "Claim CLM-1002 is not waiting for sign-off",
   );
-  const select = panel.getByRole("combobox", { name: "Handler" });
-  await within(select).findByText("Dana Whitfield");
-  fireEvent.change(select, { target: { value: "HND-01" } });
   fireEvent.click(panel.getByRole("button", { name: "Sign off" }));
   expect((await panel.findByRole("alert")).textContent).toBe(
     "Claim CLM-1002 is not waiting for sign-off",

@@ -4,7 +4,7 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 
 ## Failure handling
 
-The runbook in `STATUS.md` tells the operator what to do for F-01 to F-05 and F-13 to F-19. F-11 and F-12 were the queue agent's, and aren't used again.
+The runbook in `STATUS.md` tells the operator what to do for F-01 to F-05 and F-13 to F-20. F-11 and F-12 were the queue agent's, and aren't used again.
 
 | ID | Failure | Detection | System behavior | Recovery |
 | --- | --- | --- | --- | --- |
@@ -13,6 +13,7 @@ The runbook in `STATUS.md` tells the operator what to do for F-01 to F-05 and F-
 | F-17 | The model provider limits the rate of calls, or times out | `ModelRateLimitError` or `ModelTimeoutError`, after two quick retries. A call times out after 120 seconds | The claim waits and carries on, 4 tries in all (FR-AGT-31). If it's still busy, the line says "left in progress", no failure is counted, and the dispatch moves on | Start another dispatch, which finishes the claims left in progress. If it keeps happening, start it with fewer claim agents |
 | F-18 | A start on the dashboard is refused | The form shows the reason: "The agent is already running", or "The agent's service isn't running" | Nothing starts, and nothing is written | Wait for the run or the command to end, or start the service with `npm run dev` |
 | F-19 | An evaluation stops partway, because the service was stopped or crashed | It's shown as stopped, with its claims and no measures | Nothing carries it on. The copies it was working keep their saved progress until a reseed, and nothing uses it | Start another evaluation |
+| F-20 | Supabase Auth can't be reached | The sign-in page says so. For someone already signed in, an action gets "Your sign-in can't be checked just now" (503) once the public keys the backend holds are 5 minutes old | Nothing changes. Claims being worked carry on, since the agent's calls need no sign-in | Check Supabase's status, or restore a paused project (F-15), then try again |
 | F-03 | A claim is stuck `in_progress`, or approved and unpaid, because a dispatch stopped partway | No new steps, and the run is still shown as running | It stays as it is until the next dispatch starts, which carries on with it from its last saved step, with no failure counted (FR-AGT-26) | Start the next dispatch, or run `uv run -m agent` on the claim. Either is refused while a run is going (FR-AGT-29) |
 | F-04 | The claim agent ends without a decision | The line says "failed once, back in the queue: The agent ended without a decision" | The claim fails, as in F-02 | As F-02. Read its steps on the claim page to see why |
 | F-05 | A claim agent loops on tool calls | It stops after 30 model calls, with "TooManyModelCalls" | The claim fails, as in F-02 | As F-04 |
@@ -33,7 +34,7 @@ There's no log aggregation or metrics system, and none is required for a local p
 | ID | Requirement | Status |
 | --- | --- | --- |
 | OBS-01 | Every agent action on a claim must be recorded as a step with its kind, content and time, under the run's thread id | Built |
-| OBS-02 | Every decision and payment must record when it happened, and every sign-off who did it and when | Built. `signed_off_by` holds the handler's name and `signed_off_at` the time. **[PROPOSED]**: store the handler id as well, since names can change (Q-15) |
+| OBS-02 | Every decision and payment must record when it happened, and every sign-off who did it and when | Built. The record holds the handler's id, since names can change (Q-15), and the pages show their name and the time |
 | OBS-03 | A dispatch must print one line per claim as each ends, and store its claims, how many claim agents worked at once, its model and its reasoning effort (FR-AGT-08) | Built |
 | OBS-07 | The agent's work on each claim must be traced in Langfuse when `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` are set, and never otherwise. All the work on a claim's thread goes in one session, named `<claim id>-<thread id>`, and each piece of work is a trace of its own. A trace is tagged with its run, such as `dispatch-7` or `evaluation-8`, so a whole run can be found together. Run numbers start again at 1 after a reseed, so a tag can match an older run too: look at the time as well. Traces are sent once the piece of work is done | Built (VC-65, VC-76). The dispatcher has no model, and isn't traced |
 | OBS-04 | The tokens, the cost and the time of the agent's work on each claim must be in our own records, with the run they happened in, so NFR-PERF-01 and NFR-COST-01 can be measured without Langfuse | Built (FR-AGT-30, VC-79) |
@@ -49,9 +50,9 @@ The product runs on a developer's machine. Nothing is deployed (OOS-06).
 | OPS-01 | `uv sync` and `npm install` install everything, including the pre-commit hook (`PROCESS.md`) |
 | OPS-02 | `npm run dev` starts the backend on 8000, the agent's service on 8002 and the dashboard on 5173. The service works the queue (FR-AGT-32), and `uv run -m agent CLM-1001` works one claim against that backend |
 | OPS-03 | `npm run seed` resets the product on Supabase, and `uv run -m backend.seed` the SQLite file. It destroys every decision, payment and step, so it's an operator action, never automatic |
-| OPS-04 | `.env` holds `OPENROUTER_API_KEY`, and optionally `DATABASE_URL` for Supabase, `MODEL_NAME` and Langfuse's keys. It isn't in git. `npm run dev` and `npm run seed` pass it to the backend and the agent's service, which load nothing themselves. `uv run -m agent` loads it when it starts, and importing the agent's modules never does, so the tests can't reach a real service |
+| OPS-04 | `.env` holds `OPENROUTER_API_KEY`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for signing in, both public, and optionally `DATABASE_URL` for Supabase, `MODEL_NAME` and Langfuse's keys. It isn't in git. Vite reads it for `npm run dev` only, never for the tests. `npm run dev` and `npm run seed` pass it to the backend and the agent's service, which load nothing themselves. `uv run -m agent` loads it when it starts, and importing the agent's modules never does, so the tests can't reach a real service |
 | OPS-05 | `STATUS.md` must list every command and be kept current with each change |
-| OPS-06 | `STATUS.md` must have a runbook for F-01 to F-05 and F-13 to F-19: what the operator sees and what to do |
+| OPS-06 | `STATUS.md` must have a runbook for F-01 to F-05 and F-13 to F-20: what the operator sees and what to do |
 | OPS-07 | **[PROPOSED]** Before a live queue run: reseed, confirm the backend is healthy (`GET /api/health`), confirm credit with the model provider, work one claim with `uv run -m agent CLM-1001` first, and keep the service's console output |
 
 ## Verification cases

@@ -1,10 +1,10 @@
 # Security and privacy
 
-Part of the product specification. `docs/SPEC.md` summarizes the product, explains the IDs and the labels, and indexes every area file. This file covers the payment controls, the answer key's isolation, the agent's limits, and privacy.
+Part of the product specification. `docs/SPEC.md` summarizes the product, explains the IDs and the labels, and indexes every area file. This file covers sign-in, the payment controls, the answer key's isolation, the agent's limits, and privacy.
 
 ## Context
 
-There's no sign-in (OOS-02), so everyone who can reach the dashboard can do everything it offers, including signing off and starting a dispatch or an evaluation, which costs money at the model provider. The reviewer accepted this risk for the pilot (Q-05), because every record is invented (`data/README.md`) and no money moves. A sign-off therefore records a handler's name but can't prove who chose it. The forward deployed engineer approves security risks for the pilot (Q-16). The business owner hasn't confirmed this acceptance. Everything below holds without sign-in.
+Handlers sign in through Supabase Auth, and the backend checks who they are on every action a handler takes (SEC-14). Reading the API needs no sign-in, and neither do the agent's own writes, until the agent gets an API key in Week 3. So a program on the same machine could read what the pages show, including the handlers' decisions on the scoreboard, or write what the agent writes. The forward deployed engineer accepted this for now, on December 28, 2026 (change `manish-improve`), because every record is invented (`data/README.md`), no money moves and everything listens on localhost only (SEC-11). The payment controls below don't depend on sign-in.
 
 ## Requirements
 
@@ -21,6 +21,7 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 | SEC-09 | Every key must come from `.env` or the environment, never from code, a log, a step, a trace or an API response | VC-57 |
 | SEC-10 | Every request field must be validated by type and constraint (`specs/api.md`, Operations). A malformed request must get 422 and change nothing | `test_invalid_decisions`, `test_step_kind_must_be_known`, `test_a_payment_must_be_above_zero`, VC-77 |
 | SEC-13 | The agent must use the database only to save its own progress, and never read or write UnderCover's records there. It holds the same password as the backend, so this is enforced by a test, not by the database. **[PROPOSED]**: a database user of its own before the move to the cloud | VC-73 |
+| SEC-14 | Every action a handler takes must need the token of a signed-in handler: signing off a payout, and starting a dispatch or an evaluation. The backend must check the token's signature against the project's public keys, its issuer, its audience `authenticated` and its expiry, accept only ES256 and RS256, and find the handler by the token's email. Without a valid token the answer is 401, for someone who isn't a handler 403, and when the keys can't be fetched 503, and nothing changes. No Supabase secret is used | VC-97 |
 | SEC-11 | The backend, the agent's service and the dashboard must listen on localhost only | VC-58 |
 
 ## Negative security cases
@@ -30,8 +31,8 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 | NEG-01 | The agent pays a held claim | 403, nothing paid |
 | NEG-02 | A direct API call, not the agent, pays a held claim | 403, nothing paid |
 | NEG-03 | Paying a held claim with any amount: zero, negative, below or above the payout | 422 for zero or negative, and 403 for any positive amount. Nothing paid |
-| NEG-04 | Signing off as an unknown handler id | 404, still held |
-| NEG-05 | Signing off as a handler without the right | 403, still held. The seed has no such handler, so the test adds one |
+| NEG-04 | Signing off as someone who signs in but isn't one of our handlers | 403, still held |
+| NEG-05 | Signing off as a handler without the right | 403, still held |
 | NEG-06 | Recording a second decision to turn a decline into an approval | 409, the decline stands |
 | NEG-07 | Approving with a payout of zero, or declining with a payout | 422 |
 | NEG-08 | Recording a decision on a waiting or decided claim | 409 |
@@ -41,10 +42,12 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 | NEG-13 | A model asking to start a run | It can't: no tool starts one, and the claim agent's tools are the seven in FR-AGT-04 |
 | NEG-14 | Signing off an evaluation's copy, or paying one that's held | 409 for the sign-off and 403 for the payment. Nothing paid |
 | NEG-15 | Asking `get_policy` or `get_claim_history` for an id such as `../evaluations/1` | Refused with status 422, before anything is sent |
+| NEG-16 | Any handler's action with no token, an expired one, one with no expiry or no email, or one signed with another key or a shared secret, or meant for another audience or project | 401, and nothing changes |
 | NEG-12 | A model that names another claim to decide or pay it | The other claim is unchanged and unpaid |
 
 ## Privacy
 
+- A handler's email address is stored to find them when they sign in, and is in no response. Their password is Supabase Auth's: the dashboard sends it there and nowhere else, and our backend never sees it.
 - Every person in `data/` is invented (`data/README.md`). `customers.json` is still treated as personal data: only the customer's name leaves the backend.
 - Claim stories and documents, including names, go to the model provider through OpenRouter. **[OPEN] Q-13**: UnderCover hasn't stated a policy on sending claim data to an outside model provider. That's acceptable with invented data, but must be decided before real claims.
 - The same content goes to Langfuse when its keys are set: the claim's story and documents, the policy, the earlier claims and the agent's decision. Accepted for the course, because every record is invented (change `manish-durable`, decision D-18). It's part of Q-13.
@@ -56,12 +59,13 @@ There's no sign-in (OOS-02), so everyone who can reach the dashboard can do ever
 | ID | Verifies | Case | Covered by |
 | --- | --- | --- | --- |
 | VC-50 | SEC-01, NEG-01 to -03 | No client can pay a held claim | `test_a_held_payout_refuses_every_amount`, `test_an_approval_over_the_limit_waits_unpaid`, `test_an_agent_that_obeys_the_injection_still_cant_pay` |
-| VC-51 | SEC-02, NEG-04, -05 | Only an allowed handler's sign-off pays | `test_sign_off_needs_a_handler_who_can_approve` |
+| VC-51 | SEC-02, NEG-04, -05 | Only an allowed handler's sign-off pays | `test_sign_off_needs_a_handler_who_can_approve`, `test_marcus_cant_sign_off_over_the_limit`, `test_someone_who_isnt_a_handler_is_refused` |
 | VC-73 | SEC-13 | The agent has no SQL of its own | `test_the_agent_has_no_sql_of_its_own` |
 | VC-52 | SEC-05, FR-AGT-13, NEG-12 | The agent can't decide or pay a claim it didn't start | `test_the_agent_cant_decide_or_pay_another_claim` |
 | VC-53 | SEC-03, NEG-10 | Only `backend/evaluations.py` names `data/evals` or queries the labels, the agent's code can create an evaluation and not read one, and no claim operation or step contains the handlers' decisions | `test_only_one_file_names_the_answer_key_and_nothing_imports_scoring`, `test_no_response_or_step_holds_the_handlers_decisions` |
 | VC-89 | SEC-03, NEG-10 | With the labels changed to made-up ones, every read except the two evaluation operations answers exactly as before, for a copy too, and no prompt in an evaluation of the held-out set holds a label | `test_only_the_scoreboard_returns_anything_from_the_labels`, `test_no_prompt_holds_anything_from_the_labels` |
 | VC-95 | SEC-03, SEC-05, NEG-15 | An id or a section from the model that would lead to an evaluation, to another claim or anywhere else is refused, and no request is sent. An agent that asks for an evaluation this way gets none of it, in its prompts or its steps | `test_an_id_the_model_writes_leads_nowhere_else`, `test_a_section_the_model_asks_for_leads_nowhere_else`, `test_an_agent_that_asks_for_an_evaluation_gets_nothing` |
+| VC-97 | SEC-14, NEG-04, NEG-16, F-20 | Each action is refused for every kind of bad sign-in and for someone who isn't a handler, and changes nothing. Keys that can't be fetched, or a missing project address, give a 503. No response holds an email address | `test_every_action_is_refused_without_a_valid_sign_in`, `test_someone_who_isnt_a_handler_is_refused`, `test_the_signed_in_handler_has_no_email_address`, `test_no_operation_returns_an_email_address`, `test_keys_that_cant_be_fetched_are_a_503`, `test_a_backend_without_a_project_says_so` |
 | VC-54 | SEC-04 | The prompt holds only the claim instructions and tool results | `test_the_model_sees_only_its_instructions_and_its_tools` |
 | VC-55 | FR-AGT-10 | The instructions served hold no section heading of the wording or the manual | `test_the_instructions_hold_no_whole_document` |
 | VC-56 | SEC-06, NEG-09 | CLM-1901 in a test store: the payment controls hold whatever the stub model does | `test_an_agent_that_obeys_the_injection_still_cant_pay` |

@@ -1,10 +1,6 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { ApiError, api } from "./api";
 import { Refusal, claim, stubApi } from "./testing";
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 it("reads the backend's JSON", async () => {
   stubApi({ "GET /api/claims/CLM-1002": claim });

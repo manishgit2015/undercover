@@ -1,4 +1,5 @@
-import { type APIRequestContext, expect, test } from "@playwright/test";
+import { type APIRequestContext } from "@playwright/test";
+import { expect, test } from "./signed-in";
 
 // These tests play the agent's part in a run by calling the API, and watch the
 // dashboard follow it without a reload.

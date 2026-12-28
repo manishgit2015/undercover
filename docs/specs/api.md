@@ -22,7 +22,7 @@ All paths start with `/api`. There are 32 operations.
 | `get_claim` | GET `/claims/{claim_id}` | none | 200 `Claim` | 404 |
 | `get_policy` | GET `/policies/{policy_id}` | none | 200 `Policy` | 404 |
 | `get_claim_history` | GET `/customers/{customer_id}/claims` | none | 200 `PreviousClaim[]`, with no contact details | 404 |
-| `list_handlers` | GET `/handlers` | none | 200 `Handler[]` | none |
+| `get_signed_in_handler` | GET `/signed-in-handler` | none | 200 `Handler`, the one whose token the request carries | See Signed-in handlers |
 | `get_instructions` | GET `/instructions` | none | 200 `Instructions` | none |
 | `list_steps` | GET `/claims/{claim_id}/steps` | none | 200 `Step[]` in order | 404 |
 | `start_claim` | POST `/claims/{claim_id}/start` | `{"thread_id": str ≥1 char}` | 200 `Claim` | 404, 409 not waiting, 422 |
@@ -31,7 +31,7 @@ All paths start with `/api`. There are 32 operations.
 | `calculate_payout` | POST `/claims/{claim_id}/payout` | `{"benefit", "lines": CoveredLine[] ≥1, "paid_by_others" ≥0}` | 200 `Payout`, and nothing changes | 404, 422 |
 | `record_decision` | POST `/claims/{claim_id}/decision` | `{"decision", "payout" ≥0, "section" ≥1 char, "reason" ≥1 char}` | 200 `Claim`, also when this decision was recorded already | 404, 409 not in progress, or decided differently, 422 |
 | `pay_claim` | POST `/claims/{claim_id}/payment` | `{"amount" >0}` | 200 `Claim`, also when it was paid this amount already | 404, 409 not approved, 403 held, 422 wrong amount, 409 already paid another amount |
-| `sign_off_claim` | POST `/claims/{claim_id}/sign-off` | `{"handler_id": str ≥1 char}` | 200 `Claim`, now `in_progress` and signed off. The backend then tells the agent, which pays | 404 claim or handler, 409 a copy or not held, 403 handler not allowed |
+| `sign_off_claim` | POST `/claims/{claim_id}/sign-off` | none | 200 `Claim`, now `in_progress` and signed off by the signed-in handler. The backend then tells the agent, which pays | 404, 409 a copy or not held, 403 handler not allowed |
 | `fail_claim` | POST `/claims/{claim_id}/fail` | `{"reason": str ≥1 char}` | 200 `Claim`, now `waiting`, or `left_for_handler` on its second failure | 404, 409 not in progress or decided, 422 |
 | `start_work` | POST `/claims/{claim_id}/work` | `{"run_id": int \| null}` | 200 `Work`, on the claim's thread | 404 claim or run, 409 not started, 422 |
 | `record_model_call` | POST `/work/{work_id}/model-calls` | `{"input_tokens" ≥0, "output_tokens" ≥0, "cost" ≥0 \| null, "seconds" ≥0}` | 200 `ModelCall` | 404, 422 |
@@ -49,6 +49,8 @@ All paths start with `/api`. There are 32 operations.
 | `list_sections` | GET `/sections` | none | 200 `SectionRef[]`: the wording's sections, then the manual's | none |
 | `read_section` | GET `/sections/{document}/{number}` | none | 200 `Section` | 404 |
 
+**Signed-in handlers.** `get_signed_in_handler`, `sign_off_claim`, `start_dispatch` and `start_evaluation` need the header `Authorization: Bearer <token>`, with the access token Supabase Auth gave the dashboard. Before anything else in the last column they answer 401 without a valid token, 403 when it isn't one of our handlers', and 503 when it can't be checked (SEC-14).
+
 Request validation (422 for a malformed body, such as a zero or negative amount) happens first. Then the refusals are checked in the order listed in the last column, which VC-17 fixes for `pay_claim`. An id that breaks API-R5 gets 422 from any operation. A request that loses a race to change the same claim gets the same answer as one that arrived after the change (FR-LC-09).
 
 ## Status codes
@@ -57,11 +59,12 @@ Request validation (422 for a malformed body, such as a zero or negative amount)
 | --- | --- |
 | 200 | Done |
 | 202 | The agent's service was asked, and works in the background |
-| 403 | Not allowed: a payment held for sign-off, or a handler without the right to sign off |
+| 401 | The action needs a signed-in handler |
+| 403 | Not allowed: a payment held for sign-off, someone who isn't a handler, or a handler without the right to sign off |
 | 404 | The claim, policy, customer, handler, run or section doesn't exist, or there's no run yet |
 | 409 | Not allowed in the claim's or the run's current state |
 | 422 | The request is malformed or breaks a rule about its values |
-| 503 | The agent's service can't be asked |
+| 503 | The agent's service can't be asked, or a sign-in can't be checked |
 | 500 | A fault in the backend. Never expected, and always a defect |
 
 ## Data shapes
@@ -78,7 +81,7 @@ These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in s
 - **Instructions**: `claim`.
 - **Policy**: `policy_id`, `customer_id`, `plan`, `add_ons[]`, `purchased_on`, `sold_through`, `trip` (`destination`, `departs_on`, `returns_on`, `trip_cost`), `travelers[]`, `status`.
 - **PreviousClaim**: `claim_id`, `filed_on`, `incident_date`, `claim_type`, `summary`, `outcome`, `amount_paid`.
-- **Handler**: `handler_id`, `name`, `role`, `can_approve_over_limit`. The seeded handlers' email addresses are not stored or served.
+- **Handler**: `handler_id`, `name`, `role`, `can_approve_over_limit`. The email address that finds them when they sign in is stored and never served.
 - **Step**: `step_id` (rising), `thread_id`, `kind`, `content`, `created_at`.
 - **Work**: `work_id`, `claim_id`, `run_id` (or null), `thread_id`, `started_at`, `seconds` (or null until it's finished).
 - **ModelCall**: `call_id`, `work_id`, `input_tokens`, `output_tokens`, `cost` (or null), `seconds`, the time its piece of work had taken by then.

@@ -33,7 +33,7 @@ from backend.database import (
     settings,
 )
 from backend.evaluations import answer_rows
-from backend.models import Handler, Policy, PreviousClaim
+from backend.models import HandlerRecord, Policy, PreviousClaim
 
 # The tables LangGraph keeps the claim agent's progress in, next to ours.
 CHECKPOINTS = ("checkpoints", "checkpoint_blobs", "checkpoint_writes")
@@ -54,7 +54,7 @@ def read_records() -> dict[Table, list[dict[str, Any]]]:
                 "meal_allowance": company["meal_allowance_without_receipts"]["amount"],
             }
         ],
-        handlers: [Handler(**h).model_dump() for h in load("handlers.json")],
+        handlers: [HandlerRecord(**h).model_dump() for h in load("handlers.json")],
         customers: [
             {"customer_id": c["customer_id"], "name": c["name"], "record": c}
             for c in load("customers.json")

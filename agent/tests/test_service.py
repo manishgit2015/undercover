@@ -73,8 +73,7 @@ def claim(client):
 
 
 def sign_off(client):
-    body = {"handler_id": "HND-01"}
-    response = client.post("/api/claims/CLM-1002/sign-off", json=body)
+    response = client.post("/api/claims/CLM-1002/sign-off")
     assert response.status_code == 200
     return response.json()
 

@@ -23,6 +23,7 @@ from sqlalchemy import (
 )
 
 from backend import agent_service
+from backend.auth import SignedIn
 from backend.common import Database, Statement
 from backend.database import (
     claim_rows,
@@ -154,7 +155,9 @@ def summarize(run: RowMapping, rows: list[RowMapping]) -> EvaluationSummary:
 
 
 @router.post("/evaluations/start", status_code=202, operation_id="start_evaluation")
-def start_evaluation(request: StartEvaluationRequest) -> StartEvaluationRequest:
+def start_evaluation(
+    _: SignedIn, request: StartEvaluationRequest
+) -> StartEvaluationRequest:
     """Ask the agent to work copies of a labelled set of claims, or its tiny five."""
     agent_service.start("/evaluations", request.model_dump())
     return request

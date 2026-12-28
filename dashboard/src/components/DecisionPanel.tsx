@@ -1,6 +1,8 @@
 import type { Claim, Status } from "../api";
 import { money, time } from "../format";
+import { useHandler } from "../handler";
 import { DecisionChip } from "./Chips";
+import { NotAllowed } from "./NotAllowed";
 import { SignOffForm } from "./SignOffForm";
 
 // What the panel says while a claim has no decision.
@@ -75,6 +77,7 @@ function HeldPayout({
   onSignedOff,
 }: Readonly<{ claim: Claim; payout: number; onSignedOff: () => void }>) {
   const isCopy = claim.run_id !== null;
+  const handler = useHandler();
   return (
     <div className="sign-off">
       <p>
@@ -84,8 +87,11 @@ function HeldPayout({
           ? ". This is an evaluation's copy of a claim, so nobody signs it off and it's never paid."
           : " and waits for a handler's sign-off."}
       </p>
-      {!isCopy && (
+      {!isCopy && handler.can_approve_over_limit && (
         <SignOffForm claimId={claim.claim_id} onSignedOff={onSignedOff} />
+      )}
+      {!isCopy && !handler.can_approve_over_limit && (
+        <NotAllowed action="sign off this payout" />
       )}
     </div>
   );

@@ -98,8 +98,8 @@ def test_the_same_decision_twice_at_once(client, race, late):
 
 def test_two_sign_offs_at_once(client, race, late):
     held(client, "CLM-1002")
-    won = race(lambda other: sign_off(other, "CLM-1002", "HND-01"))
-    response = sign_off(late, "CLM-1002", "HND-02")
+    won = race(lambda other: sign_off(other, "CLM-1002"))
+    response = sign_off(late, "CLM-1002")
     assert won[0].status_code == 200
     assert response.status_code == 409
     claim = client.get("/api/claims/CLM-1002").json()

@@ -58,6 +58,7 @@ handlers = Table(
     Column("handler_id", Text, primary_key=True),
     Column("name", Text, nullable=False),
     Column("role", Text, nullable=False),
+    Column("email", Text, nullable=False, unique=True),
     Column("can_approve_over_limit", Boolean, nullable=False),
 )
 customers = Table(
@@ -109,7 +110,7 @@ sign_offs = Table(
     "sign_offs",
     metadata,
     Column("claim_id", ForeignKey(claims.c.claim_id), primary_key=True),
-    Column("signed_off_by", Text, nullable=False),
+    Column("handler_id", ForeignKey(handlers.c.handler_id), nullable=False),
     Column("signed_off_at", Text, nullable=False),
 )
 steps = Table(
@@ -175,12 +176,14 @@ claim_view = select(
     claims.c.run_id,
     customers.c.name.label("customer_name"),
     *decisions.c["decision", "payout", "section", "reason", "decided_at"],
-    *sign_offs.c["signed_off_by", "signed_off_at"],
+    handlers.c.name.label("signed_off_by"),
+    sign_offs.c.signed_off_at,
     *payments.c["amount", "paid_at"],
 ).select_from(
     claims.join(customers)
     .outerjoin(decisions)
     .outerjoin(sign_offs, sign_offs.c.claim_id == claims.c.claim_id)
+    .outerjoin(handlers, handlers.c.handler_id == sign_offs.c.handler_id)
     .outerjoin(payments, payments.c.claim_id == claims.c.claim_id)
 )
 

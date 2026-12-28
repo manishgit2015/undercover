@@ -1,9 +1,5 @@
-import {
-  type APIRequestContext,
-  type Page,
-  expect,
-  test,
-} from "@playwright/test";
+import { type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test } from "./signed-in";
 
 // These tests stand in for the agent by calling the API through the
 // dashboard's proxy, and watch the claim page update without a reload.
@@ -92,9 +88,6 @@ test("a handler signs off a payout over the limit", async ({
   await expect(
     page.locator(".claim-heading").getByText("Waiting for sign-off"),
   ).toBeVisible();
-  await page.getByRole("combobox", { name: "Handler" }).selectOption({
-    label: "Dana Whitfield",
-  });
   await page.getByRole("button", { name: "Sign off" }).click();
   await expectPaidBySignOff(page, "$1,350.00");
 });
@@ -112,16 +105,12 @@ test("a handler signs off with the keyboard alone", async ({
   });
 
   await page.goto("/claims/CLM-1021");
-  const handler = page.getByRole("combobox", { name: "Handler" });
-  await expect(handler).toBeVisible();
+  const button = page.getByRole("button", { name: "Sign off" });
+  await expect(button).toBeVisible();
   await expect(async () => {
     await page.keyboard.press("Tab");
-    await expect(handler).toBeFocused({ timeout: 100 });
+    await expect(button).toBeFocused({ timeout: 100 });
   }).toPass({ timeout: 10_000 });
-  await page.keyboard.press("ArrowDown");
-  await expect(handler).toHaveValue("HND-01");
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Sign off" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expectPaidBySignOff(page, "$1,200.00");
 });

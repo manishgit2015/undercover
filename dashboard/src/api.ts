@@ -1,3 +1,5 @@
+import { accessToken, signOut } from "./auth";
+
 export type Status =
   | "waiting"
   | "in_progress"
@@ -218,8 +220,21 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await response.json()) as T;
 }
 
-function post<T>(path: string, body: object): Promise<T> {
-  return request<T>(path, {
+// A request that the backend answers only for a signed-in handler. When the sign-in
+// is no longer valid, the dashboard goes back to its sign-in page.
+async function signed<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${await accessToken()}`);
+  try {
+    return await request<T>(path, { ...init, headers });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) await signOut();
+    throw error;
+  }
+}
+
+function post<T>(path: string, body?: object): Promise<T> {
+  return signed<T>(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -258,7 +273,6 @@ export const api = {
       claim_set: claimSet,
       tiny,
     }),
-  listHandlers: () => request<Handler[]>("/api/handlers"),
-  signOff: (claimId: string, handlerId: string) =>
-    post<Claim>(`${claimPath(claimId)}/sign-off`, { handler_id: handlerId }),
+  getSignedInHandler: () => signed<Handler>("/api/signed-in-handler"),
+  signOff: (claimId: string) => post<Claim>(`${claimPath(claimId)}/sign-off`),
 };

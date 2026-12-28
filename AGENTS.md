@@ -46,6 +46,7 @@ Two rules for everything you write in `docs/`:
 | `manish-harness` | `docs/changes/manish-harness/` | The agent's harness: its tools, middleware and instructions |
 | `manish-durable` | `docs/changes/manish-durable/` | Durable state: Supabase and the claim agent as a LangGraph graph |
 | `manish-swarm` | `docs/changes/manish-swarm/` | A dispatcher with a swarm of claim agents, their cost and time, and evaluations on a scoreboard |
+| `manish-improve` | `docs/changes/manish-improve/` | Being built: sign-in, the agent's configuration in versions, a judge and an improver agent |
 
 ### Your role in the build
 

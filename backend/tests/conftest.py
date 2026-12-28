@@ -3,10 +3,11 @@ import asyncio
 import pytest
 from fastapi.testclient import TestClient
 
-from backend import common, main
+from backend import auth, common, main
 from backend.database import MAX_CONNECTIONS, open_sqlite
 from backend.main import app
 from backend.seed import seed
+from backend.tests.sign_in import DANA, PROJECT, headers, public_keys
 
 # Settings that would send a test to a real service.
 REAL_SERVICES = (
@@ -25,6 +26,7 @@ def database(tmp_path, monkeypatch):
     monkeypatch.setattr(common, "turns", asyncio.Semaphore(MAX_CONNECTIONS))
     for name in REAL_SERVICES:
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("VITE_SUPABASE_URL", PROJECT)
     path = tmp_path / "undercover.db"
     monkeypatch.setenv("UNDERCOVER_DB", str(path))
     seed(open_sqlite(path))
@@ -39,6 +41,14 @@ def told(monkeypatch):
     return claim_ids
 
 
+@pytest.fixture(autouse=True)
+def keys(monkeypatch):
+    """Serve a key of the tests' own in place of Supabase's."""
+    auth.public_keys.cache_clear()
+    monkeypatch.setattr(auth.jwt.PyJWKClient, "fetch_data", lambda _: public_keys())
+
+
 @pytest.fixture
 def client():
-    return TestClient(app)
+    """The backend, with Dana Whitfield signed in."""
+    return TestClient(app, headers=headers(DANA))

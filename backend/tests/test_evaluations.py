@@ -181,7 +181,7 @@ def test_nobody_signs_off_a_copy_and_a_held_one_cant_be_paid(client, told):
     copy = create(client)["claim_ids"][0]
     start(client, copy)
     decide(client, copy, "approve", 1350.0)
-    refused = sign_off(client, copy, "HND-01")
+    refused = sign_off(client, copy)
     assert refused.status_code == 409
     assert refused.json()["detail"] == f"Claim {copy} is an evaluation's copy"
     assert pay(client, copy, 1350.0).status_code == 403

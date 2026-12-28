@@ -289,7 +289,7 @@ def test_a_dispatch_leaves_a_claim_the_service_is_paying(client, model, waiting)
     waiting("CLM-1002", "CLM-1003")
     model.scripts["CLM-1002"] = decide("approve", 1350.0)
     main.work_claim("CLM-1002")
-    client.post("/api/claims/CLM-1002/sign-off", json={"handler_id": "HND-01"})
+    client.post("/api/claims/CLM-1002/sign-off")
     dispatcher.dispatch(1, {"CLM-1002"})
     assert [c["claim_id"] for c in latest(client)["claims"]] == ["CLM-1003"]
     assert claim(client, "CLM-1002")["payment"] is None

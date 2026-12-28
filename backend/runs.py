@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Path
 from sqlalchemy import Connection, RowMapping, func, insert, select, update
 
 from backend import agent_service
+from backend.auth import SignedIn
 from backend.common import Database, Statement, now
 from backend.database import (
     claim_view,
@@ -158,7 +159,7 @@ def stop_running(db: Connection) -> list[Run]:
 
 
 @router.post("/dispatches/start", status_code=202, operation_id="start_dispatch")
-def start_dispatch(request: StartDispatchRequest) -> StartDispatchRequest:
+def start_dispatch(_: SignedIn, request: StartDispatchRequest) -> StartDispatchRequest:
     """Ask the agent to work the queue, with up to this many claim agents at once."""
     agent_service.start("/dispatches", request.model_dump())
     return request

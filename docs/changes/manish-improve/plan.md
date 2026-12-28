@@ -4,7 +4,7 @@
 | --- | --- |
 | Change | `manish-improve`, from `intent.md` in this folder |
 | Written | December 28, 2026, against `manish-swarm` at `b6b2217` |
-| Status | **Approved by the forward deployed engineer on December 28, 2026** ("Approve as recommended"): the recommendations in section 2 and the decisions in section 3, with the changes to the documents in sections 6 and 7. No code is written yet |
+| Status | **Approved by the forward deployed engineer on December 28, 2026** ("Approve as recommended"): the recommendations in section 2 and the decisions in section 3, with the changes to the documents in sections 6 and 7. Phase 1 is built |
 | Builds on | `manish-swarm` at `b6b2217`, which isn't merged yet and must be merged first (section 2, question 1) |
 
 > SIDENOTE: For consistency with the course, please read `labs/week2day5.ipynb` and build the judge, the configuration's versions and the improver in the same style as the lab. Where the lab and this brief differ, follow the brief. Include this sidenote in your plan too.
@@ -150,16 +150,16 @@ Each phase ends with its tests, the specification and `STATUS.md` updated, and a
 
 The dashboard's sign-in page and header, the backend's check, the two handlers who lose the right to sign off, and the stand-in for Supabase Auth. It's first so that every later page is built signed in.
 
-- [ ] Dependencies added: `pyjwt[crypto]` and `@supabase/supabase-js`. `uv lock --check`, `npm ls --all` and `npm audit --audit-level=high` pass
-- [ ] Every handler action is refused with 401 for no token, an expired one, one signed with another key, one for another audience or project, and one signed with HS256, and changes nothing. An unknown email gets 403
-- [ ] The backend answers 503, not 500, when the keys can't be fetched
-- [ ] A sign-off records the signed-in handler. Marcus gets 403 for one over the limit, and his page says why he can't
-- [ ] No response holds a handler's email address
-- [ ] No page shows without a sign-in, a wrong password says so, the header names the handler, and signing out returns to the sign-in page
-- [ ] An expired sign-in returns to the sign-in page, not to an error
-- [ ] End-to-end tests sign in through the stand-in, with the mouse and with the keyboard alone
-- [ ] `npm run check` passes with `.env` moved away
-- [ ] `git grep` finds no address, key or password from `.env` in any tracked file
+- [x] Dependencies added: `pyjwt[crypto]` and `@supabase/supabase-js`. `uv lock --check`, `npm ls --all` and `npm audit --audit-level=high` pass
+- [x] Every handler action is refused with 401 for no token, an expired one, one signed with another key, one for another audience or project, and one signed with HS256, and changes nothing. An unknown email gets 403
+- [x] The backend answers 503, not 500, when the keys can't be fetched
+- [x] A sign-off records the signed-in handler. Marcus gets 403 for one over the limit, and his page says why he can't
+- [x] No response holds a handler's email address
+- [x] No page shows without a sign-in, a wrong password says so, the header names the handler, and signing out returns to the sign-in page
+- [x] An expired sign-in returns to the sign-in page, not to an error
+- [x] End-to-end tests sign in through the stand-in, with the mouse and with the keyboard alone
+- [x] `npm run check` passes with `.env` moved away
+- [x] `git grep` finds no address, key or password from `.env` in any tracked file. Two exceptions were there before this change: Langfuse's public key and address, in the outputs of `labs/week2day1.ipynb`
 
 ### Phase 2: Versions and settings
 

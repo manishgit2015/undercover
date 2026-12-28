@@ -1,10 +1,12 @@
 import { vi } from "vitest";
+import { signIn } from "./auth";
 import type {
   Claim,
   ClaimSummary,
   Dispatch,
   Evaluation,
   EvaluationClaim,
+  Handler,
   Policy,
   PreviousClaim,
   RunClaim,
@@ -21,13 +23,54 @@ export class Refusal {
   ) {}
 }
 
-export function stubApi(routes: Routes) {
+export const dana: Handler = {
+  handler_id: "HND-01",
+  name: "Dana Whitfield",
+  role: "Senior Claims Handler",
+  can_approve_over_limit: true,
+};
+
+export const marcus: Handler = {
+  handler_id: "HND-02",
+  name: "Marcus Oyelaran",
+  role: "Claims Handler",
+  can_approve_over_limit: false,
+};
+
+const SIGN_IN = "POST http://auth.test/auth/v1/token?grant_type=password";
+export const TOKEN = "test-token";
+
+// What Supabase Auth answers to the right password.
+function session(email: string) {
+  return {
+    access_token: TOKEN,
+    token_type: "bearer",
+    expires_in: 3600,
+    refresh_token: "test-refresh",
+    user: { id: "user-1", aud: "authenticated", email },
+  };
+}
+
+export async function signInAs(email: string) {
+  stubApi({});
+  await signIn(email, "test-password");
+}
+
+// Dana is the signed-in handler, and any password is right, unless the routes say
+// otherwise.
+export function stubApi(given: Routes) {
+  const usual: Routes = {
+    "GET /api/signed-in-handler": dana,
+    [SIGN_IN]: session("dana.whitfield@undercover.example"),
+  };
   const fetchMock = vi.fn((path: string, init?: RequestInit) => {
-    const answer = routes[`${init?.method ?? "GET"} ${path}`];
+    const asked = `${init?.method ?? "GET"} ${path}`;
+    const answer = given[asked] ?? usual[asked];
     if (answer === undefined)
       return Promise.resolve(
         Response.json({ detail: "Not found" }, { status: 404 }),
       );
+    if (answer instanceof Response) return Promise.resolve(answer.clone());
     if (answer instanceof Refusal)
       return Promise.resolve(
         Response.json({ detail: answer.detail }, { status: answer.status }),

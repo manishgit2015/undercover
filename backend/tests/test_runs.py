@@ -105,7 +105,7 @@ def test_the_summary_comes_from_the_records(client):
     approved(client, ids[1])
     held(client, ids[2])
     held(client, ids[3])
-    sign_off(client, ids[3], "HND-01")
+    sign_off(client, ids[3])
     declined(client, ids[4])
     left(client, ids[5])
     start(client, ids[6])

@@ -6,7 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { App } from "./App";
 import {
   Refusal,
@@ -16,11 +16,6 @@ import {
   evaluationClaim,
   stubApi,
 } from "./testing";
-
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
 
 function open(path: string, routes: Routes) {
   const fetchMock = stubApi(routes);

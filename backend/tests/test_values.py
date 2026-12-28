@@ -76,7 +76,6 @@ CLAIM = "/claims/CLM-1001"
         ("/claims/CLM-1003/start", {"thread_id": NUL}),
         (f"{CLAIM}/steps", {"kind": '"message"', "content": NUL}),
         (f"{CLAIM}/fail", {"reason": HALF}),
-        (f"{CLAIM}/sign-off", {"handler_id": NUL}),
         ("/dispatches", dispatch(agents=LONG)),
         ("/dispatches", dispatch(model=NUL)),
         ("/dispatches", dispatch(reasoning_effort=HALF)),

@@ -22,6 +22,8 @@ from sqlalchemy import (
 )
 
 from backend.agent_service import tell_agent
+from backend.auth import SignedIn
+from backend.auth import router as auth
 from backend.common import (
     Database,
     Statement,
@@ -37,7 +39,6 @@ from backend.database import (
     customers,
     decisions,
     engine,
-    handlers,
     is_seeded,
     payments,
     policies,
@@ -52,7 +53,6 @@ from backend.models import (
     Decision,
     DecisionRequest,
     FailRequest,
-    Handler,
     Id,
     Instructions,
     Payment,
@@ -64,7 +64,6 @@ from backend.models import (
     Section,
     SectionRef,
     SignOff,
-    SignOffRequest,
     StartRequest,
     Step,
     StepRequest,
@@ -92,6 +91,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
+app.include_router(auth)
 app.include_router(evaluations)
 app.include_router(runs)
 app.include_router(work)
@@ -299,13 +299,6 @@ def get_instructions() -> Instructions:
     return Instructions(claim=(INSTRUCTIONS / "claim.md").read_text(encoding="utf-8"))
 
 
-@app.get("/api/handlers", operation_id="list_handlers")
-def list_handlers(db: Statement) -> list[Handler]:
-    """List the claims handlers."""
-    rows = db.execute(select(handlers).order_by(handlers.c.handler_id)).mappings()
-    return [Handler(**row) for row in rows]
-
-
 @app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
 def start_claim(claim_id: Id, request: StartRequest, db: Statement) -> Claim:
     """Start work on a waiting claim, which moves it to in progress."""
@@ -400,19 +393,14 @@ def pay_claim(claim_id: Id, request: PaymentRequest, db: Database) -> Claim:
 
 @app.post("/api/claims/{claim_id}/sign-off", operation_id="sign_off_claim")
 def sign_off_claim(
-    claim_id: Id, request: SignOffRequest, db: Database, tasks: BackgroundTasks
+    handler: SignedIn, claim_id: Id, db: Database, tasks: BackgroundTasks
 ) -> Claim:
-    """Sign off a held payout as a handler, and tell the agent to pay the claim."""
+    """Sign off a held payout as the signed-in handler, and tell the agent to pay it."""
     claim = find_claim(db, claim_id)
     if claim["run_id"] is not None:
         raise HTTPException(409, f"Claim {claim_id} is an evaluation's copy")
     if claim["status"] != "waiting_for_sign_off":
         raise HTTPException(409, f"Claim {claim_id} is not waiting for sign-off")
-    query = select(handlers).where(handlers.c.handler_id == request.handler_id)
-    row = db.execute(query).mappings().one_or_none()
-    if row is None:
-        raise HTTPException(404, f"Handler {request.handler_id} not found")
-    handler = Handler(**row)
     if not handler.can_approve_over_limit:
         raise HTTPException(
             403,
@@ -425,8 +413,8 @@ def sign_off_claim(
     ).rowcount
     if not changed:
         raise HTTPException(409, f"Claim {claim_id} is not waiting for sign-off")
-    sign_off = SignOff(signed_off_by=handler.name, signed_off_at=now())
-    db.execute(insert(sign_offs).values(claim_id=claim_id, **sign_off.model_dump()))
+    sign_off = insert(sign_offs).values(claim_id=claim_id, signed_off_at=now())
+    db.execute(sign_off.values(handler_id=handler.handler_id))
     tasks.add_task(tell_agent, claim_id)
     return to_claim(find_claim(db, claim_id))
 

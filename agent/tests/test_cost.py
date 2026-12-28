@@ -139,7 +139,7 @@ def test_both_tries_of_a_claim_keep_their_cost_and_time(client, clock):
 def test_the_wait_for_a_sign_off_isnt_agent_time(client, clock):
     main.work_claim("CLM-1002", stub(*decide("approve", 1350.0)))
     clock.now += 3 * 24 * 60 * 60
-    client.post("/api/claims/CLM-1002/sign-off", json={"handler_id": "HND-01"})
+    client.post("/api/claims/CLM-1002/sign-off")
     assert main.work_claim("CLM-1002", stub()).endswith("paid")
     assert pieces() == [("CLM-1002", None, 20.0), ("CLM-1002", None, 0.0)]
 

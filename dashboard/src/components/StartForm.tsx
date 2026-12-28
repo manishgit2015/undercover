@@ -60,7 +60,7 @@ export function StartForm({
           }}
         />
       </label>
-      <button type="submit" disabled={sending}>
+      <button type="submit" className="button" disabled={sending}>
         {action}
       </button>
       {startedAt && (
