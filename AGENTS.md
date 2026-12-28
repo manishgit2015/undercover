@@ -88,6 +88,7 @@ A dispatch, started on the queue page, works every waiting claim, and `uv run -m
 Every change is reviewed against `docs/REVIEW.md` before the student merges it. Building and reviewing are kept apart:
 
 - **The agent that builds a change** gathers the evidence in section 6 of `docs/REVIEW.md` as it goes, but never reviews or approves its own work.
+- **Fixing a finding** means fixing that kind of fault, not only the review's example. List the other ways it can happen, such as every error a library can raise or every way a value can be written, and test each one.
 - **The review agent** is `.claude/agents/pr-reviewer.md`. When the student asks for a review, as in "Please review this branch" or "Please review pull request 12", hand it to that subagent. It reads `docs/SPEC.md`, the area files in `docs/specs/` that the change touches, the change's `intent.md` and `plan.md` in `docs/changes/<branch name>/`, and `docs/REVIEW.md`, reviews the diff against them, and reruns the checks in section 9 of `docs/REVIEW.md` itself, since there's no CI. It's read-only and returns a report with a verdict: approve, changes requested or blocked. In a coding agent without subagents, review in a fresh session that didn't write the change, following `docs/REVIEW.md`.
 - **The student**, as the forward deployed engineer, decides on waivers, approves changes to protected paths, and alone merges.
 

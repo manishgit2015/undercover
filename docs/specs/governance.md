@@ -49,10 +49,10 @@ The head of claims operations approves scope, business rules and accuracy target
 | Data sent to the model provider (Q-13) | Forward deployed engineer | Pending | |
 | The design review of December 28, 2026, on three points that change how existing pages work or the brand: whether a sign-off asks first, naming the amount; whether claims that need a handler come first in the queue; and whether the Cerulean and Raspberry chips keep white text, whose contrast is 3.96:1 and 3.62:1 against the 4.5:1 that WCAG AA asks for | Forward deployed engineer, with the brand's owner for the chips | Pending | |
 | The scores of change `manish-improve`, with version 1 of the configuration in use (RB-14), for acceptance criterion 5: the queue below the decision's target, and the held-out claims below the decision's and the payout's | Head of claims operations | Pending | |
-| Change `manish-improve`: accepting `live-run.md` as the record of its live runs and their scores, which the review agent can't rerun (RB-11) | Forward deployed engineer | Pending | |
+| Change `manish-improve`: accepting `live-run.md` as the record of its live runs and their scores, which the review agent can't rerun (RB-11). This accepts the record, not the scores | Forward deployed engineer | Approved ("Approve all three") | December 28, 2026 |
 | Change `manish-improve`: fixing its first review's findings F-3 to F-11 | Forward deployed engineer | Approved ("Fix them all") | December 28, 2026 |
-| Change `manish-improve`: the changes to the specification made after its first review. They reword FR-EVAL-02, SEC-14, FR-UI-15, W-04, FR-IMP-16, FR-IMP-17, F-20, VC-97, VC-98 and VC-105, add EC-40, and describe the improver in sections 1.2, 1.4 and 1.5 of `SPEC.md` | Forward deployed engineer | Pending | |
-| Change `manish-improve`: how phase 4 differs from the approved design, listed at the end of that phase in section 5 of its plan | Forward deployed engineer | Pending | |
+| Change `manish-improve`: the changes to the specification made after its first review, as they stand at commit `4a9512d`. They reword FR-EVAL-02, SEC-14, FR-UI-15, W-04, FR-IMP-16, FR-IMP-17, F-20, VC-97, VC-98 and VC-105, add EC-40, and describe the improver in sections 1.2, 1.4 and 1.5 of `SPEC.md` | Forward deployed engineer | Approved ("Approve all three") | December 28, 2026 |
+| Change `manish-improve`: how phase 4 differs from the approved design, listed at the end of that phase in section 5 of its plan | Forward deployed engineer | Approved ("Approve all three") | December 28, 2026 |
 | Operational readiness (`specs/operations.md`) | Forward deployed engineer | Pending | |
 
 ## Open questions

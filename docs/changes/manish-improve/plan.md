@@ -212,7 +212,7 @@ Backend rules first, then the improver and the service. A stub model and a stub 
 - [x] Marcus is refused a start, a stop, an approval and a rejection
 - [x] The improver's traces share one Langfuse session, and its claims carry the round's tag
 
-How it differs from the design in section 4, with nothing changed in what a handler or the improver may do:
+How it differs from the design in section 4, which the engineer accepted on December 28, 2026, with nothing changed in what a handler or the improver may do:
 
 - **D-20:** every proposal pauses, and the service then puts it to the backend. If the backend refuses it, the service gives the improver the reason and no handler sees it. The middleware's own check isn't used at all, so an approval can't be lost to it.
 - A stop goes straight to the backend's record, so it works even when the agent's service is down. The improver finds out before its next model call.
@@ -243,7 +243,7 @@ How it differs from the design in section 4, with nothing changed in what a hand
 - [x] At most 12 database connections, and nothing from the held-out answer key in any step or prompt
 - [x] Screenshots of every page in both modes. A fresh subagent reviews them once as a senior product designer, and I fix what it finds. Section 9 says what it found and what I left
 - [x] Report what the live checks spent
-- [ ] Then, when you ask: the independent review, its fixes and `docs/IMPROVE.md`
+- [x] Then, when you ask: the independent review, its fixes and `docs/IMPROVE.md`
 
 **Cost.** About $0.40 for the live runs: two rounds of about $0.10 each, about $0.08 for version 1's first evaluations, $0.03 for the dispatch, and room for a dearer version. The brief's ceiling is $1. The key's limit is $2 a day. Any further paid run needs your word.
 
@@ -322,7 +322,7 @@ The brief changes several approved requirements, so approving this plan approves
 | Finding | What was wrong | What changed |
 |---|---|---|
 | F-1, S0 | The scores miss their targets, and nobody has accepted that (RB-14) | Waits for the head of claims operations |
-| F-2, S0 | The record of the live runs isn't accepted (RB-11) | Waits for the engineer |
+| F-2, S0 | The record of the live runs isn't accepted (RB-11) | The engineer accepted it after the third review |
 | F-3, S0 | An answer that isn't JSON from Supabase's key address gave a 500 | It's a 503, as is any other answer without usable keys |
 | F-4, S1 | A version could be kept on one held-out evaluation, when the judge failed on the other | It's rolled back, and the round says why (EC-40) |
 | F-5, S1 | No test showed that the rule goes by the held-out claims | A test in which each set improves alone |
@@ -338,7 +338,14 @@ The brief changes several approved requirements, so approving this plan approves
 | Finding | What was wrong | What changed |
 |---|---|---|
 | F-3, S0 | A connection reset while the keys are read still gave a 500, and the first fix made a malformed address give one | Both are a 503, with tests that failed before |
-| F-12, S0 | The changes to the specification after the first review have no approval (RB-08) | Waits for the engineer. `STATUS.md` now says so |
+| F-12, S0 | The changes to the specification after the first review have no approval (RB-08) | The engineer approved them after the third review |
 | F-13, S2 | The new check for a claim's id refused some amounts and years, didn't say what it had matched, and missed a few forms | The refusal quotes what it matched. The third review found that ids in bold or quotes got past the new pattern, so the check now looks for the numbers of the queue's own claims |
 
-**The third review**, the same day, of commit `15a5d5f`: **blocked** by F-1, F-2 and F-12 alone, which wait for an answer. F-3 is settled. It found F-13 partly settled, as above, and a nit, F-14: `STATUS.md` left out the pending points that don't hold the change up. Both were changed after it, so that's still to be reviewed.
+**The third review**, the same day, of commit `15a5d5f`: **blocked** by F-1, F-2 and F-12 alone, which waited for an answer. F-3 is settled. It found F-13 partly settled, as above, and a nit, F-14: `STATUS.md` left out the pending points that don't hold the change up. Both were changed after it, so that's still to be reviewed.
+
+**Improving the harness** (`docs/IMPROVE.md`), December 28, 2026:
+
+- **The figures:** the stored runs were read again and compared with `live-run.md`. They agree, on every evaluation, both rounds and the dispatch. OpenRouter's count read $0.2835 straight after the runs and $0.2842 later, which is the figure recorded.
+- **What went wrong twice:** a fix that covered only the examples in the review's finding. The key check (F-3) and the check for a claim's id (F-8, F-13) each needed another review. `AGENTS.md` now says to fix the whole kind of fault.
+- **What cost a review:** the engineer's approvals were asked for after the reviews, and recording them made another commit. `docs/IMPROVE.md` now asks for them before the last review.
+- No protected path needed new wording.
