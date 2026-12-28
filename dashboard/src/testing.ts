@@ -293,6 +293,7 @@ export const evaluation: Evaluation = {
   seconds: 70,
   cost: 0.0205,
   judge_cost: 0.0012,
+  round_id: null,
   measures: {
     decision_accuracy: 0.8,
     accuracy: 0.6,

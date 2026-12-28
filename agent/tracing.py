@@ -1,4 +1,5 @@
-"""Traces of the agent's work on each claim, in Langfuse when its keys are set."""
+"""Traces of the agent's work on each claim, and of the improver's on each round, in
+Langfuse when its keys are set."""
 
 import os
 
@@ -19,17 +20,18 @@ def handlers() -> list[BaseCallbackHandler]:
     return [CallbackHandler()] if enabled() else []
 
 
-def claim_config(claim_id: str, thread_id: str, tags: list[str]) -> RunnableConfig:
-    """The config for work on a claim: its thread, the Langfuse session that all the
-    work on that thread goes in, and the tags that find a whole run's claims."""
+def config(name: str, thread_id: str, tags: list[str]) -> RunnableConfig:
+    """The config for work on a claim or a round: its thread, the Langfuse session that
+    all the work on that thread goes in, and the tags that find a whole run's or
+    round's."""
     return {
         "configurable": {"thread_id": thread_id},
         "callbacks": handlers(),
         "metadata": {
-            "langfuse_session_id": f"{claim_id}-{thread_id}",
+            "langfuse_session_id": f"{name}-{thread_id}",
             "langfuse_tags": tags,
         },
-        "run_name": claim_id,
+        "run_name": name,
     }
 
 

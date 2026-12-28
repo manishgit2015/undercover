@@ -42,7 +42,7 @@ def test_starting_a_dispatch_asks_the_service_and_writes_nothing(client, asked):
     calls = asked(202)
     response = start(client, 5)
     assert (response.status_code, response.json()) == (202, {"agents": 5})
-    assert calls == [("http://127.0.0.1:8002/dispatches", {"agents": 5}, 5)]
+    assert calls == [("http://127.0.0.1:8002/dispatches", {"agents": 5}, 20)]
     assert client.get("/api/dispatches/latest").status_code == 404
 
 
@@ -51,7 +51,7 @@ def test_starting_an_evaluation_asks_the_service_and_writes_nothing(client, aske
     body = {"agents": 25, "claim_set": "held_out", "tiny": True}
     response = client.post("/api/evaluations/start", json=body)
     assert (response.status_code, response.json()) == (202, body)
-    assert calls == [("http://127.0.0.1:8002/evaluations", body, 5)]
+    assert calls == [("http://127.0.0.1:8002/evaluations", body, 20)]
     assert client.get("/api/evaluations").json() == []
 
 

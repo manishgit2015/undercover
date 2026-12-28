@@ -47,6 +47,11 @@ def refused(text: str) -> bool:
 class BackendError(Exception):
     """The backend refused a request the agent's work depends on."""
 
+    def __init__(self, reason: str, status: int | None = None) -> None:
+        super().__init__(f"{status}: {reason}" if status else reason)
+        self.reason = reason
+        self.status = status
+
 
 def reason(response: httpx.Response) -> str:
     """Why the backend refused, or what it sent when it failed."""
@@ -60,7 +65,7 @@ def call_backend(method: str, path: str, body: dict[str, Any] | None = None) -> 
     """Call the backend and return its JSON, raising if it refuses."""
     response = request(method, path, body)
     if response.is_error:
-        raise BackendError(f"{response.status_code}: {reason(response)}")
+        raise BackendError(reason(response), response.status_code)
     return response.json()
 
 

@@ -144,11 +144,14 @@ def total(rows: list[RowMapping], name: str) -> float | None:
     return sum(known) if known else None
 
 
-def create_run(db: Connection, **values: object) -> RowMapping:
-    """Record a new run, first marking any run that stopped partway. The agent's
-    service works one run at a time, so an earlier one can't still be going."""
+def create_run(
+    db: Connection, version: int | None = None, **values: object
+) -> RowMapping:
+    """Record a new run on a version of the configuration, or the current one, first
+    marking any run that stopped partway. The agent's service works one run at a time,
+    so an earlier one can't still be going."""
     stop_running(db)
-    used = find_version(db, current_version(db))
+    used = find_version(db, version or current_version(db))
     run = insert(runs).values(
         {name: used[name] for name in ("version", "model", "reasoning_effort")}
     )
@@ -191,12 +194,6 @@ def get_latest_dispatch(db: Statement) -> Dispatch:
     )
 
 
-@router.post("/runs/stop", operation_id="stop_runs")
-def stop_runs(db: Statement) -> list[Run]:
-    """Mark any run still running as stopped, as the agent's service starts."""
-    return stop_running(db)
-
-
 @router.post("/runs/{run_id}/claims", operation_id="record_run_claims")
 def record_run_claims(run_id: RunId, request: RunClaimsRequest, db: Database) -> Run:
     """Record the claims that a running run will work, in order, once."""
@@ -231,16 +228,11 @@ def record_run_claims(run_id: RunId, request: RunClaimsRequest, db: Database) ->
     return to_run(run)
 
 
-def finish(db: Connection, run_id: int) -> Run:
-    """Mark a running run as finished, or raise a 404 or a 409."""
-    row = db.execute(
-        update(runs)
-        .where(runs.c.run_id == run_id, runs.c.status == "running")
-        .values(status="finished", finished_at=now())
-        .returning(runs)
-    )
-    finished = row.mappings().one_or_none()
-    if finished is None:
-        find_run(db, run_id)
-        raise HTTPException(409, f"Run {run_id} is not running")
-    return to_run(finished)
+def end(db: Connection, run_id: int, status: str) -> Run | None:
+    """Mark a running run as finished, or as stopped when it was cut short. Return
+    nothing when it isn't running."""
+    ended = update(runs).where(runs.c.run_id == run_id, runs.c.status == "running")
+    finished_at = now() if status == "finished" else None
+    ended = ended.values(status=status, finished_at=finished_at).returning(runs)
+    row = db.execute(ended).mappings().one_or_none()
+    return to_run(row) if row else None

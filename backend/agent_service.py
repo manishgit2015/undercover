@@ -2,7 +2,6 @@
 
 import logging
 import os
-from http import HTTPStatus
 
 import httpx
 from fastapi import HTTPException
@@ -12,14 +11,18 @@ logger = logging.getLogger(__name__)
 # The agent's service, unless UNDERCOVER_AGENT names another address.
 AGENT_URL = "http://127.0.0.1:8002"
 AGENT_TIMEOUT = 5
+# The service checks and records a few things before it answers for a round.
+START_TIMEOUT = 20
 NOT_RUNNING = "The agent's service isn't running, so nothing was started."
 NO_ANSWER = "The agent's service didn't answer. Check whether the run has started."
 
 
-def ask(path: str, body: dict[str, object] | None = None) -> httpx.Response:
+def ask(
+    path: str, body: dict[str, object] | None = None, timeout: int = AGENT_TIMEOUT
+) -> httpx.Response:
     """Ask the agent's service for something, which it does in the background."""
     url = os.getenv("UNDERCOVER_AGENT") or AGENT_URL
-    return httpx.post(f"{url}{path}", json=body, timeout=AGENT_TIMEOUT)
+    return httpx.post(f"{url}{path}", json=body, timeout=timeout)
 
 
 def tell_agent(claim_id: str) -> None:
@@ -34,12 +37,12 @@ def tell_agent(claim_id: str) -> None:
 
 
 def start(path: str, body: dict[str, object]) -> None:
-    """Start a run, or raise a 409 when one is going, or a 503 when the service
-    can't be asked."""
+    """Start a run, or pass on the service's refusal, such as a 409 when one is going.
+    Raise a 503 when it can't be asked."""
     try:
-        response = ask(path, body)
-        if response.status_code == HTTPStatus.CONFLICT:
-            raise HTTPException(409, response.json()["detail"])
+        response = ask(path, body, START_TIMEOUT)
+        if response.is_client_error:
+            raise HTTPException(response.status_code, response.json()["detail"])
         response.raise_for_status()
     except httpx.ConnectError as error:
         raise HTTPException(503, NOT_RUNNING) from error

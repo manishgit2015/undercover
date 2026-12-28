@@ -257,7 +257,7 @@ def test_a_sign_off_is_paid_while_a_dispatch_runs(client, agent, model, monkeypa
     second = agent.post("/dispatches", json={"agents": 3})
     assert (second.status_code, second.json()["detail"]) == (
         409,
-        service.ALREADY_RUNNING,
+        "A dispatch is running. Wait for it to finish.",
     )
     sign_off(client)
     wait()
@@ -321,7 +321,9 @@ def test_the_service_and_the_command_share_a_lock(agent, monkeypatch, capsys):
     monkeypatch.setattr(service, "dispatch", work)
     monkeypatch.setattr(cli, "work_claim", work)
     with lock.take():
-        assert agent.post("/dispatches", json={"agents": 3}).status_code == 409
+        refused = agent.post("/dispatches", json={"agents": 3})
+    assert refused.status_code == 409
+    assert refused.json()["detail"].startswith(service.ALREADY_RUNNING)
     agent.post("/dispatches", json={"agents": 3})
     assert going.wait(30)
     with pytest.raises(SystemExit) as refused:

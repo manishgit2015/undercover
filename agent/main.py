@@ -57,15 +57,20 @@ def model(name: str, effort: str) -> ChatOpenAI:
 
 class Run(NamedTuple):
     """The dispatch or the evaluation that a claim is worked in, with the version of
-    the configuration it uses."""
+    the configuration it uses, and the round that asked for it."""
 
     run_id: int
     kind: str
     version: int
+    round_id: int | None = None
 
     def tag(self) -> str:
         """What finds the run's claims in Langfuse, such as dispatch-7."""
         return f"{self.kind}-{self.run_id}"
+
+    def tags(self) -> list[str]:
+        """The run's tag, and its round's."""
+        return [self.tag(), *([f"round-{self.round_id}"] if self.round_id else [])]
 
     def on_copies(self) -> bool:
         """Whether its claims are copies, which nobody carries on after the run."""
@@ -102,8 +107,8 @@ def graph_for(
 
 
 def config_for(claim_id: str, thread_id: str, run: Run | None) -> RunnableConfig:
-    """The config for work on a claim, tagged with its run."""
-    return tracing.claim_config(claim_id, thread_id, [run.tag()] if run else [])
+    """The config for work on a claim, tagged with its run and its round."""
+    return tracing.config(claim_id, thread_id, run.tags() if run else [])
 
 
 def start(

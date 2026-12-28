@@ -12,11 +12,19 @@ from sqlalchemy import (
     RowMapping,
     Table,
     cast,
+    exists,
     insert,
     select,
 )
 
-from backend.database import MAX_CONNECTIONS, claim_view, claims, engine
+from backend.database import (
+    MAX_CONNECTIONS,
+    claim_view,
+    claims,
+    engine,
+    rounds,
+    runs,
+)
 
 # The requests that can use the database at once, one for each connection.
 turns = asyncio.Semaphore(MAX_CONNECTIONS)
@@ -71,12 +79,37 @@ def find_claim(db: Connection, claim_id: str) -> RowMapping:
     return row
 
 
+# A copy whose round was stopped, or whose evaluation has ended, is never worked again.
+# It's part of each change to a claim, so a stop takes effect at once and costs no
+# extra trip to the database.
+STILL_WORKED = ~exists().where(
+    runs.c.run_id == claims.c.run_id,
+    runs.c.round_id.is_not(None),
+    runs.c.status != "running",
+)
+
+
+def refuse_change(db: Connection, claim_id: str, reason: str) -> HTTPException:
+    """Why a claim can't be changed: its round has ended, or the reason given."""
+    ended = select(rounds.c.round_id).join(runs, runs.c.round_id == rounds.c.round_id)
+    ended = ended.join(claims, claims.c.run_id == runs.c.run_id)
+    query = ended.where(claims.c.claim_id == claim_id, runs.c.status != "running")
+    round_id = db.execute(query).scalar_one_or_none()
+    if round_id is not None:
+        reason = f"is a copy, and its evaluation in round {round_id} has ended"
+    return HTTPException(409, f"Claim {claim_id} {reason}")
+
+
+# The ids a new row can share with the row it belongs to.
+SHARED_IDS = ("claim_id", "thread_id", "work_id", "round_id")
+
+
 def add(
     db: Connection, target: Table, found: ColumnElement[bool], shared: Table, **new: Any
 ) -> RowMapping | None:
     """Insert a row in a single statement, with the ids it shares with the row that's
     found in another table. Return nothing when that row isn't there."""
-    ids = [c for c in shared.c if c.name in ("claim_id", "thread_id", "work_id")]
+    ids = [c for c in shared.c if c.name in SHARED_IDS]
     values = [cast(value, target.c[name].type) for name, value in new.items()]
     row = insert(target).from_select(
         [*(c.name for c in ids if c.name in target.c), *new],
@@ -90,9 +123,9 @@ def add_to_claim(
 ) -> RowMapping:
     """Insert a row about a claim that has been started, with its thread, or raise a
     404 or a 409."""
-    started = (claims.c.claim_id == claim_id) & claims.c.thread_id.is_not(None)
-    row = add(db, target, started, claims, **new)
+    found = (claims.c.claim_id == claim_id) & STILL_WORKED
+    row = add(db, target, found & claims.c.thread_id.is_not(None), claims, **new)
     if row is None:
         find_claim(db, claim_id)
-        raise HTTPException(409, f"Claim {claim_id} has not been started")
+        raise refuse_change(db, claim_id, "has not been started")
     return row

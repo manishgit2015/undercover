@@ -192,25 +192,31 @@ The dashboard's sign-in page and header, the backend's check, the two handlers w
 
 Backend rules first, then the improver and the service. A stub model and a stub judge throughout.
 
-- [ ] The rule: one version kept and one rolled back with measures worked out by hand, each measure at its exact boundary and just past it, and a version with no grade rolled back
-- [ ] A version's scores count only the whole-set evaluations that rounds ran, not the scoreboard's or the tiny five
-- [ ] The first evaluations run only what's missing: 3, then 0 for the next round
-- [ ] `read_results` holds everything the brief lists. With every held-out label changed, only the scores in it change
-- [ ] A proposal changes nothing until it's approved. A rejection's reason reaches the improver, which proposes again
-- [ ] A model that isn't allowed, an effort that isn't, and a claim id each go back to the improver, and no handler sees the proposal
-- [ ] An approval during a dispatch is refused with what's running, and records nothing. A dispatch runs while a round waits
-- [ ] The estimate matches one worked out by hand, for a model with runs and for one with none, which is scaled by the larger price ratio
-- [ ] The improver's tools are exactly its four, and none can change a setting, the models allowed, the sets or the judge
-- [ ] A round in which the improver proposes nothing finishes with no version tried
-- [ ] An evaluation over the round's limit is refused, and the version rolled back. One cut short shows as stopped
-- [ ] A round stopped at each stage leaves the current version alone before the verdict, and keeps it after. After a stop, no claim starts, no model is called, and another run can start once the work in hand ends
-- [ ] A round keeps its settings when they change
-- [ ] A waiting round survives a restart of the service, with its approval working. A working one is stopped. One whose saved progress is gone is stopped, with no model call
-- [ ] Two starts at once give one round. The same approval sent twice, and two at once, count once
-- [ ] The improver stops after 30 model calls in a round, counted across its pauses, and never makes two proposals in one reply
-- [ ] The round's cost adds up the improver, its evaluations and the judge
-- [ ] Marcus is refused a start, a stop, an approval and a rejection
-- [ ] The improver's traces share one Langfuse session, and its claims carry the round's tag
+- [x] The rule: one version kept and one rolled back with measures worked out by hand, each measure at its exact boundary and just past it, and a version with no grade rolled back
+- [x] A version's scores count only the whole-set evaluations that rounds ran, not the scoreboard's or the tiny five
+- [x] The first evaluations run only what's missing: 3, then 0 for the next round
+- [x] `read_results` holds everything the brief lists. With every held-out label changed, only the scores in it change
+- [x] A proposal changes nothing until it's approved. A rejection's reason reaches the improver, which proposes again
+- [x] A model that isn't allowed, an effort that isn't, and a claim id each go back to the improver, and no handler sees the proposal
+- [x] An approval during a dispatch is refused with what's running, and records nothing. A dispatch runs while a round waits
+- [x] The estimate matches one worked out by hand, for a model with runs and for one with none, which is scaled by the larger price ratio
+- [x] The improver's tools are exactly its four, and none can change a setting, the models allowed, the sets or the judge
+- [x] A round in which the improver proposes nothing finishes with no version tried
+- [x] An evaluation over the round's limit is refused, and the version rolled back. One cut short shows as stopped
+- [x] A round stopped at each stage leaves the current version alone before the verdict, and keeps it after. After a stop, no claim starts, no model is called, and another run can start once the work in hand ends
+- [x] A round keeps its settings when they change
+- [x] A waiting round survives a restart of the service, with its approval working. A working one is stopped. One whose saved progress is gone is stopped, with no model call
+- [x] Two starts at once give one round. The same approval sent twice, and two at once, count once
+- [x] The improver stops after 30 model calls in a round, counted across its pauses, and never makes two proposals in one reply
+- [x] The round's cost adds up the improver, its evaluations and the judge
+- [x] Marcus is refused a start, a stop, an approval and a rejection
+- [x] The improver's traces share one Langfuse session, and its claims carry the round's tag
+
+How it differs from the design in section 4, with nothing changed in what a handler or the improver may do:
+
+- **D-20:** every proposal pauses, and the service then puts it to the backend. If the backend refuses it, the service gives the improver the reason and no handler sees it. The middleware's own check isn't used at all, so an approval can't be lost to it.
+- A stop goes straight to the backend's record, so it works even when the agent's service is down. The improver finds out before its next model call.
+- `record_proposal` became `propose_change` and `propose_recipe`, and `record_verdict` became `record_scores`. The rounds' operations are in `backend/improving.py` and the rule in `backend/rule.py`, to keep each file to one job. `create_round_evaluation`, `get_round`, `list_version_scores` and `abandon_round` are new.
 
 ### Phase 5: The Improvement page
 

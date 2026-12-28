@@ -265,6 +265,8 @@ export interface Measures {
 }
 
 export interface EvaluationSummary extends Run {
+  /** The round that asked for it, or none. */
+  round_id: number | null;
   claim_set: ClaimSet;
   tiny: boolean;
   cost: number | null;

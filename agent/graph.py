@@ -63,6 +63,16 @@ def clock() -> float:
     return time.monotonic()
 
 
+def spent(reply: AIMessage) -> dict[str, Any]:
+    """A model call's tokens, and its cost as OpenRouter reports it."""
+    tokens = reply.usage_metadata or {"input_tokens": 0, "output_tokens": 0}
+    return {
+        "input_tokens": tokens["input_tokens"],
+        "output_tokens": tokens["output_tokens"],
+        "cost": (reply.response_metadata.get("token_usage") or {}).get("cost"),
+    }
+
+
 class Work:
     """One piece of work on a claim, from picking it up to putting it down. The
     backend keeps its cost and time, with the run it was part of."""
@@ -77,14 +87,8 @@ class Work:
         return clock() - self.started
 
     def record(self, reply: AIMessage) -> None:
-        """Record a model call's tokens, and its cost as OpenRouter reports it."""
-        tokens = reply.usage_metadata or {"input_tokens": 0, "output_tokens": 0}
-        body = {
-            "input_tokens": tokens["input_tokens"],
-            "output_tokens": tokens["output_tokens"],
-            "cost": (reply.response_metadata.get("token_usage") or {}).get("cost"),
-            "seconds": self.seconds(),
-        }
+        """Record a model call, and how long the work has taken."""
+        body = spent(reply) | {"seconds": self.seconds()}
         call_backend("POST", f"{self.path}/model-calls", body)
 
     def finish(self) -> None:

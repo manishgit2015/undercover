@@ -12,7 +12,7 @@ Part of the product specification. `docs/SPEC.md` summarizes the product, explai
 
 ## Operations
 
-All paths start with `/api`. There are 39 operations.
+All paths start with `/api`. There are 57 operations.
 
 | Operation id | Method and path | Request | Success | Refusals |
 | --- | --- | --- | --- | --- |
@@ -45,18 +45,36 @@ All paths start with `/api`. There are 39 operations.
 | `finish_work` | POST `/work/{work_id}/finish` | `{"seconds" ≥0}` | 200 `Work` | 404, 422 |
 | `start_dispatch` | POST `/dispatches/start` | `{"agents": int 1 to 25}` | 202 with the same body. The backend writes nothing, and asks the agent's service, which creates the dispatch | 422, 409 a run is going, with the service's reason, 503 the service isn't running or doesn't answer |
 | `create_dispatch` | POST `/dispatches` | `{"agents": int 1 to 25}` | 200 `Run`, `running`, on the current version. Any earlier run still running becomes `stopped` (FR-LC-12) | 422 |
-| `stop_runs` | POST `/runs/stop` | none | 200 `Run[]`, the ones that were still running, now `stopped` | none |
+| `stop_runs` | POST `/runs/stop` | none | 200 `Run[]`, the ones that were still running, now `stopped`. A round that was being worked is stopped too | none |
 | `get_latest_dispatch` | GET `/dispatches/latest` | none | 200 `Dispatch`, the newest | 404 no dispatch yet |
 | `record_run_claims` | POST `/runs/{run_id}/claims` | `{"claim_ids": str[]}` | 200 `Run`, with its claims kept in order. The same list again changes nothing | 404 run or claim, 409 not running, 409 already has other claims, 422 also for a claim listed twice |
-| `finish_run` | POST `/runs/{run_id}/finish` | none | 200 `Run`, `finished`. For an evaluation, once the judge has graded its claims, within 15 seconds (FR-IMP-09) | 404, 409 not running, 422 |
+| `finish_run` | POST `/runs/{run_id}/finish` | none | 200 `Run`, `finished`. For an evaluation, once the judge has graded its claims, within 15 seconds (FR-IMP-09). `stopped` if its round's spending limit cut it short | 404, 409 not running, 422 |
 | `start_evaluation` | POST `/evaluations/start` | `{"agents": int 1 to 25, "claim_set": "evaluation"\|"held_out", "tiny": bool}` | 202 with the same body. The backend writes nothing, and asks the agent's service, which creates the evaluation | As `start_dispatch` |
-| `create_evaluation` | POST `/evaluations` | The same as `start_evaluation` | 200 `Run`, `running`, on the current version, with the `claim_ids[]` of its copies, oldest submitted first. Any earlier run still running becomes `stopped` | 422 |
+| `create_evaluation` | POST `/evaluations` | The same as `start_evaluation` | 200 `Run`, `running`, on the current version, with `round_id`, null here, and the `claim_ids[]` of its copies, oldest submitted first. Any earlier run still running becomes `stopped` | 422 |
 | `list_evaluations` | GET `/evaluations` | none | 200 `EvaluationSummary[]`, newest first | none |
 | `get_evaluation` | GET `/evaluations/{run_id}` | none | 200 `Evaluation` | 404 no such evaluation, 422 |
+| `start_round` | POST `/rounds/start` | none | 202 `Handler`, the one who started it. The backend writes nothing, and asks the agent's service, which creates the round | As `start_dispatch`, 403 a handler who can't sign off over the limit, 409 a round is open |
+| `stop_round` | POST `/rounds/{round_id}/stop` | none | 200 `Round`, now `stopped` | 403 as above, 404, 409 already ended |
+| `decide_proposal` | POST `/proposals/{proposal_id}/decide` | `{"approved": bool, "reason": str \| null}`, with a reason for a rejection only | 202 with the same body. The backend writes nothing, and asks the agent's service, which records it and carries on | 422, 403 as above, 404, 409 a run is going, already decided, or the round has ended, 503 as `start_dispatch` |
+| `list_rounds` | GET `/rounds` | none | 200 `Round[]`, newest first | none |
+| `get_round` | GET `/rounds/{round_id}` | none | 200 `Round` | 404 |
+| `get_proposal` | GET `/proposals/{proposal_id}` | none | 200 `Proposal`, with what it changes | 404 |
+| `list_version_scores` | GET `/version-scores` | none | 200 `VersionScores[]`, by version | none |
+| `create_round` | POST `/rounds` | `{"handler_id", "thread_id": str ≥1 char}` | 200 `Round`, `first_evaluations` | 403 handler not allowed, 409 a round is open, 422 |
+| `begin_evaluations` | POST `/rounds/{round_id}/begin-evaluations` | none | 200 `{"claim_sets": [...], "refused": str \| null}`, the evaluations to run, or why the round can't pay for them, which rolls a new version back or stops the round | 404, 409 nothing to evaluate, or the wrong stage |
+| `create_round_evaluation` | POST `/rounds/{round_id}/evaluations` | `{"claim_set": "evaluation"\|"held_out"}` | 200 as `create_evaluation`, on the round's version and with its number of claim agents | 404, 409 wrong stage, 422 |
+| `record_scores` | POST `/rounds/{round_id}/scores` | none | 200 `RoundScores`, with the verdict on a new version | 404, 409 wrong stage |
+| `read_results` | GET `/rounds/{round_id}/results` | none | 200 `Results`, for the improver | 404, 409 the current version has no evaluation yet |
+| `propose_change` | POST `/rounds/{round_id}/change-proposals` | `{"instructions", "model", "reasoning_effort", "reason": str ≥1 char}` | 200 `Proposal`, and the round waits | 404, 422 also when it isn't allowed (FR-IMP-16), 409 wrong stage |
+| `propose_recipe` | POST `/rounds/{round_id}/recipe-proposals` | `{"recipe", "reason": str ≥1 char}` | 200 `Proposal`, and the round waits | As `propose_change` |
+| `record_proposal_decision` | POST `/proposals/{proposal_id}/decision` | As `decide_proposal`, plus `handler_id` | 200 `Proposal`. An approval makes the new version | 403 handler not allowed, 404, 409 already decided, or the round has ended, 422 |
+| `record_improver_call` | POST `/rounds/{round_id}/model-calls` | `{"input_tokens" ≥0, "output_tokens" ≥0, "cost" ≥0 \| null}` | 200 `ImproverCall`, even after a stop | 404, 422 |
+| `finish_round` | POST `/rounds/{round_id}/finish` | none | 200 `Round`, `finished`. A version it never evaluated is rolled back | 404, 409 wrong stage |
+| `abandon_round` | POST `/rounds/{round_id}/abandon` | `{"reason": str ≥1 char}` | 200 `Round`, `stopped` with the reason, or as it was if it has ended | 404, 422 |
 | `list_sections` | GET `/sections` | none | 200 `SectionRef[]`: the wording's sections, then the manual's | none |
 | `read_section` | GET `/sections/{document}/{number}` | none | 200 `Section` | 404 |
 
-**Signed-in handlers.** `get_signed_in_handler`, `sign_off_claim`, `start_dispatch`, `start_evaluation` and `change_settings` need the header `Authorization: Bearer <token>`, with the access token Supabase Auth gave the dashboard. Before anything else in the last column they answer 401 without a valid token, 403 when it isn't one of our handlers', and 503 when it can't be checked (SEC-14).
+**Signed-in handlers.** `get_signed_in_handler`, `sign_off_claim`, `start_dispatch`, `start_evaluation`, `change_settings`, `start_round`, `stop_round` and `decide_proposal` need the header `Authorization: Bearer <token>`, with the access token Supabase Auth gave the dashboard. Before anything else in the last column they answer 401 without a valid token, 403 when it isn't one of our handlers', and 503 when it can't be checked (SEC-14).
 
 Request validation (422 for a malformed body, such as a zero or negative amount) happens first. Then the refusals are checked in the order listed in the last column, which VC-17 fixes for `pay_claim`. An id that breaks API-R5 gets 422 from any operation. A request that loses a race to change the same claim gets the same answer as one that arrived after the change (FR-LC-09).
 
@@ -102,11 +120,18 @@ These match `backend/models.py` and `dashboard/src/api.ts`, which must stay in s
 - **Run**: `run_id`, `agents` (N), `version` (of the claim agent's configuration), `model`, `reasoning_effort` (`default` when the model isn't told), `status` (`running`, `finished` or `stopped`), `started_at`, `finished_at` (or null), `seconds` (or null until it's finished).
 - **Dispatch**: everything in Run, plus `claims[]` (RunClaim, in the order they were taken), `cost` (or null when no cost was reported) and `summary` (RunSummary).
 - **RunClaim**: `claim_id`, `customer_name`, `status`, `decision` (or null), `payout` (or null), `failures`, and the `cost`, `tokens` and `seconds` of the work on it in this run, every try included, or null.
-- **EvaluationSummary**: everything in Run, plus `claim_set` (`evaluation` or `held_out`), `tiny`, `cost` (the claim agents', or null), `judge_cost` (or null) and `measures` (Measures, or null unless it's finished).
+- **EvaluationSummary**: everything in Run, plus `round_id` (the round that asked for it, or null), `claim_set` (`evaluation` or `held_out`), `tiny`, `cost` (the claim agents', or null), `judge_cost` (or null) and `measures` (Measures, or null unless it's finished).
 - **Measures**: `decision_accuracy`, `accuracy` and `straight_through`, which are shares from 0 to 1, `mistake_cost` in dollars, `grade` from 0 to 3, or null when nothing was graded, and `cost_per_claim` and `seconds_per_claim`, each null when nothing was reported (FR-EVAL-10).
 - **Evaluation**: everything in EvaluationSummary, plus `claims[]` (EvaluationClaim, in the order they were taken).
 - **EvaluationClaim**: everything in RunClaim, plus `source_id` (the claim it was copied from), `reason` (the agent's, or null), `handler_decision`, `handler_payout`, `decision_right`, `right` (the decision and the payout), `mistake_cost` and `grade` (Grade, or null when it wasn't graded).
 - **Grade**: `score` from 0 to 3, `letter` (`F`, `C`, `B` or `A`), and `same_grounds` and `same_section`, each from 0 to 1, how likely it is to be true.
+- **Scores**: `accuracy`, `grade`, `cost_per_claim` and `seconds_per_claim`, averages, each null when nothing was reported.
+- **VersionScores**: `version`, `evaluation` and `held_out` (Scores, or null where no round has run one).
+- **Round**: `round_id`, `thread_id`, `stage` (`specs/improvement.md`), `settings` (SettingsRecord), `recipe_version`, `started_from`, `planned` (how many evaluations its stage runs), `evaluations[]` (`run_id`, `version`, `claim_set`, `status`), `proposals[]` (ProposalSummary), `version` it tried and `new_recipe` (or null), `before` and `after` (Scores on the held-out set, or null), `kept` and `why` (or null), `cost` (`improver`, `evaluations`, `judge`, `total`), `started_by`, `started_at`, `stopped_by`, `ended_at` and `ended_why` (or null).
+- **ProposalSummary**: `proposal_id`, `round_id`, `kind` (`change` or `recipe`), `reason`, `proposed_at`, `approved` (null until a handler decides), `decided_by`, `decided_at` and `rejection` (or null).
+- **Proposal**: everything in ProposalSummary, plus `change` (ConfigurationDiff) or `recipe` (RecipeDiff), the other null.
+- **RoundScores**: `kept` and `why` (or null), `current_version`, `held_out_before`, `held_out_after` and `evaluation_after` (Scores, or null).
+- **Results**: `current_version`, `instructions`, `model`, `reasoning_effort`, `scores` (`evaluation`, `held_out`), `evaluation_set` (`wrong[]` and `explained_least_well[]`, each a claim's id and summary with the agent's answer, the handler's and the judge's grade), `earlier_rounds[]`, `objectives_on_the_held_out_set`, `noise`, `tolerance`, `rule`, `budget_left` and `models_allowed[]`.
 - **RunSummary**: `approved`, `declined` and `referred`, which are counts, `waiting_for_sign_off[]` (`claim_id`, `payout`), and the claim ids `left_for_handler[]`, `in_progress[]` and `waiting[]`.
 - **SectionRef**: `document` (`wording` or `manual`), `number`, `title`.
 - **Section**: everything in SectionRef, plus `text`, the section without its heading.

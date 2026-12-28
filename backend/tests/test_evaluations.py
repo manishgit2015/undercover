@@ -2,6 +2,7 @@
 measures are checked against ones worked out by hand, on made-up decisions."""
 
 import json
+import re
 
 import pytest
 from sqlalchemy import delete, insert, select, update
@@ -220,6 +221,7 @@ def test_the_scoreboard_lists_what_each_evaluation_was(client):
     assert listed == {
         "run_id": 1,
         "agents": 25,
+        "round_id": None,
         "version": 1,
         "model": "openai/gpt-6-luna",
         "reasoning_effort": "low",
@@ -255,7 +257,7 @@ def test_a_reseed_empties_the_scoreboard(client):
     assert len(client.get("/api/claims").json()) == 25
 
 
-def test_only_the_scoreboard_returns_anything_from_the_labels(client):
+def test_only_the_scoreboard_and_the_improver_read_the_labels(client):
     """Every other read is the same after the labels change, for a copy too."""
     evaluation = create(client)
     copy = evaluation["claim_ids"][0]
@@ -272,7 +274,7 @@ def test_only_the_scoreboard_returns_anything_from_the_labels(client):
             version=2,
         )
         for path, operations in client.get("/openapi.json").json()["paths"].items()
-        if "get" in operations and "evaluations" not in path
+        if "get" in operations and not re.search("evaluations|round|proposal", path)
     ]
     create_dispatch(client)
     add_version()

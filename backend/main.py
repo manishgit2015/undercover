@@ -10,6 +10,7 @@ from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import (
+    ColumnElement,
     Connection,
     RowMapping,
     and_,
@@ -25,12 +26,14 @@ from backend.agent_service import tell_agent
 from backend.auth import SignedIn
 from backend.auth import router as auth
 from backend.common import (
+    STILL_WORKED,
     Database,
     Statement,
     add_to_claim,
     dollars,
     find_claim,
     now,
+    refuse_change,
 )
 from backend.configurations import router as configurations
 from backend.database import (
@@ -47,6 +50,7 @@ from backend.database import (
     steps,
 )
 from backend.evaluations import router as evaluations
+from backend.improving import router as improving
 from backend.models import (
     Claim,
     ClaimSummary,
@@ -70,6 +74,8 @@ from backend.models import (
 from backend.payout import Terms, work_out_payout
 from backend.platform_settings import approval_limit
 from backend.platform_settings import router as platform_settings
+from backend.rounds import WITHIN_LIMIT, over_limit
+from backend.rounds import router as rounds
 from backend.runs import router as runs
 from backend.seed import seed
 from backend.work import router as work
@@ -94,7 +100,9 @@ app = FastAPI(title="UnderCover", lifespan=lifespan)
 app.include_router(auth)
 app.include_router(configurations)
 app.include_router(evaluations)
+app.include_router(improving)
 app.include_router(platform_settings)
+app.include_router(rounds)
 app.include_router(runs)
 app.include_router(work)
 
@@ -153,12 +161,20 @@ def to_claim(row: RowMapping) -> Claim:
 UNDECIDED = ~exists().where(decisions.c.claim_id == claims.c.claim_id)
 
 
-def moved(db: Connection, claim_id: str, old: str, new: str, **also: Any) -> bool:
+def moved(
+    db: Connection,
+    claim_id: str,
+    old: str,
+    new: str,
+    *when: ColumnElement[bool],
+    **also: Any,
+) -> bool:
     """Move an undecided claim between states, unless another request moved it
     first."""
+    found = (claims.c.claim_id == claim_id) & (claims.c.status == old)
     changed = db.execute(
         update(claims)
-        .where(claims.c.claim_id == claim_id, claims.c.status == old, UNDECIDED)
+        .where(found, UNDECIDED, STILL_WORKED, *when)
         .values(status=new, **also)
     ).rowcount
     return changed == 1
@@ -180,13 +196,12 @@ def pay(db: Connection, claim_id: str, amount: float) -> None:
             claims.c.claim_id == claim_id,
             claims.c.status != "waiting_for_sign_off",
             approved,
+            STILL_WORKED,
         )
         .values(status="decided")
     ).rowcount
     if not changed:
-        raise HTTPException(
-            409, f"Claim {claim_id} is not approved for {dollars(amount)}"
-        )
+        raise refuse_change(db, claim_id, f"is not approved for {dollars(amount)}")
     query = select(payments.c.claim_id).where(payments.c.claim_id == claim_id)
     if db.execute(query).first() is None:
         payment = insert(payments).values(claim_id=claim_id, amount=amount)
@@ -200,7 +215,10 @@ def fail(db: Connection, claim_id: str, reason: str) -> None:
     changed = db.execute(
         update(claims)
         .where(
-            claims.c.claim_id == claim_id, claims.c.status == "in_progress", UNDECIDED
+            claims.c.claim_id == claim_id,
+            claims.c.status == "in_progress",
+            UNDECIDED,
+            STILL_WORKED,
         )
         .values(
             status=case(
@@ -212,7 +230,7 @@ def fail(db: Connection, claim_id: str, reason: str) -> None:
         )
     ).rowcount
     if not changed:
-        raise HTTPException(409, f"Claim {claim_id} {NOT_IN_PROGRESS}")
+        raise refuse_change(db, claim_id, NOT_IN_PROGRESS)
 
 
 def sections(document: str, text: str) -> list[Section]:
@@ -292,12 +310,13 @@ def get_claim_history(customer_id: Id, db: Statement) -> list[PreviousClaim]:
 
 @app.post("/api/claims/{claim_id}/start", operation_id="start_claim")
 def start_claim(claim_id: Id, request: StartRequest, db: Statement) -> Claim:
-    """Start work on a waiting claim, which moves it to in progress."""
-    thread_id = request.thread_id
-    started = moved(db, claim_id, "waiting", "in_progress", thread_id=thread_id)
+    """Start work on a waiting claim, unless its round has spent its limit."""
+    new = {"thread_id": request.thread_id}
+    started = moved(db, claim_id, "waiting", "in_progress", WITHIN_LIMIT, **new)
     claim = find_claim(db, claim_id)
     if not started:
-        raise HTTPException(409, f"Claim {claim_id} is not waiting")
+        spent = claim["status"] == "waiting" and over_limit(db, claim_id)
+        raise refuse_change(db, claim_id, spent or "is not waiting")
     return to_claim(claim)
 
 
@@ -307,7 +326,7 @@ def return_claim(claim_id: Id, db: Statement) -> Claim:
     returned = moved(db, claim_id, "in_progress", "waiting", thread_id=None)
     claim = find_claim(db, claim_id)
     if not returned:
-        raise HTTPException(409, f"Claim {claim_id} {NOT_IN_PROGRESS}")
+        raise refuse_change(db, claim_id, NOT_IN_PROGRESS)
     return to_claim(claim)
 
 
@@ -358,7 +377,7 @@ def record_decision(claim_id: Id, request: DecisionRequest, db: Database) -> Cla
     # The same decision again is a repeat, after a stop, and changes nothing.
     claim = find_claim(db, claim_id)
     if values != {field: claim[field] for field in values}:
-        raise HTTPException(409, f"Claim {claim_id} {NOT_IN_PROGRESS}")
+        raise refuse_change(db, claim_id, NOT_IN_PROGRESS)
     return to_claim(claim)
 
 

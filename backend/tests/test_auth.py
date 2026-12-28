@@ -20,6 +20,9 @@ ACTIONS = {
     "/api/dispatches/start": {"agents": 3},
     "/api/evaluations/start": EVALUATION,
     "/api/settings": FIRST | {"spending_limit": 9},
+    "/api/rounds/start": None,
+    "/api/rounds/1/stop": None,
+    "/api/proposals/1/decide": {"approved": False, "reason": "Too long"},
 }
 # The ones that aren't sent with POST.
 METHODS = {"/api/settings": "PUT"}

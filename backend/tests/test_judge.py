@@ -256,7 +256,7 @@ def test_no_connection_is_held_while_the_judge_works(client, monkeypatch):
     assert seen == [0] * 5
 
 
-def test_a_run_stopped_while_its_judged_keeps_no_grades(client, monkeypatch):
+def test_a_run_stopped_while_its_judged_keeps_what_was_paid_for(client, monkeypatch):
     graded = judge.ask
 
     def ask(state):
@@ -268,7 +268,9 @@ def test_a_run_stopped_while_its_judged_keeps_no_grades(client, monkeypatch):
     assert finish(client, run_id).status_code == 409
     assert get(client, run_id)["status"] == "stopped"
     with engine().connect() as db:
-        assert db.execute(select(func.count()).select_from(grades)).scalar_one() == 0
+        count = db.execute(select(func.count()).select_from(grades)).scalar_one()
+    assert count == 5
+    assert get(client, run_id)["measures"] is None
 
 
 def test_only_an_evaluation_is_graded(client, asked):

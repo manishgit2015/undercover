@@ -12,6 +12,17 @@ StepKind = Literal["tool_call", "tool_result", "message", "read"]
 RunStatus = Literal["running", "finished", "stopped"]
 # The claims our handlers have labelled: the queue's, and the ones held out of it.
 ClaimSet = Literal["evaluation", "held_out"]
+# Where a round has got to. It waits for a handler in the two that say so.
+Stage = Literal[
+    "first_evaluations",
+    "improving",
+    "change_waiting",
+    "evaluating",
+    "recipe_waiting",
+    "finished",
+    "stopped",
+]
+ProposalKind = Literal["change", "recipe"]
 Benefit = Literal[
     "trip_cancellation",
     "trip_interruption",
@@ -372,6 +383,7 @@ class Label(BaseModel):
 
 
 class CreatedEvaluation(Run):
+    round_id: int | None = Field(description="The round that asked for it, or null")
     claim_ids: list[str]
 
 
@@ -402,6 +414,7 @@ class Measures(BaseModel):
 
 
 class EvaluationSummary(Run):
+    round_id: int | None = Field(description="The round that asked for it, or null")
     claim_set: ClaimSet
     tiny: bool
     cost: float | None = Field(description="Of the claim agents' model calls")
@@ -424,6 +437,152 @@ class EvaluationClaim(RunClaim):
 
 class Evaluation(EvaluationSummary):
     claims: list[EvaluationClaim]
+
+
+class Scores(BaseModel):
+    """A version's averages over the whole-set evaluations that rounds ran on it."""
+
+    accuracy: float
+    grade: float | None
+    cost_per_claim: float | None
+    seconds_per_claim: float | None
+
+
+class VersionScores(BaseModel):
+    """A version's scores on each set, or null where no round has run one."""
+
+    version: int
+    evaluation: Scores | None
+    held_out: Scores | None
+
+
+class AgentAnswer(BaseModel):
+    decision: DecisionKind | None
+    payout: float | None
+    reason: str | None
+    section: str | None
+
+
+class HandlerAnswer(BaseModel):
+    decision: DecisionKind
+    payout: float
+    reason: str
+    reference: str
+
+
+class ComparedClaim(BaseModel):
+    """The agent's answer on a claim beside the handler's, for the improver."""
+
+    claim_id: str
+    summary: str
+    agent: AgentAnswer
+    handler: HandlerAnswer
+    judge: Grade | None
+
+
+class Mistakes(BaseModel):
+    wrong: list[ComparedClaim]
+    explained_least_well: list[ComparedClaim] = Field(
+        description="The right answers with the lowest grades"
+    )
+
+
+class EarlierRound(BaseModel):
+    """What an earlier round tried, for the improver."""
+
+    round_id: int
+    recipe_version: int
+    version: int | None
+    model: str | None
+    reasoning_effort: str | None
+    reason: str | None
+    kept: bool | None
+    why: str | None
+    held_out_before: Scores | None
+    held_out_after: Scores | None
+    rejections: list[str] = Field(description="Why handlers turned proposals down")
+
+
+class SetScores(BaseModel):
+    evaluation: Scores | None
+    held_out: Scores | None
+
+
+class Results(BaseModel):
+    """What the improver works from. Of the held-out set it holds only the scores."""
+
+    current_version: int
+    instructions: str
+    model: str
+    reasoning_effort: str
+    scores: SetScores
+    evaluation_set: Mistakes
+    earlier_rounds: list[EarlierRound]
+    objectives_on_the_held_out_set: Objectives
+    noise: Margins
+    tolerance: Margins
+    rule: str
+    budget_left: float
+    models_allowed: list[AllowedModel]
+
+
+class ProposalSummary(BaseModel):
+    proposal_id: int
+    round_id: int
+    kind: ProposalKind
+    reason: str
+    proposed_at: str
+    approved: bool | None = Field(description="Null until a handler decides")
+    decided_by: str | None
+    decided_at: str | None
+    rejection: str | None
+
+
+class Proposal(ProposalSummary):
+    """A proposal with what it changes, in one of the two diffs."""
+
+    change: ConfigurationDiff | None
+    recipe: RecipeDiff | None
+
+
+class RoundEvaluation(BaseModel):
+    run_id: int
+    version: int
+    claim_set: ClaimSet
+    status: RunStatus
+
+
+class RoundCost(BaseModel):
+    """What a round has cost so far, in dollars."""
+
+    improver: float
+    evaluations: float
+    judge: float
+    total: float
+
+
+class Round(BaseModel):
+    round_id: int
+    thread_id: str
+    stage: Stage
+    settings: SettingsRecord
+    recipe_version: int = Field(description="The recipe it followed")
+    started_from: int = Field(description="The version that was current")
+    planned: int = Field(description="How many evaluations its stage runs")
+    evaluations: list[RoundEvaluation]
+    proposals: list[ProposalSummary]
+    version: int | None = Field(description="The version it tried")
+    new_recipe: int | None
+    before: Scores | None = Field(description="On the held-out set")
+    after: Scores | None
+    kept: bool | None
+    why: str | None
+    cost: RoundCost
+    started_by: str
+    started_at: str
+    stopped_by: str | None
+    ended_at: str | None
+    ended_why: str | None = Field(description="Why it was stopped")
 
 
 class SectionRef(BaseModel):
@@ -543,3 +702,71 @@ class StartEvaluationRequest(StartDispatchRequest):
 
 class RunClaimsRequest(BaseModel):
     claim_ids: list[Id] = Field(max_length=MOST)
+
+
+class CreateRoundRequest(BaseModel):
+    handler_id: Id = Field(description="The handler who started it")
+    thread_id: Words
+
+
+class ReasonRequest(BaseModel):
+    reason: Words
+
+
+class ChangeRequest(ReasonRequest):
+    instructions: Words
+    model: Words
+    reasoning_effort: Words
+
+
+class RecipeRequest(ReasonRequest):
+    recipe: Words
+
+
+class DecideProposalRequest(BaseModel):
+    approved: bool
+    reason: Words | None = Field(description="Why it's rejected, or null")
+
+    @model_validator(mode="after")
+    def check_reason(self) -> Self:
+        """A rejection says why, because the improver works from it."""
+        if self.approved == bool(self.reason and self.reason.strip()):
+            raise ValueError("A rejection needs a reason, and an approval has none")
+        return self
+
+
+class RecordDecisionRequest(DecideProposalRequest):
+    handler_id: Id
+
+
+class PlannedEvaluations(BaseModel):
+    """The sets a round evaluates its version on next, or why it can't."""
+
+    claim_sets: list[ClaimSet]
+    refused: str | None
+
+
+class RoundEvaluationRequest(BaseModel):
+    claim_set: ClaimSet
+
+
+class RoundScores(BaseModel):
+    """What a round's evaluations showed, and the verdict on a new version."""
+
+    kept: bool | None
+    why: str | None
+    current_version: int
+    held_out_before: Scores | None
+    held_out_after: Scores | None
+    evaluation_after: Scores | None
+
+
+class ImproverCallRequest(BaseModel):
+    input_tokens: Count
+    output_tokens: Count
+    cost: ModelCost | None = Field(description="In US dollars, or null if not reported")
+
+
+class ImproverCall(ImproverCallRequest):
+    call_id: int
+    round_id: int

@@ -81,7 +81,7 @@ The backend enforces every rule (`docs/specs/architecture.md`, AP-1 and ADR-01).
 
 ### 3.5 Security and privacy (R-SEC)
 
-- **R-SEC-01:** in the product, only `backend/evaluations.py` reads `data/evals/`, as the store is seeded, and queries the labels. Only `list_evaluations` and `get_evaluation` return the handlers' decisions or anything worked out from them. Nothing from them reaches another operation, a step, a prompt or the agent's code (SEC-03, VC-53, VC-89). `scoring/` reads `data/evals/` outside the product.
+- **R-SEC-01:** in the product, only `backend/evaluations.py` reads `data/evals/`, as the store is seeded, and queries the labels. No handler's decision reaches the claim agent, its prompts or its steps, and the improver sees nothing of the held-out set but its scores. Only the operations that `docs/specs/security.md` lists return a decision or a score, and `agent/improver_client.py` is the only way from the agent's code to the scores (SEC-03, VC-53, VC-89, VC-106, VC-109). `scoring/` reads `data/evals/` outside the product.
 - **R-SEC-02:** no secret, key, token, `.env` file or private key is committed, logged, recorded as a step or returned by the API (SEC-09).
 - **R-SEC-03:** a claim's story and documents are treated as untrusted. The payment controls hold whatever they say (SEC-06).
 - **R-SEC-04:** every request field is validated, and a malformed request changes nothing (SEC-10). A value the model writes is untrusted too. A tool that puts one in a path, a query or a command is tested with values that try to lead elsewhere.
@@ -183,7 +183,7 @@ A change can't be approved while any of these holds, whatever else is true:
 | --- | --- |
 | RB-01 | A check in section 9 fails on the change's head commit, or the reviewer couldn't run it there |
 | RB-02 | A business rule can be bypassed: a held payout paid, a claim paid twice or the wrong amount, a second decision, or a move outside the claim states in `docs/specs/claims.md` |
-| RB-03 | A handler's decision from `data/evals/` reaches the agent, a prompt, a step or any API response except `list_evaluations` and `get_evaluation`, or code outside `backend/evaluations.py` and `scoring/` refers to `data/evals/` or queries the labels |
+| RB-03 | A handler's decision from `data/evals/` reaches the claim agent, its prompts or its steps, or the improver sees anything of the held-out set but its scores. Or an API operation that `docs/specs/security.md` doesn't list returns a decision or a score, or code outside `backend/evaluations.py` and `scoring/` reads `data/evals/` or queries the labels |
 | RB-04 | A secret, key, token, `.env` file or private key is committed, logged, recorded or returned |
 | RB-05 | A coverage threshold lowered, a lint or type rule turned off, a test skipped or weakened, or a file excluded, to get a green run |
 | RB-06 | A high or critical vulnerability that `npm audit` reports in a dependency (section 9), with no recorded waiver |
@@ -194,7 +194,7 @@ A change can't be approved while any of these holds, whatever else is true:
 | RB-11 | The change claims a test result, a score or a measurement that the reviewer can't reproduce |
 | RB-12 | A server listens beyond localhost, or a new outbound connection, with no recorded decision |
 | RB-13 | The lockfiles don't match the manifests, or a dependency isn't pinned |
-| RB-14 | A change to the agent's instructions or model with no scoring run, or with a score below a target and no shortfall accepted in writing by the head of claims operations |
+| RB-14 | A change to the agent's instructions or model with no scoring run, or with a score below a target and no shortfall accepted in writing by the head of claims operations. This covers version 1 as seeded. A version that a round keeps is covered by the round's rule |
 
 ## 6. Evidence required before approval
 

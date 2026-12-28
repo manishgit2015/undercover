@@ -104,6 +104,58 @@ recipes = Table(
     Column("approver_id", ForeignKey(handlers.c.handler_id)),
     Column("approved_at", Text),
 )
+# The improver's rounds, each with the settings and the recipe it works to.
+rounds = Table(
+    "rounds",
+    metadata,
+    Column("round_id", Integer, primary_key=True),
+    Column("stage", Text, nullable=False),
+    # True until the round ends, then empty, so the database allows one open round.
+    Column("open", Boolean, unique=True),
+    Column("thread_id", Text, nullable=False),
+    Column("settings_id", ForeignKey(platform_settings.c.settings_id), nullable=False),
+    Column("recipe_version", ForeignKey(recipes.c.version), nullable=False),
+    Column("started_from", ForeignKey(configurations.c.version), nullable=False),
+    # How many evaluations its present stage runs.
+    Column("planned", Integer, nullable=False, server_default="0"),
+    # The held-out scores of the version it started from and the one it tried.
+    Column("before", JSON),
+    Column("after", JSON),
+    Column("kept", Boolean),
+    Column("why", Text),
+    Column("starter_id", ForeignKey(handlers.c.handler_id), nullable=False),
+    Column("started_at", Text, nullable=False),
+    Column("stopper_id", ForeignKey(handlers.c.handler_id)),
+    Column("ended_at", Text),
+    # Why it was stopped.
+    Column("ended_why", Text),
+)
+# What the improver proposed, and what a handler decided about it.
+proposals = Table(
+    "proposals",
+    metadata,
+    Column("proposal_id", Integer, primary_key=True),
+    Column("round_id", ForeignKey(rounds.c.round_id), nullable=False, index=True),
+    Column("kind", Text, nullable=False),
+    # The new configuration, or the new recipe.
+    Column("content", JSON, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("proposed_at", Text, nullable=False),
+    # Empty until a handler decides.
+    Column("approved", Boolean),
+    Column("handler_id", ForeignKey(handlers.c.handler_id)),
+    Column("decided_at", Text),
+    Column("rejection", Text),
+)
+improver_calls = Table(
+    "improver_calls",
+    metadata,
+    Column("call_id", Integer, primary_key=True),
+    Column("round_id", ForeignKey(rounds.c.round_id), nullable=False, index=True),
+    Column("input_tokens", Integer, nullable=False),
+    Column("output_tokens", Integer, nullable=False),
+    Column("cost", Double),
+)
 customers = Table(
     "customers",
     metadata,
@@ -179,6 +231,8 @@ runs = Table(
     # Which labelled claims an evaluation works, and whether it's only the tiny five.
     Column("claim_set", Text),
     Column("tiny", Boolean),
+    # The round that asked for an evaluation, or none.
+    Column("round_id", ForeignKey("rounds.round_id"), index=True),
     Column("status", Text, nullable=False),
     Column("started_at", Text, nullable=False),
     Column("finished_at", Text),

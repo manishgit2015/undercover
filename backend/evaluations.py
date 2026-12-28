@@ -2,9 +2,10 @@
 handlers' decisions.
 
 Only this file reads the answer key in data/evals/, as the database is seeded, or
-queries it. Only list_evaluations and get_evaluation return anything that comes from
-it, so no claim operation, step or prompt holds any of it (SEC-03). The judge gets the
-handlers' reasons from here, and nothing else does.
+queries it. list_evaluations and get_evaluation return the handlers' decisions, and the
+improver's operations get the evaluation set's from here, with scores alone from the
+held-out set. No claim operation, or step or prompt of the claim agent's, holds any of
+it (SEC-03). The judge gets the reasons of both sets.
 """
 
 from collections.abc import Sequence
@@ -15,11 +16,13 @@ from sqlalchemy import (
     JSON,
     Boolean,
     Column,
+    Connection,
     Double,
     ForeignKey,
     RowMapping,
     Table,
     Text,
+    func,
     insert,
     select,
 )
@@ -40,22 +43,27 @@ from backend.database import (
     runs,
 )
 from backend.models import (
+    AgentAnswer,
+    ComparedClaim,
     CreatedEvaluation,
     Evaluation,
     EvaluationClaim,
     EvaluationSummary,
     Grade,
+    HandlerAnswer,
     JudgedGrade,
     Label,
     Measures,
+    Mistakes,
     Run,
+    Scores,
     StartEvaluationRequest,
 )
 from backend.runs import (
     RunId,
     create_run,
+    end,
     find_run,
-    finish,
     run_claim_view,
     to_run,
     total,
@@ -106,6 +114,9 @@ NEEDLESS_REFERRAL = 50.0
 # A payout this close to the handler's is right.
 CLOSE_ENOUGH = 1.0
 
+# The improver reads this many of the right answers that were explained least well.
+LEAST_WELL = 5
+
 # A claim the agent didn't decide has explained nothing.
 UNEXPLAINED = JudgedGrade(
     score=0, letter="F", same_grounds=0, same_section=0, cost=None
@@ -127,9 +138,19 @@ evaluation_view = (
 )
 # What the judge compares, which leaves this file only for the judge.
 explanation_view = evaluation_view.with_only_columns(
+    claims.c.status,
     claims.c.claim_id,
     *decisions.c["decision", "reason", "section"],
     labels.c.decision.label("handler_decision"),
+    labels.c.reason.label("handler_reason"),
+    labels.c.reference,
+)
+
+
+# What the improver reads of the evaluation set.
+comparison_view = evaluation_view.add_columns(
+    claims.c.record,
+    decisions.c.section,
     labels.c.reason.label("handler_reason"),
     labels.c.reference,
 )
@@ -193,6 +214,11 @@ def grade_claims(rows: Sequence[RowMapping]) -> list[dict[str, Any]]:
     return [{"claim_id": c, **grade.model_dump()} for c, grade in graded.items()]
 
 
+def to_grade(row: RowMapping) -> Grade | None:
+    """The judge's grade of a claim, if it has one."""
+    return Grade(**row) if row["score"] is not None else None
+
+
 def average_grade(rows: list[RowMapping]) -> float | None:
     """The average grade of the claims that were graded, or nothing when the judge
     graded none of the ones it was asked about, whatever the undecided ones got."""
@@ -230,11 +256,93 @@ def summarize(run: RowMapping, rows: list[RowMapping]) -> EvaluationSummary:
     because every claim it never reached would count as a referral."""
     return EvaluationSummary(
         **to_run(run).model_dump(),
+        round_id=run["round_id"],
         claim_set=run["claim_set"],
         tiny=run["tiny"],
         cost=total(rows, "cost"),
         judge_cost=total(rows, "judge_cost"),
         measures=measure(rows) if run["status"] == "finished" else None,
+    )
+
+
+def rows_of(db: Connection, run_ids: Sequence[int]) -> dict[int, list[RowMapping]]:
+    """Each evaluation's claims in order, with what they're scored by."""
+    rows: dict[int, list[RowMapping]] = {run_id: [] for run_id in run_ids}
+    query = evaluation_view.where(run_claims.c.run_id.in_(run_ids))
+    for row in db.execute(query).mappings():
+        rows[row["run_id"]].append(row)
+    return rows
+
+
+def set_size(db: Connection, claim_set: str) -> int:
+    """How many claims a labelled set has."""
+    query = select(func.count()).where(labels.c.claim_set == claim_set)
+    return db.execute(query).scalar_one()
+
+
+# A round's evaluations by version and set, oldest first, each with its measures.
+Counted = dict[tuple[int, str], list[tuple[int, Measures]]]
+
+
+def counted_evaluations(db: Connection) -> Counted:
+    """The evaluations that make a version's scores: the whole sets that rounds ran on
+    it. One without a grade doesn't count, so a later round runs it again."""
+    query = select(runs).where(
+        runs.c.round_id.is_not(None),
+        runs.c.tiny.is_(False),
+        runs.c.status == "finished",
+    )
+    found = db.execute(query.order_by(runs.c.run_id)).mappings().all()
+    rows = rows_of(db, [run["run_id"] for run in found])
+    counted: Counted = {}
+    for run in found:
+        measures = measure(rows[run["run_id"]])
+        if measures.grade is not None:
+            key = (run["version"], run["claim_set"])
+            counted.setdefault(key, []).append((run["run_id"], measures))
+    return counted
+
+
+def average_scores(counted: Counted, version: int, claim_set: str) -> Scores | None:
+    """A version's average scores on a set, or nothing when no evaluation counts."""
+    found = [measures for _, measures in counted.get((version, claim_set), [])]
+    if not found:
+        return None
+
+    def average(name: str) -> float | None:
+        known = [v for m in found if (v := getattr(m, name)) is not None]
+        return sum(known) / len(known) if known else None
+
+    return Scores.model_validate({name: average(name) for name in Scores.model_fields})
+
+
+def compare_answers(row: RowMapping) -> ComparedClaim:
+    """The agent's answer on a claim beside the handler's."""
+    return ComparedClaim(
+        claim_id=row["source_id"],
+        summary=row["record"]["summary"],
+        agent=AgentAnswer(**row),
+        handler=HandlerAnswer(
+            decision=row["handler_decision"],
+            payout=row["handler_payout"],
+            reason=row["handler_reason"],
+            reference=row["reference"],
+        ),
+        judge=to_grade(row),
+    )
+
+
+def find_mistakes(db: Connection, counted: Counted, version: int) -> Mistakes:
+    """What a version got wrong in its latest evaluation on the evaluation set, and the
+    right answers it explained least well. The held-out set's are never read here."""
+    latest, _ = counted[version, "evaluation"][-1]
+    query = comparison_view.where(run_claims.c.run_id == latest)
+    rows = db.execute(query).mappings().all()
+    right = [row for row in rows if score(row)["right"] and row["score"] is not None]
+    weakest = sorted(right, key=lambda row: row["score"])[:LEAST_WELL]
+    return Mistakes(
+        wrong=[compare_answers(row) for row in rows if not score(row)["right"]],
+        explained_least_well=[compare_answers(row) for row in weakest],
     )
 
 
@@ -253,6 +361,13 @@ def create_evaluation(
 ) -> CreatedEvaluation:
     """Create an evaluation, with its own copy of each claim in the set."""
     run = create_run(db, kind="evaluation", **request.model_dump())
+    return make_copies(db, request, run)
+
+
+def make_copies(
+    db: Connection, request: StartEvaluationRequest, run: RowMapping
+) -> CreatedEvaluation:
+    """Give an evaluation its own copy of each claim it works."""
     source = claims if request.claim_set == "evaluation" else held_out_claims
     chosen = (
         select(source.c.customer_id, source.c.record)
@@ -288,26 +403,37 @@ def create_evaluation(
             for position, claim_id in enumerate(claim_ids)
         ],
     )
-    return CreatedEvaluation(**to_run(run).model_dump(), claim_ids=claim_ids)
+    return CreatedEvaluation(
+        **to_run(run).model_dump(), round_id=run["round_id"], claim_ids=claim_ids
+    )
 
 
 @router.post("/runs/{run_id}/finish", operation_id="finish_run")
 def finish_run(run_id: RunId) -> Run:
-    """Finish a running run, after grading the explanations in an evaluation."""
+    """Finish a run, once an evaluation is graded, or stop one its round cut short."""
     with engine().connect() as db:
         run = find_run(db, run_id)
         if run["status"] != "running":
             raise HTTPException(409, f"Run {run_id} is not running")
         query = explanation_view.where(run_claims.c.run_id == run_id)
         rows = db.execute(query).mappings().all()
+    # A claim still waiting in a round's evaluation is one the limit kept from starting.
+    cut_short = run["round_id"] and any(row["status"] == "waiting" for row in rows)
     # No connection is held while the judge works. A dispatch's claims have no labels,
     # so none of them is graded.
-    graded = grade_claims(rows)
+    graded = [] if cut_short else grade_claims(rows)
     with engine().begin() as db:
-        finished = finish(db, run_id)
-        if graded:
+        ended = end(db, run_id, "stopped" if cut_short else "finished")
+        if ended is None:
+            find_run(db, run_id)
+        # A run stopped meanwhile keeps its grades too, because the judge is paid.
+        copies = select(claims.c.claim_id).where(claims.c.run_id == run_id)
+        judged = select(grades.c.claim_id).where(grades.c.claim_id.in_(copies))
+        if graded and not db.execute(judged).first():
             db.execute(insert(grades), graded)
-    return finished
+    if ended is None:
+        raise HTTPException(409, f"Run {run_id} is not running")
+    return ended
 
 
 @router.get("/evaluations", operation_id="list_evaluations")
@@ -315,10 +441,7 @@ def list_evaluations(db: Statement) -> list[EvaluationSummary]:
     """List the evaluations, newest first, each with its measures."""
     query = select(runs).where(runs.c.kind == "evaluation")
     found = db.execute(query.order_by(runs.c.run_id.desc())).mappings().all()
-    rows: dict[int, list[RowMapping]] = {run["run_id"]: [] for run in found}
-    for row in db.execute(evaluation_view).mappings():
-        if row["run_id"] in rows:
-            rows[row["run_id"]].append(row)
+    rows = rows_of(db, [run["run_id"] for run in found])
     return [summarize(run, rows[run["run_id"]]) for run in found]
 
 
@@ -337,7 +460,7 @@ def get_evaluation(run_id: RunId, db: Statement) -> Evaluation:
             EvaluationClaim(
                 **row,
                 **score(row),
-                grade=Grade(**row) if row["score"] is not None else None,
+                grade=to_grade(row),
             )
             for row in rows
         ],

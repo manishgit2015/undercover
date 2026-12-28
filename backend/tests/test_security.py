@@ -104,7 +104,8 @@ def test_the_held_out_claims_reasons_go_nowhere_but_the_judge(client, asked, cap
     paths = [
         path.format(version=1, run_id=evaluation["run_id"], document="manual", number=9)
         for path, operations in client.get("/openapi.json").json()["paths"].items()
-        if "get" in operations and not re.search("claim_id|policy_id|customer_id", path)
+        if "get" in operations
+        and not re.search("(claim|policy|customer|round|proposal)_id", path)
     ]
     texts += [caplog.text, *(client.get(path).text for path in paths)]
     assert f"/api/evaluations/{evaluation['run_id']}" in paths
